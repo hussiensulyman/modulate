@@ -58,6 +58,16 @@ class GraphCommandTest extends TestCase
             ->assertExitCode(0);
     }
 
+    public function test_graph_mermaid_output_contains_flowchart_nodes_and_edges(): void
+    {
+        $this->artisan('modulate:graph', ['--format' => 'mermaid'])
+            ->expectsOutputToContain('flowchart LR')
+            ->expectsOutputToContain('Billing["Billing"]')
+            ->expectsOutputToContain('Billing -->|"contract: UserServiceInterface"| Auth')
+            ->expectsOutputToContain('Billing -.->|"fires: SubscriptionActivated"| Auth')
+            ->assertExitCode(0);
+    }
+
     private function seedGraphFixtures(): void
     {
         $authBase = app_path('Modules/Auth');

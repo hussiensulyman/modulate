@@ -10,7 +10,7 @@ use Modulate\Support\ModuleAnalyzer;
 class GraphCommand extends Command
 {
     protected $signature = 'modulate:graph
-        {--format=ascii : Output format: ascii, dot, html}';
+        {--format=ascii : Output format: ascii, dot, html, mermaid}';
 
     protected $description = 'Output a module dependency graph from contract and event cross-references.';
 
@@ -38,6 +38,7 @@ class GraphCommand extends Command
             'ascii' => $this->renderAscii($graph),
             'dot' => $this->renderDot($graph),
             'html' => $this->renderHtml($graph),
+            'mermaid' => $this->renderMermaid($graph),
             default => $this->invalidFormat($format),
         };
     }
@@ -364,9 +365,62 @@ HTML;
         return self::SUCCESS;
     }
 
+    /**
+     * @param array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}> $graph
+     */
+    private function renderMermaid(array $graph): int
+    {
+        $lines = ['flowchart LR'];
+
+        foreach (array_keys($graph) as $module) {
+            $id = $this->mermaidId($module);
+            $lines[] = sprintf('  %s["%s"]', $id, $module);
+        }
+
+        foreach ($graph as $module => $node) {
+            $fromId = $this->mermaidId($module);
+
+            foreach ($node['contracts'] as $target => $contracts) {
+                $toId = $this->mermaidId($target);
+                foreach ($contracts as $contract) {
+                    $lines[] = sprintf('  %s -->|"contract: %s"| %s', $fromId, $contract, $toId);
+                }
+            }
+
+            foreach ($node['events']['fires'] as $edge) {
+                $lines[] = sprintf(
+                    '  %s -.->|"fires: %s"| %s',
+                    $fromId,
+                    $edge['event'],
+                    $this->mermaidId($edge['target'])
+                );
+            }
+
+            foreach ($node['events']['listens'] as $edge) {
+                $lines[] = sprintf(
+                    '  %s -.->|"listens: %s"| %s',
+                    $fromId,
+                    $edge['event'],
+                    $this->mermaidId($edge['target'])
+                );
+            }
+        }
+
+        foreach ($lines as $line) {
+            $this->line($line);
+        }
+
+        return self::SUCCESS;
+    }
+
+    private function mermaidId(string $module): string
+    {
+        return (string) preg_replace('/[^A-Za-z0-9_]/', '_', $module);
+    }
+
     private function invalidFormat(string $format): int
     {
-        $this->components->error(sprintf('Invalid format [%s]. Allowed: ascii, dot, html.', $format));
+        $this->components->error(sprintf('Invalid format [%s]. Allowed: ascii, dot, html, mermaid.', $format));
 
         return self::FAILURE;
     }

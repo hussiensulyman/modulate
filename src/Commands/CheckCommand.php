@@ -12,7 +12,8 @@ class CheckCommand extends Command
     protected $signature = 'modulate:check
         {--ci : Emit GitHub Actions annotations alongside table output}
         {--use-ast : Enable AST-based scanning when available}
-        {--json : Output machine-readable JSON for IDEs and tooling}';
+        {--json : Output machine-readable JSON for IDEs and tooling}
+        {--format=table : Output format: table, json, sarif}';
 
     protected $description = 'Scan modules for architecture and coupling violations.';
 
@@ -24,12 +25,27 @@ class CheckCommand extends Command
             config()->set('modulate.use_ast', true);
         }
 
-        $asJson = (bool) $this->option('json');
+        $format = (bool) $this->option('json')
+            ? 'json'
+            : strtolower((string) ($this->option('format') ?: 'table'));
+
+        if (! in_array($format, ['table', 'json', 'sarif'], true)) {
+            $this->components->error(sprintf('Invalid format [%s]. Allowed: table, json, sarif.', $format));
+
+            return self::FAILURE;
+        }
+
         $configuration = config('modulate.check_violations', true);
 
         if ($configuration === false) {
-            if ($asJson) {
+            if ($format === 'json') {
                 $this->line((string) json_encode(['violations' => []], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+                return self::SUCCESS;
+            }
+
+            if ($format === 'sarif') {
+                $this->line($this->renderSarif([]));
 
                 return self::SUCCESS;
             }
@@ -54,8 +70,14 @@ class CheckCommand extends Command
             ];
         }, $violations);
 
-        if ($asJson) {
+        if ($format === 'json') {
             $this->line((string) json_encode(['violations' => $normalized], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+            return $normalized === [] ? self::SUCCESS : self::FAILURE;
+        }
+
+        if ($format === 'sarif') {
+            $this->line($this->renderSarif($normalized));
 
             return $normalized === [] ? self::SUCCESS : self::FAILURE;
         }
@@ -94,6 +116,70 @@ class CheckCommand extends Command
         return self::FAILURE;
     }
 
+    /**
+     * @param array<int, array{type: string, file: string, line: int, column: int, message: string, fix: ?string}> $violations
+     */
+    private function renderSarif(array $violations): string
+    {
+        $ruleIds = [];
+        $results = [];
+
+        foreach ($violations as $violation) {
+            $ruleIds[$violation['type']] = true;
+
+            $result = [
+                'ruleId' => $violation['type'],
+                'level' => 'error',
+                'message' => [
+                    'text' => $violation['message'],
+                ],
+                'locations' => [
+                    [
+                        'physicalLocation' => [
+                            'artifactLocation' => [
+                                'uri' => $violation['file'],
+                            ],
+                            'region' => [
+                                'startLine' => max(1, $violation['line']),
+                                'startColumn' => max(1, $violation['column']),
+                            ],
+                        ],
+                    ],
+                ],
+            ];
+
+            if ($violation['fix'] !== null && $violation['fix'] !== '') {
+                $result['properties'] = ['fix' => $violation['fix']];
+            }
+
+            $results[] = $result;
+        }
+
+        $rules = array_map(static fn (string $id): array => [
+            'id' => $id,
+            'shortDescription' => ['text' => str_replace('_', ' ', ucfirst($id))],
+        ], array_keys($ruleIds));
+
+        $payload = [
+            '$schema' => 'https://json.schemastore.org/sarif-2.1.0.json',
+            'version' => '2.1.0',
+            'runs' => [
+                [
+                    'tool' => [
+                        'driver' => [
+                            'name' => 'Modulate',
+                            'informationUri' => 'https://github.com/hussiensulyman/modulate',
+                            'rules' => $rules,
+                        ],
+                    ],
+                    'results' => $results,
+                ],
+            ],
+        ];
+
+        return (string) json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    }
+
     private function applyEnvConfigOverride(): void
     {
         $envPath = getenv('MODULATE_CONFIG');
@@ -101,7 +187,7 @@ class CheckCommand extends Command
             return;
         }
 
-        $candidate = str_starts_with($envPath, '/') || preg_match('/^[A-Za-z]:[\\\\\/]/', $envPath) === 1
+        $candidate = str_starts_with($envPath, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $envPath) === 1
             ? $envPath
             : base_path($envPath);
 

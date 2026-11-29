@@ -92,6 +92,31 @@ class CheckCommandAstTest extends TestCase
         $this->assertSame(['violations' => []], $decoded);
     }
 
+    public function test_check_command_outputs_sarif_2_1_payload_for_code_scanning(): void
+    {
+        config()->set('modulate.check_violations', true);
+        config()->set('modulate.use_ast', true);
+        $this->seedAstOnlyViolationFixtures();
+
+        $exitCode = \Illuminate\Support\Facades\Artisan::call('modulate:lint', [
+            '--use-ast' => true,
+            '--format' => 'sarif',
+        ]);
+
+        $decoded = json_decode(trim(\Illuminate\Support\Facades\Artisan::output()), true);
+
+        $this->assertSame(1, $exitCode);
+        $this->assertIsArray($decoded);
+        $this->assertSame('2.1.0', $decoded['version']);
+        $this->assertSame('Modulate', $decoded['runs'][0]['tool']['driver']['name']);
+        $this->assertNotEmpty($decoded['runs'][0]['results']);
+        $first = $decoded['runs'][0]['results'][0];
+        $this->assertSame('direct_model_import', $first['ruleId']);
+        $this->assertSame('error', $first['level']);
+        $this->assertArrayHasKey('startLine', $first['locations'][0]['physicalLocation']['region']);
+        $this->assertArrayHasKey('fix', $first['properties']);
+    }
+
     public function test_check_command_honors_modulate_config_env_override(): void
     {
         $tempConfig = sys_get_temp_dir().'/modulate-override-'.uniqid().'.php';
