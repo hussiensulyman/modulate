@@ -92,19 +92,25 @@ class RenameCommand extends Command
     {
         $oldNamespace = $this->moduleNamespace($from);
         $newNamespace = $this->moduleNamespace($to);
+        $modulesDir = trim((string) config('modulate.path', 'Modules'), '/\\');
 
         $replacements = [
             $oldNamespace => $newNamespace,
-            'Modules/'.$from => 'Modules/'.$to,
+            $modulesDir.'/'.$from => $modulesDir.'/'.$to,
             $from.'ServiceProvider' => $to.'ServiceProvider',
         ];
 
         $files = [];
+        $searchRoots = $this->searchDirectories();
+
+        if ($searchRoots === []) {
+            return [[], $replacements];
+        }
 
         $finder = (new Finder())
             ->files()
             ->name('*.php')
-            ->in(app_path());
+            ->in($searchRoots);
 
         foreach ($finder as $file) {
             $path = $file->getRealPath() ?: $file->getPathname();
@@ -119,6 +125,22 @@ class RenameCommand extends Command
         }
 
         return [array_values(array_unique($files)), $replacements];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function searchDirectories(): array
+    {
+        $candidates = [
+            app_path(),
+            config_path(),
+            base_path('routes'),
+            base_path('tests'),
+            database_path(),
+        ];
+
+        return array_values(array_filter($candidates, static fn (string $dir): bool => is_dir($dir)));
     }
 
     /**

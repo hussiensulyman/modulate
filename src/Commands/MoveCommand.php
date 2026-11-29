@@ -97,11 +97,16 @@ class MoveCommand extends Command
     private function filesNeedingRewrite(array $replacements): array
     {
         $paths = [];
+        $searchRoots = $this->searchDirectories();
+
+        if ($searchRoots === []) {
+            return [];
+        }
 
         $finder = (new Finder())
             ->files()
             ->name('*.php')
-            ->in(app_path());
+            ->in($searchRoots);
 
         foreach ($finder as $file) {
             $path = $file->getRealPath() ?: $file->getPathname();
@@ -116,6 +121,22 @@ class MoveCommand extends Command
         }
 
         return array_values(array_unique($paths));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function searchDirectories(): array
+    {
+        $candidates = [
+            app_path(),
+            config_path(),
+            base_path('routes'),
+            base_path('tests'),
+            database_path(),
+        ];
+
+        return array_values(array_filter($candidates, static fn (string $dir): bool => is_dir($dir)));
     }
 
     /**
@@ -150,8 +171,35 @@ class MoveCommand extends Command
 
     private function namespaceFromPath(string $absolutePath): string
     {
-        $normalized = str_replace('\\', '/', $absolutePath);
-        $appRoot = str_replace('\\', '/', app_path());
+        $normalized = rtrim(str_replace('\\', '/', $absolutePath), '/');
+
+        $psr4 = $this->composerPsr4Mappings();
+        $bestNamespace = null;
+        $bestLength = -1;
+
+        foreach ($psr4 as $namespacePrefix => $dirPath) {
+            $normalizedDir = rtrim(str_replace('\\', '/', $dirPath), '/');
+            if ($normalizedDir === '') {
+                continue;
+            }
+
+            if ($normalized === $normalizedDir || str_starts_with($normalized, $normalizedDir.'/')) {
+                $length = strlen($normalizedDir);
+                if ($length > $bestLength) {
+                    $bestLength = $length;
+                    $relative = trim(substr($normalized, $length), '/');
+                    $prefix = trim($namespacePrefix, '\\');
+                    $suffix = $relative === '' ? '' : '\\'.str_replace('/', '\\', $relative);
+                    $bestNamespace = $prefix.$suffix;
+                }
+            }
+        }
+
+        if ($bestNamespace !== null && $bestNamespace !== '') {
+            return $bestNamespace;
+        }
+
+        $appRoot = rtrim(str_replace('\\', '/', app_path()), '/');
 
         if (str_starts_with($normalized, $appRoot.'/')) {
             $relative = trim(substr($normalized, strlen($appRoot)), '/');
@@ -162,9 +210,46 @@ class MoveCommand extends Command
         return $this->moduleNamespace(Str::studly(basename($absolutePath)));
     }
 
+    /**
+     * @return array<string, string>
+     */
+    private function composerPsr4Mappings(): array
+    {
+        $composerPath = base_path('composer.json');
+        if (! is_file($composerPath)) {
+            return [];
+        }
+
+        $decoded = json_decode((string) file_get_contents($composerPath), true);
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $mappings = [];
+        foreach (['autoload', 'autoload-dev'] as $section) {
+            $psr4 = $decoded[$section]['psr-4'] ?? null;
+            if (! is_array($psr4)) {
+                continue;
+            }
+
+            foreach ($psr4 as $namespace => $paths) {
+                $pathList = is_array($paths) ? $paths : [$paths];
+                foreach ($pathList as $relativePath) {
+                    if (! is_string($relativePath) || $relativePath === '') {
+                        continue;
+                    }
+
+                    $mappings[(string) $namespace] = base_path(trim($relativePath, '/\\'));
+                }
+            }
+        }
+
+        return $mappings;
+    }
+
     private function isAbsolutePath(string $path): bool
     {
-        return str_starts_with($path, '/') || preg_match('/^[A-Za-z]:[\\\/]/', $path) === 1;
+        return str_starts_with($path, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $path) === 1;
     }
 
     private function modulesRoot(): string

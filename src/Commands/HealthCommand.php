@@ -84,8 +84,12 @@ class HealthCommand extends Command
 
             try {
                 $provider = new $providerClass($this->laravel);
-                $provider->register();
-                $provider->boot();
+                if (method_exists($provider, 'register')) {
+                    $provider->register();
+                }
+                if (method_exists($provider, 'boot')) {
+                    $provider->boot();
+                }
             } catch (\Throwable) {
                 $bootOk = false;
                 $bindingOk = false;
@@ -114,6 +118,7 @@ class HealthCommand extends Command
             }
         }
 
+        $isSharedModule = strtolower($module) === 'shared';
         $routesPath = $analyzer->modulePath($module).'/Routes';
         $routeFiles = [];
         foreach (['web.php', 'api.php', 'routes.php'] as $routeFile) {
@@ -123,23 +128,53 @@ class HealthCommand extends Command
             }
         }
 
+        $routesLabel = '✓';
         if ($routeFiles === []) {
-            $routesOk = false;
+            if ($isSharedModule) {
+                $routesOk = true;
+                $routesLabel = '—';
+            } else {
+                $routesOk = false;
+                $routesLabel = '✗';
+            }
         } else {
             $routesOk = $this->routesLoadSafely($routeFiles);
+            $routesLabel = $routesOk ? '✓' : '✗';
         }
 
-        $migrationsOk = is_dir($analyzer->modulePath($module).'/Migrations');
-        $testsOk = is_dir($analyzer->modulePath($module).'/Tests');
+        $hasMigrationsDir = is_dir($analyzer->modulePath($module).'/Migrations');
+        $migrationsRequired = ! $isSharedModule && (bool) config('modulate.module_migrations', true);
+        if ($hasMigrationsDir) {
+            $migrationsOk = true;
+            $migrationsLabel = '✓';
+        } elseif (! $migrationsRequired) {
+            $migrationsOk = true;
+            $migrationsLabel = '—';
+        } else {
+            $migrationsOk = false;
+            $migrationsLabel = '✗';
+        }
+
+        $hasTestsDir = is_dir($analyzer->modulePath($module).'/Tests');
+        if ($hasTestsDir) {
+            $testsOk = true;
+            $testsLabel = '✓';
+        } elseif ($isSharedModule) {
+            $testsOk = true;
+            $testsLabel = '—';
+        } else {
+            $testsOk = false;
+            $testsLabel = '✗';
+        }
 
         $status = ($bootOk && $bindingOk && $routesOk && $migrationsOk && $testsOk) ? '✓' : '✗';
 
         return [
             'boot' => $bootOk ? '✓' : '✗',
             'bindings' => $bindingOk ? '✓' : '✗',
-            'routes' => $routesOk ? '✓' : '✗',
-            'migrations' => $migrationsOk ? '✓' : '✗',
-            'tests' => $testsOk ? '✓' : '✗',
+            'routes' => $routesLabel,
+            'migrations' => $migrationsLabel,
+            'tests' => $testsLabel,
             'status' => $status,
         ];
     }

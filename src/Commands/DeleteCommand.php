@@ -78,16 +78,23 @@ class DeleteCommand extends Command
     {
         $warnings = [];
         $namespaceNeedle = $this->moduleNamespace($module).'\\';
+        $moduleRootNormalized = rtrim(str_replace('\\', '/', $this->modulesRoot().'/'.$module), '/').'/';
+        $searchRoots = $this->searchDirectories();
+
+        if ($searchRoots === []) {
+            return [];
+        }
 
         $finder = (new Finder())
             ->files()
             ->name('*.php')
-            ->in(app_path());
+            ->in($searchRoots);
 
         foreach ($finder as $file) {
             $path = $file->getRealPath() ?: $file->getPathname();
+            $normalizedPath = str_replace('\\', '/', $path);
 
-            if (str_contains($path, DIRECTORY_SEPARATOR.'Modules'.DIRECTORY_SEPARATOR.$module.DIRECTORY_SEPARATOR)) {
+            if (str_starts_with($normalizedPath, $moduleRootNormalized)) {
                 continue;
             }
 
@@ -106,6 +113,22 @@ class DeleteCommand extends Command
         }
 
         return $warnings;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function searchDirectories(): array
+    {
+        $candidates = [
+            app_path(),
+            config_path(),
+            base_path('routes'),
+            base_path('tests'),
+            database_path(),
+        ];
+
+        return array_values(array_filter($candidates, static fn (string $dir): bool => is_dir($dir)));
     }
 
     private function modulesRoot(): string

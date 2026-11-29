@@ -52,6 +52,8 @@ class GraphCommandTest extends TestCase
         $this->artisan('modulate:graph', ['--format' => 'html'])
             ->expectsOutputToContain('<!doctype html>')
             ->expectsOutputToContain('<html lang="en">')
+            ->expectsOutputToContain('<svg id="diagram"')
+            ->expectsOutputToContain('Module Inspector')
             ->expectsOutputToContain('const graph =')
             ->assertExitCode(0);
     }

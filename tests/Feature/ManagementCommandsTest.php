@@ -100,6 +100,72 @@ class ManagementCommandsTest extends TestCase
         $this->assertDirectoryDoesNotExist($target);
     }
 
+    public function test_rename_and_delete_scan_config_routes_and_tests_directories(): void
+    {
+        $configFile = config_path('modulate_rename_test.php');
+        $this->files->put($configFile, "<?php\n\nreturn ['service' => \\App\\Modules\\Course\\Services\\CourseService::class];\n");
+
+        try {
+            $this->artisan('modulate:delete', [
+                'name' => 'Course',
+                '--dry-run' => true,
+            ])
+                ->expectsOutputToContain('config/modulate_rename_test.php')
+                ->assertExitCode(0);
+
+            $this->artisan('modulate:rename', [
+                'from' => 'Course',
+                'to' => 'Curriculum',
+            ])
+                ->expectsConfirmation('This will rename module files and rewrite imports. Continue?', 'yes')
+                ->assertExitCode(0);
+
+            $updatedConfig = (string) file_get_contents($configFile);
+            $this->assertStringContainsString('App\\Modules\\Curriculum\\Services\\CourseService::class', $updatedConfig);
+        } finally {
+            @unlink($configFile);
+        }
+    }
+
+    public function test_move_resolves_psr4_namespace_from_composer_json_outside_app(): void
+    {
+        $composerPath = base_path('composer.json');
+        $originalComposer = is_file($composerPath) ? (string) file_get_contents($composerPath) : null;
+        $targetDir = base_path('packages/Course');
+
+        $this->files->put($composerPath, json_encode([
+            'autoload' => [
+                'psr-4' => [
+                    'App\\' => 'app/',
+                    'Domain\\Packages\\' => 'packages/',
+                ],
+            ],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        try {
+            $this->artisan('modulate:move', [
+                'name' => 'Course',
+                'target' => 'packages',
+            ])
+                ->expectsConfirmation('This will move the module and rewrite namespaces/imports. Continue?', 'yes')
+                ->assertExitCode(0);
+
+            $this->assertFileExists($targetDir.'/Services/CourseService.php');
+            $service = (string) file_get_contents($targetDir.'/Services/CourseService.php');
+            $this->assertStringContainsString('namespace Domain\\Packages\\Course\\Services;', $service);
+
+            $consumer = (string) file_get_contents(app_path('Modules/Billing/Services/BillingService.php'));
+            $this->assertStringContainsString('use Domain\\Packages\\Course\\Services\\CourseService;', $consumer);
+        } finally {
+            $this->files->deleteDirectory(base_path('packages'));
+            if ($originalComposer === null) {
+                @unlink($composerPath);
+            } else {
+                $this->files->put($composerPath, $originalComposer);
+            }
+        }
+    }
+
     private function seedFixtures(): void
     {
         $this->files->ensureDirectoryExists(app_path('Modules/Course/Services'));

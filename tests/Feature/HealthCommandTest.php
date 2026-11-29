@@ -71,6 +71,33 @@ PHP
             ->assertExitCode(1);
     }
 
+    public function test_health_passes_for_shared_module_without_routes_or_migrations(): void
+    {
+        $shared = app_path('Modules/Shared');
+        $this->files->ensureDirectoryExists($shared.'/DTOs');
+        $this->files->put(
+            $shared.'/SharedServiceProvider.php',
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Shared;
+
+use Illuminate\Support\ServiceProvider;
+
+class SharedServiceProvider extends ServiceProvider
+{
+}
+PHP
+        );
+
+        $this->artisan('modulate:health')
+            ->expectsOutputToContain('Shared')
+            ->expectsOutputToContain('All modules passed health checks.')
+            ->assertExitCode(0);
+    }
+
     private function seedHealthyModule(): void
     {
         $base = app_path('Modules/Course');
