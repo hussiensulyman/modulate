@@ -133,6 +133,50 @@ class InitCommandTest extends TestCase
         $this->assertStringContainsString('Global Middleware', $readme);
     }
 
+    public function test_init_scaffolds_shared_infrastructure_without_routes_or_models(): void
+    {
+        $exit = $this->runInit();
+
+        $this->assertSame(0, $exit);
+
+        $shared = app_path('Modules/Shared');
+        $this->assertFileExists($shared.'/SharedServiceProvider.php');
+        $this->assertFileExists($shared.'/DTOs/BaseDTO.php');
+        $this->assertFileExists($shared.'/Exceptions/AppException.php');
+        $this->assertFileExists($shared.'/Exceptions/ValidationException.php');
+        $this->assertFileExists($shared.'/Exceptions/NotFoundException.php');
+        $this->assertFileExists($shared.'/Enums/Status.php');
+        $this->assertFileExists($shared.'/Http/BaseController.php');
+        $this->assertFileExists($shared.'/Http/BaseRequest.php');
+        $this->assertFileExists($shared.'/Http/BaseResource.php');
+        $this->assertDirectoryExists($shared.'/Traits');
+        $this->assertDirectoryExists($shared.'/Support');
+        $this->assertDirectoryDoesNotExist($shared.'/Routes');
+        $this->assertDirectoryDoesNotExist($shared.'/Models');
+    }
+
+    public function test_init_respects_custom_path_and_namespace_config(): void
+    {
+        config()->set('modulate.path', 'Domains');
+        config()->set('modulate.namespace', 'App\\Domains');
+
+        try {
+            $exit = $this->runInit();
+
+            $this->assertSame(0, $exit);
+            $this->assertFileExists(app_path('Domains/Shared/DTOs/BaseDTO.php'));
+            $this->assertFileExists(app_path('Domains/Auth/Models/User.php'));
+
+            $user = (string) file_get_contents(app_path('Domains/Auth/Models/User.php'));
+            $this->assertStringContainsString('namespace App\\Domains\\Auth\\Models;', $user);
+
+            $alias = (string) file_get_contents(app_path('Models/User.php'));
+            $this->assertStringContainsString('App\\Domains\\Auth\\Models\\User::class', $alias);
+        } finally {
+            $this->files->deleteDirectory(app_path('Domains'));
+        }
+    }
+
     /**
      * @param array<string, mixed> $options
      */

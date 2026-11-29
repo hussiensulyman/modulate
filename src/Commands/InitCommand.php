@@ -87,14 +87,14 @@ class InitCommand extends Command
             return;
         }
 
-        $base = app_path('Modules/Shared');
-        $this->ensureModuleSkeleton($base, 'Shared');
+        $base = $this->modulesRootPath().'/Shared';
+        $this->ensureSharedModule($base);
         $this->write($base.'/README.md', $this->readStub('shared-module-readme.stub'));
     }
 
     private function stepAuthModule(): void
     {
-        $base = app_path('Modules/Auth');
+        $base = $this->modulesRootPath().'/Auth';
         $this->ensureModuleSkeleton($base, 'Auth');
         $this->write($base.'/README.md', $this->readStub('auth-module-readme.stub'));
         $this->write($base.'/Models/User.php', $this->defaultAuthUserModel());
@@ -103,31 +103,32 @@ class InitCommand extends Command
     private function stepUserAliasOrMove(): void
     {
         $legacyUser = app_path('Models/User.php');
+        $authUserFqcn = $this->modulesBaseNamespace().'\\Auth\\Models\\User';
 
         if ($this->strict) {
             $this->delete($legacyUser);
             $this->replaceInFile(
                 config_path('auth.php'),
                 "'model' => App\\Models\\User::class,",
-                "'model' => App\\Modules\\Auth\\Models\\User::class,"
+                "'model' => {$authUserFqcn}::class,"
             );
-                $this->replaceInFile(
-                    config_path('auth.php'),
-                    "'model' => env('AUTH_MODEL', Illuminate\\Foundation\\Auth\\User::class),",
-                    "'model' => App\\Modules\\Auth\\Models\\User::class,"
-                );
+            $this->replaceInFile(
+                config_path('auth.php'),
+                "'model' => env('AUTH_MODEL', Illuminate\\Foundation\\Auth\\User::class),",
+                "'model' => {$authUserFqcn}::class,"
+            );
 
             return;
         }
 
-        $alias = <<<'PHP'
+        $alias = <<<PHP
 <?php
 
 declare(strict_types=1);
 
-namespace App\Models;
+namespace App\\Models;
 
-class_alias(\App\Modules\Auth\Models\User::class, User::class);
+class_alias(\\{$authUserFqcn}::class, User::class);
 PHP;
 
         $this->write($legacyUser, $alias);
@@ -187,11 +188,185 @@ PHP;
         }
     }
 
-    private function ensureModuleSkeleton(string $base, string $module): void
+    private function ensureSharedModule(string $base): void
     {
+        $namespace = $this->modulesBaseNamespace().'\\Shared';
+
         $dirs = [
             $base,
-            $base.'/Contracts',
+            $base.'/DTOs',
+            $base.'/Exceptions',
+            $base.'/Traits',
+            $base.'/Enums',
+            $base.'/Http',
+            $base.'/Support',
+        ];
+
+        foreach ($dirs as $dir) {
+            $this->mkdir($dir);
+        }
+
+        $provider = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace {$namespace};
+
+use Illuminate\\Support\\ServiceProvider;
+
+class SharedServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        //
+    }
+
+    public function boot(): void
+    {
+        //
+    }
+}
+PHP;
+
+        $baseDto = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace {$namespace}\\DTOs;
+
+abstract class BaseDTO
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return get_object_vars(\$this);
+    }
+}
+PHP;
+
+        $appException = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace {$namespace}\\Exceptions;
+
+use RuntimeException;
+
+class AppException extends RuntimeException
+{
+}
+PHP;
+
+        $validationException = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace {$namespace}\\Exceptions;
+
+class ValidationException extends AppException
+{
+}
+PHP;
+
+        $notFoundException = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace {$namespace}\\Exceptions;
+
+class NotFoundException extends AppException
+{
+}
+PHP;
+
+        $statusEnum = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace {$namespace}\\Enums;
+
+enum Status: string
+{
+    case Active = 'active';
+    case Inactive = 'inactive';
+}
+PHP;
+
+        $baseController = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace {$namespace}\\Http;
+
+use Illuminate\\Routing\\Controller;
+
+abstract class BaseController extends Controller
+{
+}
+PHP;
+
+        $baseRequest = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace {$namespace}\\Http;
+
+use Illuminate\\Foundation\\Http\\FormRequest;
+
+abstract class BaseRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+}
+PHP;
+
+        $baseResource = <<<PHP
+<?php
+
+declare(strict_types=1);
+
+namespace {$namespace}\\Http;
+
+use Illuminate\\Http\\Resources\\Json\\JsonResource;
+
+abstract class BaseResource extends JsonResource
+{
+}
+PHP;
+
+        $this->write($base.'/SharedServiceProvider.php', $provider);
+        $this->write($base.'/DTOs/BaseDTO.php', $baseDto);
+        $this->write($base.'/Exceptions/AppException.php', $appException);
+        $this->write($base.'/Exceptions/ValidationException.php', $validationException);
+        $this->write($base.'/Exceptions/NotFoundException.php', $notFoundException);
+        $this->write($base.'/Traits/.gitkeep', '');
+        $this->write($base.'/Enums/Status.php', $statusEnum);
+        $this->write($base.'/Http/BaseController.php', $baseController);
+        $this->write($base.'/Http/BaseRequest.php', $baseRequest);
+        $this->write($base.'/Http/BaseResource.php', $baseResource);
+        $this->write($base.'/Support/.gitkeep', '');
+    }
+
+    private function ensureModuleSkeleton(string $base, string $module): void
+    {
+        $contractsFolder = $this->contractsFolder();
+        $namespace = $this->modulesBaseNamespace().'\\'.$module;
+
+        $dirs = [
+            $base,
+            $base.'/'.$contractsFolder,
             $base.'/Services',
             $base.'/Routes',
             $base.'/Migrations',
@@ -209,7 +384,7 @@ PHP;
 
 declare(strict_types=1);
 
-namespace App\\Modules\\{$module};
+namespace {$namespace};
 
 use Illuminate\\Support\\ServiceProvider;
 
@@ -302,21 +477,28 @@ PHP;
 
     private function readStub(string $name): string
     {
+        $published = base_path('stubs/modulate/'.$name);
+        if (is_file($published)) {
+            return (string) file_get_contents($published);
+        }
+
         return (string) file_get_contents(dirname(__DIR__, 2).'/stubs/modulate/'.$name);
     }
 
     private function defaultAuthUserModel(): string
     {
-        return <<<'PHP'
+        $namespace = $this->modulesBaseNamespace().'\\Auth\\Models';
+
+        return <<<PHP
 <?php
 
 declare(strict_types=1);
 
-namespace App\Modules\Auth\Models;
+namespace {$namespace};
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
+use Illuminate\\Database\\Eloquent\\Factories\\HasFactory;
+use Illuminate\\Foundation\\Auth\\User as Authenticatable;
+use Illuminate\\Notifications\\Notifiable;
 
 class User extends Authenticatable
 {
@@ -324,6 +506,27 @@ class User extends Authenticatable
     use Notifiable;
 }
 PHP;
+    }
+
+    private function modulesRootPath(): string
+    {
+        $relative = trim((string) config('modulate.path', 'Modules'), '/\\');
+
+        return app_path($relative === '' ? 'Modules' : $relative);
+    }
+
+    private function modulesBaseNamespace(): string
+    {
+        $namespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
+
+        return $namespace === '' ? 'App\\Modules' : $namespace;
+    }
+
+    private function contractsFolder(): string
+    {
+        $folder = trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
+
+        return $folder === '' ? 'Contracts' : $folder;
     }
 
     /**
