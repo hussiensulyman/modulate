@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modulate\Commands;
 
 use Illuminate\Console\Command;
+use Modulate\Support\ViolationBaseline;
 use Modulate\Support\ViolationScanner;
 
 class CheckCommand extends Command
@@ -13,7 +14,10 @@ class CheckCommand extends Command
         {--ci : Emit GitHub Actions annotations alongside table output}
         {--use-ast : Enable AST-based scanning when available}
         {--json : Output machine-readable JSON for IDEs and tooling}
-        {--format=table : Output format: table, json, sarif}';
+        {--format=table : Output format: table, json, sarif}
+        {--generate-baseline : Save current violations to modulate-baseline.json}
+        {--baseline= : Path to a baseline JSON file (auto-loads modulate-baseline.json if present)}
+        {--no-baseline : Ignore any existing baseline file}';
 
     protected $description = 'Scan modules for architecture and coupling violations.';
 
@@ -70,6 +74,34 @@ class CheckCommand extends Command
             ];
         }, $violations);
 
+        $baselineHelper = new ViolationBaseline();
+        $baselineOption = $this->option('baseline');
+        $explicitBaseline = is_string($baselineOption) && trim($baselineOption) !== '' ? trim($baselineOption) : null;
+        $baselinePath = $this->resolveBaselinePath($explicitBaseline);
+
+        if ((bool) $this->option('generate-baseline')) {
+            $saved = $baselineHelper->write($normalized, $baselinePath);
+            $relativeBaseline = str_replace(base_path().'/', '', str_replace('\\', '/', $baselinePath));
+            $this->components->info(sprintf('Saved %d violation(s) to baseline [%s].', $saved, $relativeBaseline));
+
+            return self::SUCCESS;
+        }
+
+        $suppressedCount = 0;
+        if (! (bool) $this->option('no-baseline')) {
+            if ($explicitBaseline !== null && ! is_file($baselinePath)) {
+                $this->components->error(sprintf('Baseline file not found: %s', $explicitBaseline));
+
+                return self::FAILURE;
+            }
+
+            if (is_file($baselinePath)) {
+                $filtered = $baselineHelper->filter($normalized, $baselinePath);
+                $normalized = $filtered['violations'];
+                $suppressedCount = $filtered['suppressed'];
+            }
+        }
+
         if ($format === 'json') {
             $this->line((string) json_encode(['violations' => $normalized], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
@@ -83,7 +115,11 @@ class CheckCommand extends Command
         }
 
         if ($normalized === []) {
-            $this->components->info('No violations detected.');
+            if ($suppressedCount > 0) {
+                $this->components->info(sprintf('No new violations detected (%d baselined violation(s) suppressed).', $suppressedCount));
+            } else {
+                $this->components->info('No violations detected.');
+            }
 
             return self::SUCCESS;
         }
@@ -111,9 +147,27 @@ class CheckCommand extends Command
         }, $normalized);
 
         $this->table(['Type', 'File', 'Line', 'Message'], $rows);
+
+        if ($suppressedCount > 0) {
+            $this->line(sprintf('Suppressed %d baselined violation(s).', $suppressedCount));
+        }
+
         $this->components->error(sprintf('Found %d violation(s).', count($normalized)));
 
         return self::FAILURE;
+    }
+
+    private function resolveBaselinePath(?string $explicit): string
+    {
+        if ($explicit === null) {
+            return base_path(ViolationBaseline::DEFAULT_FILENAME);
+        }
+
+        if (str_starts_with($explicit, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $explicit) === 1) {
+            return $explicit;
+        }
+
+        return base_path($explicit);
     }
 
     /**

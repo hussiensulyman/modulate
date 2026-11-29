@@ -178,6 +178,95 @@ class ModuleAnalyzer
     }
 
     /**
+     * Detect directed circular contract dependencies across modules (e.g. A -> B -> A).
+     *
+     * @return array<int, array<int, string>>
+     */
+    public function detectCircularDependencies(): array
+    {
+        $modules = $this->discoverModules();
+        $adjacency = [];
+
+        foreach ($modules as $module) {
+            $adjacency[$module] = array_keys($this->contractDependencies($module));
+            sort($adjacency[$module]);
+        }
+
+        $cycles = [];
+        $seenCycles = [];
+
+        foreach ($modules as $start) {
+            $this->dfsCycles($start, $start, [$start], [], $adjacency, $cycles, $seenCycles);
+        }
+
+        return $cycles;
+    }
+
+    /**
+     * @param array<int, string> $path
+     * @param array<string, bool> $visitedOnPath
+     * @param array<string, array<int, string>> $adjacency
+     * @param array<int, array<int, string>> $cycles
+     * @param array<string, bool> $seenCycles
+     */
+    private function dfsCycles(
+        string $start,
+        string $current,
+        array $path,
+        array $visitedOnPath,
+        array $adjacency,
+        array &$cycles,
+        array &$seenCycles
+    ): void {
+        $visitedOnPath[$current] = true;
+
+        foreach ($adjacency[$current] ?? [] as $neighbor) {
+            if ($neighbor === $start && count($path) >= 2) {
+                $canonical = $this->canonicalizeCycle($path);
+                $signature = implode(' -> ', $canonical);
+                if (! isset($seenCycles[$signature])) {
+                    $seenCycles[$signature] = true;
+                    $cycles[] = $canonical;
+                }
+
+                continue;
+            }
+
+            if (isset($visitedOnPath[$neighbor])) {
+                continue;
+            }
+
+            $nextPath = $path;
+            $nextPath[] = $neighbor;
+            $this->dfsCycles($start, $neighbor, $nextPath, $visitedOnPath, $adjacency, $cycles, $seenCycles);
+        }
+    }
+
+    /**
+     * Rotate cycle so lexicographically smallest module appears first and close the loop.
+     *
+     * @param array<int, string> $nodes
+     *
+     * @return array<int, string>
+     */
+    private function canonicalizeCycle(array $nodes): array
+    {
+        $minIndex = 0;
+        $count = count($nodes);
+
+        for ($i = 1; $i < $count; $i++) {
+            if (strcmp($nodes[$i], $nodes[$minIndex]) < 0) {
+                $minIndex = $i;
+            }
+        }
+
+        $rotated = array_merge(array_slice($nodes, $minIndex), array_slice($nodes, 0, $minIndex));
+        $rotated[] = $rotated[0];
+
+        return $rotated;
+    }
+
+    /**
      * @return array<string, array<int, string>>
      */
     public function exposedContractsWithMethods(string $module): array

@@ -34,19 +34,22 @@ class GraphCommand extends Command
             ];
         }
 
+        $cycles = $analyzer->detectCircularDependencies();
+
         return match ($format) {
-            'ascii' => $this->renderAscii($graph),
-            'dot' => $this->renderDot($graph),
+            'ascii' => $this->renderAscii($graph, $cycles),
+            'dot' => $this->renderDot($graph, $cycles),
             'html' => $this->renderHtml($graph),
-            'mermaid' => $this->renderMermaid($graph),
+            'mermaid' => $this->renderMermaid($graph, $cycles),
             default => $this->invalidFormat($format),
         };
     }
 
     /**
      * @param array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}> $graph
+     * @param array<int, array<int, string>> $cycles
      */
-    private function renderAscii(array $graph): int
+    private function renderAscii(array $graph, array $cycles = []): int
     {
         $this->line('Module Dependency Graph');
         $this->line(str_repeat('=', 43));
@@ -86,6 +89,13 @@ class GraphCommand extends Command
             $this->newLine();
         }
 
+        if ($cycles !== []) {
+            $this->components->warn('Circular dependencies detected:');
+            foreach ($cycles as $cycle) {
+                $this->line('  ! '.implode(' -> ', $cycle));
+            }
+        }
+
         $this->line(str_repeat('=', 43));
 
         return self::SUCCESS;
@@ -93,14 +103,19 @@ class GraphCommand extends Command
 
     /**
      * @param array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}> $graph
+     * @param array<int, array<int, string>> $cycles
      */
-    private function renderDot(array $graph): int
+    private function renderDot(array $graph, array $cycles = []): int
     {
         $lines = [
             'digraph ModulateDependencies {',
             '  rankdir=LR;',
             '  node [shape=box, style=rounded];',
         ];
+
+        foreach ($cycles as $cycle) {
+            $lines[] = sprintf('  // circular dependency: %s', implode(' -> ', $cycle));
+        }
 
         foreach ($graph as $module => $node) {
             $lines[] = sprintf('  "%s";', $module);
@@ -367,10 +382,15 @@ HTML;
 
     /**
      * @param array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}> $graph
+     * @param array<int, array<int, string>> $cycles
      */
-    private function renderMermaid(array $graph): int
+    private function renderMermaid(array $graph, array $cycles = []): int
     {
         $lines = ['flowchart LR'];
+
+        foreach ($cycles as $cycle) {
+            $lines[] = sprintf('  %%%% circular dependency: %s', implode(' -> ', $cycle));
+        }
 
         foreach (array_keys($graph) as $module) {
             $id = $this->mermaidId($module);

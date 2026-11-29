@@ -41,4 +41,9 @@ return [
     // Auto-run modulate:check on php artisan optimize
     'check_on_optimize' => true,
 
+    // Optional module dependency allowlist matrix.
+    // Modules listed here may only depend on modules in their allowlist.
+    // Example: ['Shared' => [], 'Auth' => ['Shared'], 'Course' => ['Shared', 'Auth']]
+    'allowed_dependencies' => [],
+
 ];

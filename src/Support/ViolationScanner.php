@@ -30,13 +30,20 @@ class ViolationScanner
         if ($this->useAst()) {
             $astViolations = $this->scanWithAst($modulesRoot, $patterns);
             if ($astViolations !== null) {
-                return array_merge($astViolations, $this->findMissingBindings($modulesRoot));
+                return array_merge(
+                    $astViolations,
+                    $this->findMissingBindings($modulesRoot),
+                    $this->findCircularDependencies(),
+                    $this->findDisallowedDependencies()
+                );
             }
         }
 
         return array_merge(
             $this->scanWithRegex($modulesRoot, $patterns),
-            $this->findMissingBindings($modulesRoot)
+            $this->findMissingBindings($modulesRoot),
+            $this->findCircularDependencies(),
+            $this->findDisallowedDependencies()
         );
     }
 
@@ -497,6 +504,138 @@ class ViolationScanner
                     ),
                     'fix' => sprintf('Bind %s::class to its implementation inside %sServiceProvider::register().', $interfaceName, $moduleName),
                 ];
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
+     */
+    private function findCircularDependencies(): array
+    {
+        $analyzer = new ModuleAnalyzer();
+        $cycles = $analyzer->detectCircularDependencies();
+        $violations = [];
+
+        foreach ($cycles as $cycle) {
+            $leadModule = $cycle[0];
+            $providerPath = $analyzer->moduleProviderPath($leadModule);
+            $file = is_file($providerPath) ? $providerPath : $analyzer->modulePath($leadModule);
+
+            $violations[] = [
+                'type' => 'circular_dependency',
+                'file' => $file,
+                'line' => 1,
+                'column' => 1,
+                'message' => sprintf('Circular module dependency detected: %s.', implode(' -> ', $cycle)),
+                'fix' => 'Break the cycle by extracting shared contracts or replacing one direction with an asynchronous domain event.',
+            ];
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
+     */
+    private function findDisallowedDependencies(): array
+    {
+        $policies = config('modulate.allowed_dependencies', []);
+        if (! is_array($policies) || $policies === []) {
+            return [];
+        }
+
+        $normalizedPolicies = [];
+        foreach ($policies as $moduleName => $allowedList) {
+            if (! is_string($moduleName) || ! is_array($allowedList)) {
+                continue;
+            }
+
+            $normalizedPolicies[strtolower(trim($moduleName))] = array_values(array_filter(array_map(
+                static fn (mixed $item): string => is_string($item) ? trim($item) : '',
+                $allowedList
+            )));
+        }
+
+        if ($normalizedPolicies === []) {
+            return [];
+        }
+
+        $analyzer = new ModuleAnalyzer();
+        $violations = [];
+
+        foreach ($analyzer->discoverModules() as $module) {
+            $key = strtolower($module);
+            if (! array_key_exists($key, $normalizedPolicies)) {
+                continue;
+            }
+
+            $allowedOriginal = $normalizedPolicies[$key];
+            $allowedLower = array_map('strtolower', $allowedOriginal);
+            $allowedLabel = $allowedOriginal === [] ? 'none' : implode(', ', $allowedOriginal);
+
+            $providerPath = $analyzer->moduleProviderPath($module);
+            $file = is_file($providerPath) ? $providerPath : $analyzer->modulePath($module);
+
+            foreach ($analyzer->contractDependencies($module) as $target => $contracts) {
+                if (in_array(strtolower($target), $allowedLower, true)) {
+                    continue;
+                }
+
+                $violations[] = [
+                    'type' => 'disallowed_dependency',
+                    'file' => $file,
+                    'line' => 1,
+                    'column' => 1,
+                    'message' => sprintf(
+                        'Module [%s] is not allowed to depend on [%s] via contract (%s). Allowed: %s.',
+                        $module,
+                        $target,
+                        implode(', ', $contracts),
+                        $allowedLabel
+                    ),
+                    'fix' => sprintf(
+                        'Remove the dependency from [%s] to [%s] or allow [%s] under allowed_dependencies.%s in config/modulate.php.',
+                        $module,
+                        $target,
+                        $target,
+                        $module
+                    ),
+                ];
+            }
+
+            $events = $analyzer->eventDependencies($module);
+            foreach (['fires', 'listens'] as $direction) {
+                foreach ($events[$direction] as $edge) {
+                    $target = $edge['target'];
+                    if (in_array(strtolower($target), $allowedLower, true)) {
+                        continue;
+                    }
+
+                    $violations[] = [
+                        'type' => 'disallowed_dependency',
+                        'file' => $file,
+                        'line' => 1,
+                        'column' => 1,
+                        'message' => sprintf(
+                            'Module [%s] is not allowed to depend on [%s] via event (%s %s). Allowed: %s.',
+                            $module,
+                            $target,
+                            $direction,
+                            $edge['event'],
+                            $allowedLabel
+                        ),
+                        'fix' => sprintf(
+                            'Remove the event dependency from [%s] to [%s] or allow [%s] under allowed_dependencies.%s in config/modulate.php.',
+                            $module,
+                            $target,
+                            $target,
+                            $module
+                        ),
+                    ];
+                }
             }
         }
 
