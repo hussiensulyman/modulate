@@ -131,7 +131,9 @@ class ViolationScanner
                         'type' => $definition['type'],
                         'file' => $path,
                         'line' => $this->lineNumberForOffset($content, (int) $offset),
+                        'column' => $this->columnForOffset($content, (int) $offset),
                         'message' => $this->messageForMatch($definition['message'], $text),
+                        'fix' => $this->fixHintForType($definition['type']),
                     ];
                 }
             }
@@ -249,6 +251,30 @@ class ViolationScanner
         return substr_count(substr($content, 0, max(0, $offset)), "\n") + 1;
     }
 
+    private function columnForOffset(string $content, int $offset): int
+    {
+        $prefix = substr($content, 0, max(0, $offset));
+        $lastNewline = strrpos($prefix, "\n");
+
+        if ($lastNewline === false) {
+            return strlen($prefix) + 1;
+        }
+
+        return strlen($prefix) - $lastNewline;
+    }
+
+    private function fixHintForType(string $type): string
+    {
+        return match ($type) {
+            'cross_module_import', 'direct_model_import', 'direct_service_import' => 'Depend on the target module Contract interface instead of importing its internals.',
+            'facade_bypass' => 'Inject an Auth module Contract interface instead of calling the Auth facade directly.',
+            'cross_module_config' => 'Expose configuration values through a Contract method instead of reading another module config.',
+            'cross_module_db_query' => 'Query another module data through its published Contract interface instead of direct DB access.',
+            'missing_binding' => 'Bind the Contract interface to its concrete implementation in the module ServiceProvider register() method.',
+            default => 'Refactor to respect module boundaries.',
+        };
+    }
+
     /**
      * @param array<int, string> $paths
      *
@@ -320,11 +346,13 @@ class ViolationScanner
                     'type' => 'missing_binding',
                     'file' => $providerPath,
                     'line' => 1,
+                    'column' => 1,
                     'message' => sprintf(
                         'Missing binding for contract %s in module %s provider.',
                         $interfaceName,
                         $moduleName
                     ),
+                    'fix' => sprintf('Bind %s::class to its implementation inside %sServiceProvider::register().', $interfaceName, $moduleName),
                 ];
             }
         }

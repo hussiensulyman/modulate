@@ -52,8 +52,61 @@ class CheckCommandAstTest extends TestCase
         $this->seedAstOnlyViolationFixtures();
 
         $this->artisan('modulate:lint', ['--ci' => true, '--use-ast' => true])
+            ->expectsOutputToContain('::error file=')
             ->expectsOutputToContain('direct_model_import')
             ->assertExitCode(1);
+    }
+
+    public function test_check_command_outputs_json_payload_with_column_and_fix(): void
+    {
+        config()->set('modulate.check_violations', true);
+        config()->set('modulate.use_ast', true);
+        $this->seedAstOnlyViolationFixtures();
+
+        $exitCode = \Illuminate\Support\Facades\Artisan::call('modulate:check', [
+            '--use-ast' => true,
+            '--json' => true,
+        ]);
+
+        $output = trim(\Illuminate\Support\Facades\Artisan::output());
+        $decoded = json_decode($output, true);
+
+        $this->assertSame(1, $exitCode);
+        $this->assertIsArray($decoded);
+        $this->assertArrayHasKey('violations', $decoded);
+        $this->assertNotEmpty($decoded['violations']);
+        $this->assertSame('direct_model_import', $decoded['violations'][0]['type']);
+        $this->assertArrayHasKey('column', $decoded['violations'][0]);
+        $this->assertArrayHasKey('fix', $decoded['violations'][0]);
+        $this->assertNotEmpty($decoded['violations'][0]['fix']);
+    }
+
+    public function test_check_command_outputs_empty_json_when_clean(): void
+    {
+        config()->set('modulate.check_violations', true);
+
+        $exitCode = \Illuminate\Support\Facades\Artisan::call('modulate:check', ['--json' => true]);
+        $decoded = json_decode(trim(\Illuminate\Support\Facades\Artisan::output()), true);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertSame(['violations' => []], $decoded);
+    }
+
+    public function test_check_command_honors_modulate_config_env_override(): void
+    {
+        $tempConfig = sys_get_temp_dir().'/modulate-override-'.uniqid().'.php';
+        file_put_contents($tempConfig, "<?php return ['check_violations' => false];\n");
+        putenv('MODULATE_CONFIG='.$tempConfig);
+
+        try {
+            $this->seedAstOnlyViolationFixtures();
+            $this->artisan('modulate:check', ['--use-ast' => true, '--json' => true])
+                ->expectsOutputToContain('"violations": []')
+                ->assertExitCode(0);
+        } finally {
+            putenv('MODULATE_CONFIG');
+            @unlink($tempConfig);
+        }
     }
 
     private function seedAstOnlyViolationFixtures(): void

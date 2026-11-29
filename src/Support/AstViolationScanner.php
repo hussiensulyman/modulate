@@ -362,9 +362,10 @@ class AstViolationScanner
         ];
     }
 
-    private function addViolation(string $type, string $file, int $line, string $message): void
+    private function addViolation(string $type, string $file, int $line, string $message, int $column = 1): void
     {
         $line = max(1, $line);
+        $column = max(1, $column);
         $key = sprintf('%s|%s|%d|%s', $type, $file, $line, $message);
 
         if (isset($this->violationIndex[$key])) {
@@ -376,8 +377,23 @@ class AstViolationScanner
             'type' => $type,
             'file' => $file,
             'line' => $line,
+            'column' => $column,
             'message' => $message,
+            'fix' => $this->fixHintForType($type),
         ];
+    }
+
+    private function fixHintForType(string $type): string
+    {
+        return match ($type) {
+            'direct_model_import' => 'Depend on a published Contract interface returning a DTO instead of importing another module Model.',
+            'direct_service_import' => 'Inject the target module Contract interface instead of its concrete Service class.',
+            'cross_module_import' => 'Depend on the target module Contracts namespace instead of internal classes.',
+            'cross_module_db_query' => 'Read or mutate another module data through its Contract interface instead of querying its tables.',
+            'facade_bypass' => 'Inject an Auth module Contract interface instead of calling the Auth facade directly.',
+            'cross_module_config' => 'Expose needed configuration through a Contract method instead of reading another module config.',
+            default => 'Refactor to respect module boundaries.',
+        };
     }
 
     private function recordFailure(string $path, string $reason): void
