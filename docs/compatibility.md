@@ -4,7 +4,7 @@ This document covers known compatibility notes for popular Laravel packages when
 
 Most packages work without any changes. The ones listed here either generate files into default Laravel locations or interact with the `User` model — both of which need minor attention after running `modulate:init`.
 
----
+***
 
 ## Categories
 
@@ -12,16 +12,54 @@ Most packages work without any changes. The ones listed here either generate fil
 
 These packages are fully compatible with Modulate out of the box:
 
-- `spatie/laravel-telescope` / `laravel/telescope`
-- `barryvdh/laravel-debugbar`
-- `laravel/horizon`
-- `predis/predis`, `phpredis`
-- All queue drivers, mail drivers, cache drivers
-- `spatie/laravel-activitylog`
-- `spatie/laravel-backup`
-- `league/flysystem-*` (storage drivers)
+#### `laravel/telescope`
 
 ---
+package: laravel/telescope
+status: compatible
+notes: Telescope runs independently of module structure and works out of the box.
+action: "-"
+---
+
+#### `barryvdh/laravel-debugbar`
+
+---
+package: barryvdh/laravel-debugbar
+status: compatible
+notes: Debugbar automatically collects module routes, queries, and events.
+action: "-"
+---
+
+#### `laravel/horizon`
+
+---
+package: laravel/horizon
+status: compatible
+notes: Horizon monitors queued jobs from any module namespace without extra setup.
+action: "-"
+---
+
+#### `spatie/laravel-activitylog`
+
+---
+package: spatie/laravel-activitylog
+status: compatible
+notes: Activitylog works with Eloquent models inside modules without extra setup.
+action: "-"
+---
+
+#### `spatie/laravel-backup`
+
+---
+package: spatie/laravel-backup
+status: compatible
+notes: Backup operates at the database and filesystem level independently of modules.
+action: "-"
+---
+
+Also compatible with zero configuration: `predis/predis`, `phpredis`, `league/flysystem-*`, and all standard Laravel queue, mail, and cache drivers.
+
+***
 
 ### Needs minor setup
 
@@ -91,9 +129,16 @@ class User extends Authenticatable implements JWTSubject
 
 #### `laravel/passport`
 
+---
+package: laravel/passport
+status: needs-setup
+notes: Passport requires HasApiTokens on the relocated Auth module User model.
+action: "Add HasApiTokens to Auth module User model and update config/auth.php when using --strict"
+---
+
 Same as Sanctum — add `HasApiTokens` to the `User` model in its new location and update `config/auth.php` if using `--strict`.
 
----
+***
 
 ### Generates files to default locations
 
@@ -117,6 +162,13 @@ Breeze generates controllers, views, and routes into default Laravel locations. 
 
 #### `laravel/jetstream`
 
+---
+package: laravel/jetstream
+status: needs-setup
+notes: Jetstream generators scaffold controllers, actions, views, and tests into default Laravel directories.
+action: "Move generated Jetstream auth and team files into the appropriate modules"
+---
+
 Same approach as Breeze. Jetstream generates more files — controllers, actions, views, tests. Move them module by module after generation.
 
 #### `filament/filament`
@@ -130,15 +182,29 @@ action: "Choose admin structure and configure Filament paths accordingly"
 
 Filament generates resources into `app/Filament/`. This is fine to leave as-is if Filament is your admin panel — it operates as its own parallel structure. Alternatively, treat Filament as its own module: `app/Modules/Admin/` and configure Filament's paths accordingly.
 
----
+***
 
 ### Special cases
 
 #### `laravel/nova`
 
+---
+package: laravel/nova
+status: compatible
+notes: Nova operates independently of module structure and keeps resources in app/Nova.
+action: "-"
+---
+
 Nova operates independently of your app structure and is fully compatible with Modulate. Keep Nova resources in `app/Nova/` as normal.
 
 #### `livewire/livewire`
+
+---
+package: livewire/livewire
+status: needs-setup
+notes: Module-scoped Livewire components require namespace registration or #[Component] attributes.
+action: "Configure Livewire component namespace or register module components explicitly"
+---
 
 Livewire components can live inside a module:
 
@@ -152,9 +218,16 @@ Configure Livewire's component namespace in `config/livewire.php` or use the `#[
 
 #### `inertiajs/inertia-laravel`
 
+---
+package: inertiajs/inertia-laravel
+status: compatible
+notes: Inertia render() works seamlessly from module controllers.
+action: "-"
+---
+
 Fully compatible. Controllers live in your modules as normal. Inertia's `render()` calls work regardless of where the controller lives.
 
----
+***
 
 ## Contributing Compatibility Notes
 
@@ -164,8 +237,8 @@ If you find a package that needs special setup with Modulate, contributions to t
 - What the issue is
 - The exact steps to resolve it
 
-See [CONTRIBUTING.md](../CONTRIBUTING.md) for how to contribute.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute.
 
----
+***
 
 Use `php artisan modulate:doctor` to automatically check installed packages against this compatibility matrix.

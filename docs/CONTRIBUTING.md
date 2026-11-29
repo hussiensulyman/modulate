@@ -16,9 +16,9 @@ Thank you for your interest in contributing. This document explains how to get s
 
 ### Requirements
 
-- PHP 8.1+
+- PHP 8.2+
 - Composer
-- Laravel 10 or 11 (for testing inside a project)
+- Laravel 10, 11, or 12 (for testing inside a project)
 
 ### Clone and install
 
@@ -59,12 +59,16 @@ composer require hussiensulyman/modulate:@dev
 
 ```
 src/
-├── Commands/           — Artisan commands (one file per command)
-├── Stubs/              — Default stub templates
-├── Support/            — Internal helpers (ModuleRegistry, StubPublisher)
+├── Commands/           — Artisan commands (auto-discovered *Command.php files)
+│   └── Concerns/       — Shared command traits
+├── Support/            — Core analyzers & helpers (ModuleAnalyzer, ViolationScanner, AstViolationScanner, CompatibilityScanner, StubPublisher)
 └── ModulateServiceProvider.php
+stubs/
+└── modulate/           — Default stub templates published via modulate-stubs
 config/
 └── modulate.php
+extensions/
+└── vscode-modulate/    — Companion VS Code extension
 tests/
 ├── Unit/
 └── Feature/
@@ -84,23 +88,24 @@ tests/
 
 ## Adding a New Command
 
-1. Create `src/Commands/YourCommand.php` extending `Illuminate\Console\Command`
-2. Register it in `ModulateServiceProvider::$commands`
-3. Add its stub(s) to `src/Stubs/` if needed
-4. Add tests in `tests/Feature/Commands/`
-5. Document it in `docs/commands.md`
+1. Create `src/Commands/YourCommand.php` extending `Illuminate\Console\Command` (`ModulateServiceProvider` auto-discovers all `*Command.php` classes in `src/Commands/`)
+2. Add its stub(s) to `stubs/modulate/` if needed
+3. Add tests in `tests/Feature/`
+4. Document it in `docs/commands.md`
 
 ---
 
 ## Adding a New Stub
 
-Stubs live in `src/Stubs/`. Available placeholders:
+Stubs live in `stubs/modulate/`. Available placeholders:
 
 | Placeholder | Replaced with |
 |---|---|
 | `{{ ModuleName }}` | The module name, e.g. `Course` |
 | `{{ ModuleNameLower }}` | Lowercase, e.g. `course` |
 | `{{ ModuleNamespace }}` | Full namespace, e.g. `App\Modules\Course` |
+| `{{ ContractsFolder }}` | Configured contracts folder, e.g. `Contracts` |
+| `{{ ControllerNamespace }}` | Controller sub-namespace (`Controllers` or `Http\Controllers`) |
 | `{{ ClassName }}` | The generated class name |
 | `{{ Timestamp }}` | Current timestamp for migrations |
 
@@ -110,8 +115,8 @@ Stubs live in `src/Stubs/`. Available placeholders:
 
 1. Fork the repo and create a branch: `git checkout -b feat/your-feature`
 2. Make your changes with tests
-3. Run `./vendor/bin/pest` — all tests must pass
-4. Run `./vendor/bin/pint` to fix code style
+3. Run `./vendor/bin/pest` — all tests must pass (and `npm test` in `extensions/vscode-modulate` if modifying editor integration)
+4. Ensure code adheres to PSR-12 style and `declare(strict_types=1);`
 5. Update `CHANGELOG.md` under `[Unreleased]`
 6. Open a PR with a clear description of what and why
 

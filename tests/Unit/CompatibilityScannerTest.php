@@ -114,4 +114,35 @@ MD;
         $packages = array_column($results, 'package');
         $this->assertSame(['vendor/a-package', 'vendor/m-package', 'vendor/z-package'], $packages);
     }
+
+    public function test_bundled_compatibility_markdown_indexes_all_fifteen_packages(): void
+    {
+        $scanner = new CompatibilityScanner();
+        $markdown = (string) file_get_contents(dirname(__DIR__, 2).'/docs/compatibility.md');
+        $parsed = $scanner->parseCompatibilityList($markdown);
+
+        $expected = [
+            'laravel/telescope' => 'compatible',
+            'barryvdh/laravel-debugbar' => 'compatible',
+            'laravel/horizon' => 'compatible',
+            'spatie/laravel-activitylog' => 'compatible',
+            'spatie/laravel-backup' => 'compatible',
+            'laravel/sanctum' => 'needs-setup',
+            'spatie/laravel-permission' => 'needs-setup',
+            'tymon/jwt-auth' => 'needs-setup',
+            'laravel/passport' => 'needs-setup',
+            'laravel/breeze' => 'needs-setup',
+            'laravel/jetstream' => 'needs-setup',
+            'filament/filament' => 'needs-setup',
+            'laravel/nova' => 'compatible',
+            'livewire/livewire' => 'needs-setup',
+            'inertiajs/inertia-laravel' => 'compatible',
+        ];
+
+        $this->assertCount(15, $parsed);
+        foreach ($expected as $package => $status) {
+            $this->assertArrayHasKey($package, $parsed);
+            $this->assertSame($status, $parsed[$package]['status']);
+        }
+    }
 }

@@ -12,9 +12,10 @@ Publishes config and stubs to your project. Run once after installation.
 
 ```bash
 php artisan modulate:install
+php artisan modulate:install --force   # overwrite existing config and stubs
 ```
 
-Publishes:
+Publishes (via the `modulate-install` tag; you can also publish individually with `--tag=modulate-config` or `--tag=modulate-stubs`):
 - `config/modulate.php`
 - `stubs/modulate/` — all stub files, fully editable
 
@@ -26,6 +27,7 @@ Re-publishes stubs only. Use after upgrading Modulate when new stubs are added.
 
 ```bash
 php artisan modulate:publish-stubs
+php artisan modulate:publish-stubs --force
 ```
 
 ---
@@ -297,8 +299,20 @@ Scans all modules for architectural violations. `modulate:lint` is an identical 
 
 ```bash
 php artisan modulate:check
-php artisan modulate:lint
+php artisan modulate:check --use-ast     # force AST scanning with nikic/php-parser
+php artisan modulate:check --json        # emit JSON payload with line, column, and fix hints
+php artisan modulate:lint --ci           # CI mode with GitHub Actions ::error annotations
 ```
+
+**Options:**
+
+| Option | Effect |
+|---|---|
+| `--use-ast` | Enable AST scanning via `nikic/php-parser` (overrides `config('modulate.use_ast')`) |
+| `--json` | Output `{"violations":[...]}` with `file`, `line`, `column`, `type`, `message`, and `fix` fields |
+| `--ci` | CI-friendly mode that emits GitHub Actions `::error` workflow annotations alongside the table |
+
+You can also point `MODULATE_CONFIG=/path/to/modulate.php` to override configuration at runtime (used by the GitHub Action).
 
 **Detects:**
 
@@ -313,7 +327,28 @@ php artisan modulate:lint
 
 Detection combines **regex scanning** and AST analysis via `nikic/php-parser` for higher accuracy.
 
-Runs automatically on `php artisan optimize` when `check_on_optimize` is enabled in config.
+Runs automatically on `php artisan optimize` when `check_on_optimize` is enabled in config (requires Laravel 11+; on Laravel 10, run `php artisan modulate:check` explicitly in your deploy script).
+
+---
+
+### `modulate:doctor`
+
+Scans installed Composer packages against `docs/compatibility.md` and flags packages that need setup or are unknown.
+
+```bash
+php artisan modulate:doctor
+php artisan modulate:doctor --json
+php artisan modulate:doctor --compatibility=docs/compatibility.md
+php artisan modulate:doctor --installed=laravel/sanctum --installed=laravel/breeze
+```
+
+**Options:**
+
+| Option | Effect |
+|---|---|
+| `--compatibility=` | Custom path to a compatibility markdown file (defaults to project `docs/compatibility.md`, falling back to Modulate's bundled copy) |
+| `--installed=*` | Override detected Composer packages with one or more explicit package names |
+| `--json` | Emit machine-readable JSON results for CI pipelines |
 
 ---
 
@@ -433,10 +468,15 @@ return [
     // Generate E2E test folders by default
     'e2e' => true,
 
-    // Warn on coupling violations
+    // Warn on coupling violations.
+    // Can also be an array to register custom regex rules:
+    // ['enabled' => true, 'custom_rules' => ['no_dd' => '/\bdd\s*\(/']]
     'check_violations' => true,
 
-    // Auto-run modulate:check on php artisan optimize
+    // Enable AST-based scanning (requires nikic/php-parser)
+    'use_ast' => false,
+
+    // Auto-run modulate:check on php artisan optimize (Laravel 11+ only)
     'check_on_optimize' => true,
 
 ];

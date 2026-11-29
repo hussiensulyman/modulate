@@ -44,7 +44,7 @@ Each module owns its routes, models, migrations, services, events, and tests. Mo
 ## Requirements
 
 - PHP 8.2+
-- Laravel 10 or 11
+- Laravel 10, 11, or 12
 
 ---
 
@@ -200,10 +200,13 @@ php artisan modulate:move {Name} {NewPath} [--dry-run]
 ### Health & integrity
 
 ```bash
-php artisan modulate:health    # verify all modules load without errors
-php artisan modulate:check     # detect coupling violations
-php artisan modulate:lint      # alias for modulate:check (CI-friendly)
-php artisan modulate:graph     # visualize module dependency graph
+php artisan modulate:health             # verify all modules load without errors
+php artisan modulate:check              # detect coupling violations
+php artisan modulate:check --use-ast    # run AST-powered deep static analysis
+php artisan modulate:check --json       # machine-readable JSON output for IDE/tools
+php artisan modulate:lint --ci          # CI alias with GitHub Actions annotations
+php artisan modulate:graph              # visualize module dependency graph
+php artisan modulate:doctor             # audit installed packages for compatibility
 ```
 
 ### CI with GitHub Actions
@@ -328,9 +331,15 @@ Packages that extend the `User` model (Sanctum, Spatie Permission, JWT) work fin
 
 ---
 
+## VS Code Extension
+
+A companion VS Code extension lives in [`extensions/vscode-modulate`](extensions/vscode-modulate). It runs `php artisan modulate:check --json` on PHP file save and surfaces inline diagnostics and quick-fix hints directly inside VS Code.
+
+---
+
 ## Versioning
 
-Modulate follows [Semantic Versioning](https://semver.org). Breaking changes are always a major version bump and always come with an upgrade guide in [UPGRADING.md](UPGRADING.md).
+Modulate follows [Semantic Versioning](https://semver.org). Breaking changes are always a major version bump and always come with an upgrade guide in [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ---
 
@@ -342,13 +351,13 @@ Modulate follows [Semantic Versioning](https://semver.org). Breaking changes are
 - [docs/microservices-extraction.md](docs/microservices-extraction.md) — extracting a module into a standalone service
 - [docs/compatibility.md](docs/compatibility.md) — third-party package compatibility notes
 - [docs/github-action.md](docs/github-action.md) — reusable `modulate:lint` GitHub Action and manual CI validation
-- [UPGRADING.md](UPGRADING.md) — upgrade guides between major versions
+- [docs/UPGRADING.md](docs/UPGRADING.md) — upgrade guides between major versions
 
 ---
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Package compatibility entries in `docs/compatibility.md` are especially welcome as community contributions.
+See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md). Package compatibility entries in `docs/compatibility.md` are especially welcome as community contributions.
 
 ---
 
