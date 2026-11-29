@@ -33,7 +33,7 @@ class MakeContractCommand extends Command
 
         $this->writeFromStub(
             'make/contract.stub',
-            $modulePath.'/Contracts/'.$contractClass.'.php',
+            $modulePath.'/'.$this->contractsFolder().'/'.$contractClass.'.php',
             $this->baseReplacements($module, $contractClass)
         );
 

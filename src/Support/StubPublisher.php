@@ -66,6 +66,8 @@ class StubPublisher
             '{{ ModuleNameLower }}' => $replacements['ModuleNameLower'] ?? '',
             '{{ ModuleNamespace }}' => $replacements['ModuleNamespace'] ?? '',
             '{{ ClassName }}' => $replacements['ClassName'] ?? '',
+            '{{ ContractsFolder }}' => $replacements['ContractsFolder'] ?? 'Contracts',
+            '{{ ControllerNamespace }}' => $replacements['ControllerNamespace'] ?? 'Controllers',
             '{{ Timestamp }}' => $replacements['Timestamp'] ?? date('Y_m_d_His'),
         ];
 

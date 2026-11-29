@@ -93,12 +93,13 @@ class HealthCommand extends Command
         }
 
         if ($bindingOk) {
+            $contractsFolder = $analyzer->contractsFolder();
             foreach ($analyzer->moduleContracts($module) as $contract) {
-                $fqcn = $analyzer->moduleNamespace($module).'\\Contracts\\'.$contract;
+                $fqcn = $analyzer->moduleNamespace($module).'\\'.$contractsFolder.'\\'.$contract;
 
                 if (
                     ! str_contains($providerContent ?? '', $contract.'::class')
-                    && ! str_contains($providerContent ?? '', '\\Contracts\\'.$contract)
+                    && ! str_contains($providerContent ?? '', '\\'.$contractsFolder.'\\'.$contract)
                 ) {
                     $bindingOk = false;
                     break;

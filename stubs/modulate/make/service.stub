@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace {{ ModuleNamespace }}\Services;
 
-class {{ ClassName }}
+use {{ ModuleNamespace }}\{{ ContractsFolder }}\{{ ClassName }}Interface;
+
+class {{ ClassName }} implements {{ ClassName }}Interface
 {
     public function handle(): array
     {

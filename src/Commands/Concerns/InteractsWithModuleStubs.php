@@ -83,6 +83,11 @@ trait InteractsWithModuleStubs
         throw new \RuntimeException(sprintf('Stub not found: %s', $stubRelativePath));
     }
 
+    protected function contractsFolder(): string
+    {
+        return trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
+    }
+
     /**
      * @return array<string, string>
      */
@@ -93,6 +98,7 @@ trait InteractsWithModuleStubs
             'ModuleNameLower' => Str::snake($moduleName),
             'ModuleNamespace' => $this->moduleNamespace($moduleName),
             'ClassName' => $className ?? $moduleName,
+            'ContractsFolder' => $this->contractsFolder(),
         ];
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace {{ ModuleNamespace }}\Contracts;
+namespace {{ ModuleNamespace }}\{{ ContractsFolder }};
 
 interface {{ ClassName }}
 {

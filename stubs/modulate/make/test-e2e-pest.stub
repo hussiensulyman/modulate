@@ -1,0 +1,7 @@
+<?php
+
+declare(strict_types=1);
+
+it('runs {{ ModuleName }} e2e placeholder test', function (): void {
+    expect(true)->toBeTrue();
+});

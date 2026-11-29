@@ -99,6 +99,8 @@ class MakeCommand extends Command
             $this->baseReplacements($moduleName, $moduleName.'ServiceProvider')
         );
 
+        $contractsFolder = $this->contractsFolder();
+
         $this->writeFromStub(
             'make/service.stub',
             $modulePath.'/Services/'.$moduleName.'Service.php',
@@ -106,7 +108,7 @@ class MakeCommand extends Command
         );
         $this->writeFromStub(
             'make/contract.stub',
-            $modulePath.'/Contracts/'.$moduleName.'ServiceInterface.php',
+            $modulePath.'/'.$contractsFolder.'/'.$moduleName.'ServiceInterface.php',
             $this->baseReplacements($moduleName, $moduleName.'ServiceInterface')
         );
         $this->writeFromStub(
@@ -115,19 +117,7 @@ class MakeCommand extends Command
             $this->baseReplacements($moduleName, $moduleName)
         );
 
-        if (! $apiOnly) {
-            $this->writeFromStub(
-                'make/controller-web.stub',
-                $modulePath.'/Controllers/Web/'.$moduleName.'WebController.php',
-                $this->baseReplacements($moduleName, $moduleName.'WebController')
-            );
-        }
-
-        $this->writeFromStub(
-            'make/controller-api.stub',
-            $modulePath.'/Controllers/Api/'.$moduleName.'ApiController.php',
-            $this->baseReplacements($moduleName, $moduleName.'ApiController')
-        );
+        $this->scaffoldControllers($modulePath, $moduleName, $apiOnly);
 
         if ($minimal) {
             $this->writeFromStub(
@@ -191,22 +181,25 @@ class MakeCommand extends Command
             );
         }
 
+        $e2eEnabled = ! isset($skipSet['e2e']) && (bool) config('modulate.e2e', true);
+        $testingFramework = strtolower((string) config('modulate.testing', 'pest'));
+        $testSuffix = $testingFramework === 'pest' ? '-pest' : '';
+
         if (! isset($skipSet['tests'])) {
             $this->writeFromStub(
-                'make/test-unit.stub',
+                'make/test-unit'.$testSuffix.'.stub',
                 $modulePath.'/Tests/Unit/'.$moduleName.'ServiceTest.php',
                 $this->baseReplacements($moduleName, $moduleName.'ServiceTest')
             );
             $this->writeFromStub(
-                'make/test-feature.stub',
+                'make/test-feature'.$testSuffix.'.stub',
                 $modulePath.'/Tests/Feature/'.$moduleName.'FeatureTest.php',
                 $this->baseReplacements($moduleName, $moduleName.'FeatureTest')
             );
 
-            $e2eEnabled = ! isset($skipSet['e2e']) && (bool) config('modulate.e2e', true);
             if ($e2eEnabled) {
                 $this->writeFromStub(
-                    'make/test-e2e.stub',
+                    'make/test-e2e'.$testSuffix.'.stub',
                     $modulePath.'/Tests/E2E/'.$moduleName.'E2ETest.php',
                     $this->baseReplacements($moduleName, $moduleName.'E2ETest')
                 );
@@ -224,7 +217,7 @@ class MakeCommand extends Command
         if (isset($addSet['repositories'])) {
             $this->writeFromStub(
                 'make/repository-contract.stub',
-                $modulePath.'/Contracts/'.$moduleName.'RepositoryInterface.php',
+                $modulePath.'/'.$contractsFolder.'/'.$moduleName.'RepositoryInterface.php',
                 $this->baseReplacements($moduleName, $moduleName.'RepositoryInterface')
             );
             $this->files()->ensureDirectoryExists($modulePath.'/Repositories');
@@ -262,13 +255,62 @@ class MakeCommand extends Command
             );
         }
 
-        if (! isset($skipSet['tests']) && ! isset($skipSet['e2e'])) {
+        if (! isset($skipSet['tests']) && $e2eEnabled) {
             $this->createRootE2EFolder();
         }
 
         $this->components->info(sprintf('Module [%s] scaffolded successfully.', $moduleName));
 
         return self::SUCCESS;
+    }
+
+    private function scaffoldControllers(string $modulePath, string $moduleName, bool $apiOnly): void
+    {
+        $structure = strtolower((string) config('modulate.controllers_structure', 'split'));
+
+        if ($structure === 'flat') {
+            $className = $apiOnly ? $moduleName.'ApiController' : $moduleName.'Controller';
+            $replacements = array_merge($this->baseReplacements($moduleName, $className), [
+                'ControllerNamespace' => 'Controllers',
+            ]);
+
+            $this->writeFromStub(
+                'make/controller-flat.stub',
+                $modulePath.'/Controllers/'.$className.'.php',
+                $replacements
+            );
+
+            return;
+        }
+
+        if ($structure === 'http') {
+            $className = $apiOnly ? $moduleName.'ApiController' : $moduleName.'Controller';
+            $replacements = array_merge($this->baseReplacements($moduleName, $className), [
+                'ControllerNamespace' => 'Http\\Controllers',
+            ]);
+
+            $this->writeFromStub(
+                'make/controller-flat.stub',
+                $modulePath.'/Http/Controllers/'.$className.'.php',
+                $replacements
+            );
+
+            return;
+        }
+
+        if (! $apiOnly) {
+            $this->writeFromStub(
+                'make/controller-web.stub',
+                $modulePath.'/Controllers/Web/'.$moduleName.'WebController.php',
+                $this->baseReplacements($moduleName, $moduleName.'WebController')
+            );
+        }
+
+        $this->writeFromStub(
+            'make/controller-api.stub',
+            $modulePath.'/Controllers/Api/'.$moduleName.'ApiController.php',
+            $this->baseReplacements($moduleName, $moduleName.'ApiController')
+        );
     }
 
     private function migrationName(string $moduleName): string

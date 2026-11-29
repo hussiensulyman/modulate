@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace {{ ModuleNamespace }};
 
+use {{ ModuleNamespace }}\{{ ContractsFolder }}\{{ ModuleName }}ServiceInterface;
+use {{ ModuleNamespace }}\Services\{{ ModuleName }}Service;
 use Illuminate\Support\ServiceProvider;
 
 class {{ ClassName }} extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->bind({{ ModuleName }}ServiceInterface::class, {{ ModuleName }}Service::class);
     }
 
     public function boot(): void
@@ -29,6 +31,8 @@ class {{ ClassName }} extends ServiceProvider
             $this->loadRoutesFrom($routesPath.'/routes.php');
         }
 
-        $this->loadMigrationsFrom(__DIR__.'/Migrations');
+        if (is_dir(__DIR__.'/Migrations')) {
+            $this->loadMigrationsFrom(__DIR__.'/Migrations');
+        }
     }
 }

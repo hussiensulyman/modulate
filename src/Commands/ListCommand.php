@@ -39,7 +39,8 @@ class ListCommand extends Command
             $providerPath = $directory->getPathname().'/'.$moduleName.'ServiceProvider.php';
             $providerClass = $baseNamespace.'\\'.$moduleName.'\\'.$moduleName.'ServiceProvider';
 
-            $contracts = $this->moduleContracts($directory->getPathname().'/Contracts');
+            $contractsFolder = trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
+            $contracts = $this->moduleContracts($directory->getPathname().'/'.$contractsFolder);
 
             $status = 'Present';
             if (! is_file($providerPath)) {

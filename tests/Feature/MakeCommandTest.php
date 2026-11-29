@@ -125,12 +125,73 @@ class MakeCommandTest extends TestCase
 
         $this->assertFileExists($base.'/Tests/E2E/PortalE2ETest.php');
         $this->assertFileExists($base.'/Tests/E2E/PortalDuskTest.php');
+        $dusk = (string) file_get_contents($base.'/Tests/E2E/PortalDuskTest.php');
+        $this->assertStringContainsString('extends DuskTestCase', $dusk);
+        $this->assertStringContainsString('Laravel\\Dusk\\Browser', $dusk);
+    }
+
+    public function test_make_generated_module_binds_service_and_passes_health_and_check(): void
+    {
+        $this->artisan('modulate:make', ['name' => 'Classroom'])
+            ->assertExitCode(0);
+
+        $base = app_path('Modules/Classroom');
+        $provider = (string) file_get_contents($base.'/ClassroomServiceProvider.php');
+        $service = (string) file_get_contents($base.'/Services/ClassroomService.php');
+
+        $this->assertStringContainsString('ClassroomServiceInterface::class', $provider);
+        $this->assertStringContainsString('ClassroomService::class', $provider);
+        $this->assertStringContainsString('implements ClassroomServiceInterface', $service);
+
+        $this->artisan('modulate:health')
+            ->assertExitCode(0);
+
+        $this->artisan('modulate:check')
+            ->assertExitCode(0);
+    }
+
+    public function test_make_respects_contracts_folder_controllers_structure_testing_and_e2e_config(): void
+    {
+        config()->set('modulate.contracts_folder', 'Ports');
+        config()->set('modulate.controllers_structure', 'flat');
+        config()->set('modulate.testing', 'pest');
+        config()->set('modulate.e2e', false);
+
+        $this->artisan('modulate:make', ['name' => 'Billing'])
+            ->assertExitCode(0);
+
+        $base = app_path('Modules/Billing');
+
+        $this->assertFileExists($base.'/Ports/BillingServiceInterface.php');
+        $this->assertDirectoryDoesNotExist($base.'/Contracts');
+        $this->assertFileExists($base.'/Controllers/BillingController.php');
+        $this->assertDirectoryDoesNotExist($base.'/Controllers/Web');
+        $this->assertDirectoryDoesNotExist($base.'/Controllers/Api');
+
+        $unitTest = (string) file_get_contents($base.'/Tests/Unit/BillingServiceTest.php');
+        $this->assertStringContainsString("it('", $unitTest);
+        $this->assertStringContainsString('expect(true)->toBeTrue()', $unitTest);
+        $this->assertStringNotContainsString('extends TestCase', $unitTest);
+
+        $this->assertDirectoryDoesNotExist($base.'/Tests/E2E');
+        $this->assertDirectoryDoesNotExist(base_path('tests/E2E'));
+
+        config()->set('modulate.controllers_structure', 'http');
+        config()->set('modulate.testing', 'phpunit');
+        $this->artisan('modulate:make', ['name' => 'Catalog'])
+            ->assertExitCode(0);
+
+        $catalogBase = app_path('Modules/Catalog');
+        $this->assertFileExists($catalogBase.'/Http/Controllers/CatalogController.php');
+        $catalogController = (string) file_get_contents($catalogBase.'/Http/Controllers/CatalogController.php');
+        $this->assertStringContainsString('namespace App\\Modules\\Catalog\\Http\\Controllers;', $catalogController);
+
+        $catalogUnitTest = (string) file_get_contents($catalogBase.'/Tests/Unit/CatalogServiceTest.php');
+        $this->assertStringContainsString('extends TestCase', $catalogUnitTest);
     }
 
     private function cleanupModules(): void
     {
-        foreach (['Course', 'Billing', 'Catalog', 'Academy', 'Portal'] as $module) {
-            $this->files->deleteDirectory(app_path('Modules/'.$module));
-        }
+        $this->files->deleteDirectory(app_path('Modules'));
     }
 }

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace {{ ModuleNamespace }}\Tests\E2E;
 
-use PHPUnit\Framework\TestCase;
+use Laravel\Dusk\Browser;
+use Tests\DuskTestCase;
 
-class {{ ClassName }} extends TestCase
+class {{ ClassName }} extends DuskTestCase
 {
-    public function test_placeholder(): void
+    public function test_{{ ModuleNameLower }}_dusk_placeholder(): void
     {
-        $this->assertTrue(true);
+        $this->browse(function (Browser $browser): void {
+            $browser->visit('/')->assertOk();
+        });
     }
 }
