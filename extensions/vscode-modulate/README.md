@@ -1,4 +1,4 @@
-# Modulate VS Code Extension (MVP)
+# Modulate VS Code Extension
 
 The Modulate extension highlights architecture violations in your editor using inline diagnostics (red squiggles).
 
@@ -8,25 +8,29 @@ The Modulate extension highlights architecture violations in your editor using i
 - Adds diagnostics for each violation with exact file, line, and column mapping.
 - Provides detailed hover messages that include violation type and suggested fix.
 - Includes the `Modulate: Run Architecture Check` command for manual checks.
+- Supports custom PHP binaries, Laravel Sail, and Docker Compose via `modulate.command`.
 
-## Requirements
+## Configuration
 
-- PHP available on your system path.
-- A Laravel workspace with `artisan` in the workspace root.
-- `hussiensulyman/modulate` installed in the Laravel app.
+| Setting | Default | Description |
+| --- | --- | --- |
+| `modulate.command` | `"php artisan modulate:check --json"` | Command used to execute Modulate checks (e.g. `"./vendor/bin/sail artisan modulate:check --json"` or `"docker compose exec -T app php artisan modulate:check --json"`). |
+| `modulate.useAst` | `false` | Appends `--use-ast` for deep AST static analysis. |
 
-## Usage
+Example `.vscode/settings.json` for Laravel Sail:
 
-1. Open your Laravel project in VS Code.
-2. Save any PHP file, or run `Modulate: Run Architecture Check` from the command palette.
-3. Review red squiggles in impacted files.
-4. Hover each squiggle to see violation details and suggested fixes.
+```json
+{
+  "modulate.command": "./vendor/bin/sail artisan modulate:check --json",
+  "modulate.useAst": true
+}
+```
 
 ## Development
 
 ```bash
 npm install
-npm run compile
+npm run lint
 npm test
 ```
 

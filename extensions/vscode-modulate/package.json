@@ -24,7 +24,22 @@
         "title": "Modulate: Run Architecture Check",
         "category": "Modulate"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Modulate",
+      "properties": {
+        "modulate.command": {
+          "type": "string",
+          "default": "php artisan modulate:check --json",
+          "description": "Command used to execute Modulate checks (supports Laravel Sail, Docker Compose, Herd, or custom PHP paths, e.g. \"./vendor/bin/sail artisan modulate:check --json\")."
+        },
+        "modulate.useAst": {
+          "type": "boolean",
+          "default": false,
+          "description": "Append --use-ast when running Modulate checks for deep AST static analysis."
+        }
+      }
+    }
   },
   "scripts": {
     "compile": "tsc -p ./",

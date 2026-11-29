@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as vscode from 'vscode';
+import { DEFAULT_COMMAND, parseCommandSpec } from './command';
 import { formatViolationMessage, parseCheckOutput, resolveViolationFilePath, Violation } from './diagnostics';
 
 const execFileAsync = promisify(execFile);
@@ -77,7 +78,10 @@ async function runCheck(
   let commandOutput = '';
 
   try {
-    commandOutput = await runModulateCheck(workspaceFolder.uri.fsPath);
+    const config = vscode.workspace.getConfiguration('modulate', workspaceFolder.uri);
+    const configuredCommand = config.get<string>('command', DEFAULT_COMMAND);
+    const useAst = config.get<boolean>('useAst', false);
+    commandOutput = await runModulateCheck(workspaceFolder.uri.fsPath, configuredCommand, useAst);
   } catch (error) {
     diagnostics.clear();
     const message = error instanceof Error ? error.message : String(error);
@@ -108,11 +112,17 @@ async function runCheck(
   }
 }
 
-async function runModulateCheck(workspaceRoot: string): Promise<string> {
+async function runModulateCheck(
+  workspaceRoot: string,
+  configuredCommand: string,
+  useAst: boolean,
+): Promise<string> {
+  const spec = parseCommandSpec(configuredCommand, useAst);
+
   try {
     const { stdout, stderr } = await execFileAsync(
-      'php',
-      ['artisan', 'modulate:check', '--json'],
+      spec.binary,
+      spec.args,
       {
         cwd: workspaceRoot,
         maxBuffer: 10 * 1024 * 1024,
