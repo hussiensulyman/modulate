@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contributing Guide | Modulate</title>
+  <meta name="description" content="Contributor handbook for Modulate: local PHP/Pest and VS Code extension setup, package architecture, stub placeholders, Conventional Commits, and pull request checklist.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+            <rect x="1.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="1.5" y="10.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="10.5" width="6" height="6" rx="1" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>modulate</span>
+        <span class="brand-version">v1.0.0</span>
+      </a>
+
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit</a>
+        <a href="releases.html">Releases</a>
+        <a href="contributing.html" aria-current="page">Contributing</a>
+        <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
+          <span class="theme-label">Dark</span>
+        </button>
+        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-banner band-petrol">
+      <div class="container page-banner-inner hero-stagger">
+        <div class="hero-spec-line">Open Source · PHP 8.2+ · Laravel 10, 11, 12 · PSR-12 · MIT</div>
+        <h1>Contributing to Modulate</h1>
+        <p>Everything needed to set up the package locally, add Artisan commands or stub templates, run the Pest and VS Code extension test suites, and open a clean pull request.</p>
+      </div>
+    </section>
+
+    <!-- Section 1: Local Setup & Dual Test Suites -->
+    <section id="setup" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Local setup &amp; testing</h2>
+            <p>Requires PHP 8.2+, Composer, and optionally Node.js 20 when modifying the companion VS Code extension.</p>
+          </div>
+        </div>
+
+        <div class="ledger-split" data-reveal>
+          <div>
+            <h3 style="margin-bottom:0.5rem;">1. Clone, install, and run suites</h3>
+            <p style="color:var(--ink-muted); margin-bottom:1rem;">The PHP package runs Pest via Orchestra Testbench (66 tests / 356 assertions). The VS Code extension compiles with TypeScript and runs Node's built-in test runner.</p>
+            <div class="code-window">
+              <div class="code-bar">
+                <span>Local Development Shell</span>
+                <button type="button" class="copy-btn" data-copy-target="#contrib-setup-cmd">Copy</button>
+              </div>
+              <pre><code id="contrib-setup-cmd">git clone https://github.com/hussiensulyman/modulate.git
+cd modulate
+composer install
+
+# Run PHP test suite (Pest + Orchestra Testbench)
+./vendor/bin/pest
+
+# Run VS Code extension lint and unit tests
+cd extensions/vscode-modulate
+npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
+            </div>
+          </div>
+
+          <div>
+            <h3 style="margin-bottom:0.5rem;">2. Test inside a real Laravel app</h3>
+            <p style="color:var(--ink-muted); margin-bottom:1rem;">Link your local checkout into any Laravel 10, 11, or 12 project using a Composer path repository so changes take effect immediately.</p>
+            <div class="code-window">
+              <div class="code-bar">
+                <span>composer.json (host Laravel app)</span>
+                <button type="button" class="copy-btn" data-copy-target="#contrib-path-repo">Copy</button>
+              </div>
+              <pre><code id="contrib-path-repo">{
+  "repositories": [
+    {
+      "type": "path",
+      "url": "../modulate"
+    }
+  ]
+}
+
+# Then require your local working tree:
+# composer require hussiensulyman/modulate:@dev</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Package Architecture & Extension Points -->
+    <section id="structure" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Package layout &amp; extension points</h2>
+            <p><code>ModulateServiceProvider</code> auto-discovers every <code>*Command.php</code> file under <code>src/Commands/</code> via Symfony Finder. No manual command array registration is needed.</p>
+          </div>
+        </div>
+
+        <div class="workbench" style="margin-bottom:2.25rem;" data-reveal>
+          <div class="workbench-bar">
+            <span class="workbench-label">Repository map &amp; boot lifecycle</span>
+            <span style="font-family:var(--font-mono); font-size:0.74rem; color:var(--ink-subtle);">Single source of truth: stubs/modulate/</span>
+          </div>
+          <div class="diagram-stage">
+            <svg class="diagram-svg" viewBox="0 0 980 265" role="img" aria-label="Modulate package architecture showing ModulateServiceProvider discovering commands, support analyzers, stubs, and VS Code extension">
+              <defs>
+                <marker id="contrib-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--cobalt)"/>
+                </marker>
+                <marker id="contrib-arr-e" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--emerald)"/>
+                </marker>
+              </defs>
+
+              <rect x="24" y="76" width="232" height="108" rx="6" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.6"/>
+              <text x="40" y="104" font-family="var(--font-mono)" font-size="10" font-weight="700" fill="var(--cobalt)">ENTRY POINT</text>
+              <text x="40" y="126" font-family="var(--font-display)" font-size="14.5" font-weight="700" fill="var(--ink)">ModulateServiceProvider</text>
+              <text x="40" y="148" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">src/ModulateServiceProvider.php</text>
+              <text x="40" y="168" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-subtle)">Auto-discovers commands &amp; modules</text>
+
+              <path d="M 256 104 L 348 56" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#contrib-arr)"/>
+              <path d="M 256 130 L 348 130" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#contrib-arr)"/>
+              <path d="M 256 156 L 348 206" stroke="var(--emerald)" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#contrib-arr-e)"/>
+
+              <rect x="350" y="20" width="290" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="366" y="45" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">src/Commands/ (18 commands)</text>
+              <text x="366" y="65" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Auto-loaded *Command.php + Concerns/</text>
+
+              <rect x="350" y="98" width="290" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="366" y="123" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">src/Support/ (5 analyzers)</text>
+              <text x="366" y="143" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Analyzer, Scanners, AST, Doctor</text>
+
+              <rect x="350" y="176" width="290" height="68" rx="6" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
+              <text x="366" y="201" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--emerald)">stubs/modulate/ + config/</text>
+              <text x="366" y="221" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Published via modulate-stubs tag</text>
+
+              <path d="M 640 54 L 700 54" stroke="var(--cobalt)" stroke-width="1.5" marker-end="url(#contrib-arr)"/>
+              <path d="M 640 132 L 700 132" stroke="var(--cobalt)" stroke-width="1.5" marker-end="url(#contrib-arr)"/>
+              <path d="M 640 210 L 700 210" stroke="var(--emerald)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#contrib-arr-e)"/>
+
+              <rect x="702" y="20" width="254" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="718" y="45" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">tests/Feature/ &amp; tests/Unit/</text>
+              <text x="718" y="65" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Pest suite across Laravel 10, 11, 12</text>
+
+              <rect x="702" y="98" width="254" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="718" y="123" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">extensions/vscode-modulate/</text>
+              <text x="718" y="143" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Consumes modulate:check --json</text>
+
+              <rect x="702" y="176" width="254" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="718" y="201" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">.github/actions/modulate-lint/</text>
+              <text x="718" y="221" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Reusable CI composite action</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="ledger-split" data-reveal>
+          <div class="feature-ledger">
+            <div class="feature-row">
+              <span class="feature-idx idx-accent">01</span>
+              <h3>Create your Command class</h3>
+              <span><code>src/Commands/</code></span>
+              <p>Add <code>src/Commands/YourCommand.php</code> extending <code>Illuminate\Console\Command</code> with <code>declare(strict_types=1);</code>. Use the <code>InteractsWithModuleStubs</code> trait for stub scaffolding.</p>
+            </div>
+            <div class="feature-row">
+              <span class="feature-idx idx-cobalt">02</span>
+              <h3>Add editable stub templates</h3>
+              <span><code>stubs/modulate/</code></span>
+              <p>Place new stubs under <code>stubs/modulate/make/</code> using double-brace placeholders. Published user stubs in <code>base_path('stubs/modulate/')</code> always override package defaults.</p>
+            </div>
+            <div class="feature-row">
+              <span class="feature-idx idx-emerald">03</span>
+              <h3>Write Feature &amp; Unit tests</h3>
+              <span><code>tests/</code></span>
+              <p>Add test coverage in <code>tests/Feature/</code> or <code>tests/Unit/</code>, cleaning up generated fixture modules in <code>setUp()</code> and <code>tearDown()</code> so suites stay isolated.</p>
+            </div>
+            <div class="feature-row">
+              <span class="feature-idx idx-amber">04</span>
+              <h3>Update docs &amp; changelog</h3>
+              <span><code>docs/</code></span>
+              <p>Document new commands or flags in <code>docs/commands.md</code> and add a concise bullet under <code>[Unreleased]</code> in <code>docs/CHANGELOG.md</code>.</p>
+            </div>
+          </div>
+
+          <div>
+            <h3 style="margin-bottom:0.75rem;">Stub placeholder reference</h3>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Placeholder</th>
+                    <th>Resolved Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style="white-space:nowrap;"><code>{{ ModuleName }}</code></td>
+                    <td>StudlyCase module name (e.g. <code>Course</code>)</td>
+                  </tr>
+                  <tr>
+                    <td style="white-space:nowrap;"><code>{{ ModuleNameLower }}</code></td>
+                    <td>Lowercase slug (e.g. <code>course</code>)</td>
+                  </tr>
+                  <tr>
+                    <td style="white-space:nowrap;"><code>{{ ModuleNamespace }}</code></td>
+                    <td>Full module namespace (e.g. <code>App\Modules\Course</code>)</td>
+                  </tr>
+                  <tr>
+                    <td style="white-space:nowrap;"><code>{{ ContractsFolder }}</code></td>
+                    <td>Configured contracts directory (default <code>Contracts</code>)</td>
+                  </tr>
+                  <tr>
+                    <td style="white-space:nowrap;"><code>{{ ControllerNamespace }}</code></td>
+                    <td><code>Controllers</code> or <code>Http\Controllers</code></td>
+                  </tr>
+                  <tr>
+                    <td style="white-space:nowrap;"><code>{{ ClassName }}</code></td>
+                    <td>Generated PHP class or interface name</td>
+                  </tr>
+                  <tr>
+                    <td style="white-space:nowrap;"><code>{{ Timestamp }}</code></td>
+                    <td>Migration timestamp prefix</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Commit Style & Interactive PR Pre-Flight Checklist -->
+    <section id="pr-checklist" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Commit style &amp; PR pre-flight</h2>
+            <p>Modulate uses Conventional Commits with concise bullet lines summarizing concrete file and behavior changes.</p>
+          </div>
+        </div>
+
+        <div class="ledger-split" data-reveal>
+          <div style="display:flex; flex-direction:column; gap:1.25rem;">
+            <div class="code-window">
+              <div class="code-bar">
+                <span>Commit Message Convention</span>
+                <span>Conventional Commits</span>
+              </div>
+              <pre><code>feat: add modulate:publish-stubs command
+
+• Add PublishStubsCommand wrapping vendor:publish --tag=modulate-stubs
+• Support --force flag to overwrite customized stubs
+• Add feature tests in tests/Feature/PublishStubsCommandTest.php</code></pre>
+            </div>
+
+            <div class="callout">
+              <strong>Compatibility PRs are especially welcome</strong>
+              <span>Tested a Laravel package with Modulate? Add a YAML frontmatter block in <code>docs/compatibility.md</code> so <code>php artisan modulate:doctor</code> automatically detects it for everyone.</span>
+            </div>
+
+            <div class="callout">
+              <strong>Reporting bugs</strong>
+              <span>Include your PHP version, Laravel version, Modulate version, exact Artisan command, full error output, and expected vs actual behavior in a <a href="https://github.com/hussiensulyman/modulate/issues" target="_blank" rel="noreferrer">GitHub Issue →</a>.</span>
+            </div>
+          </div>
+
+          <div class="pr-checklist-box" aria-label="Interactive Pull Request Checklist">
+            <div class="pr-checklist-head">
+              <strong>Interactive PR pre-flight checklist</strong>
+              <span id="pr-check-progress" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-subtle);">0 / 6 ready</span>
+            </div>
+            <div class="pr-progress-track" aria-hidden="true">
+              <div id="pr-progress-fill" class="pr-progress-fill"></div>
+            </div>
+            <ul id="pr-check-list" class="pr-check-list">
+              <li class="pr-check-item">
+                <label class="pr-check-label">
+                  <input type="checkbox" data-pr-check>
+                  <span>
+                    <span class="pr-check-title">PHP Pest test suite passes cleanly</span>
+                    <span class="pr-check-sub">Run <code>./vendor/bin/pest</code> and verify new behavior has test coverage.</span>
+                  </span>
+                </label>
+              </li>
+              <li class="pr-check-item">
+                <label class="pr-check-label">
+                  <input type="checkbox" data-pr-check>
+                  <span>
+                    <span class="pr-check-title">VS Code extension tests pass (if touched)</span>
+                    <span class="pr-check-sub">Run <code>npm run lint &amp;&amp; npm test</code> inside <code>extensions/vscode-modulate/</code>.</span>
+                  </span>
+                </label>
+              </li>
+              <li class="pr-check-item">
+                <label class="pr-check-label">
+                  <input type="checkbox" data-pr-check>
+                  <span>
+                    <span class="pr-check-title">PSR-12 style and strict types applied</span>
+                    <span class="pr-check-sub">Every new PHP file starts with <code>declare(strict_types=1);</code> and clean docblocks.</span>
+                  </span>
+                </label>
+              </li>
+              <li class="pr-check-item">
+                <label class="pr-check-label">
+                  <input type="checkbox" data-pr-check>
+                  <span>
+                    <span class="pr-check-title">Documentation synced with code</span>
+                    <span class="pr-check-sub">Updated <code>docs/commands.md</code>, <code>docs/compatibility.md</code>, or <code>README.md</code> as needed.</span>
+                  </span>
+                </label>
+              </li>
+              <li class="pr-check-item">
+                <label class="pr-check-label">
+                  <input type="checkbox" data-pr-check>
+                  <span>
+                    <span class="pr-check-title">Changelog entry added</span>
+                    <span class="pr-check-sub">Added a concise bullet under <code>## [Unreleased]</code> in <code>docs/CHANGELOG.md</code>.</span>
+                  </span>
+                </label>
+              </li>
+              <li class="pr-check-item">
+                <label class="pr-check-label">
+                  <input type="checkbox" data-pr-check>
+                  <span>
+                    <span class="pr-check-title">Conventional Commit message used</span>
+                    <span class="pr-check-sub">Prefixed with <code>feat:</code>, <code>fix:</code>, <code>docs:</code>, <code>refactor:</code>, <code>test:</code>, or <code>ci:</code>.</span>
+                  </span>
+                </label>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.0.0</strong>
+        <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a href="releases.html">Releases</a>
+        <a href="contributing.html">Contributing</a>
+        <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/diagrams.js"></script>
+</body>
+</html>

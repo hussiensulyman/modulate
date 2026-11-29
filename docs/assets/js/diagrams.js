@@ -1640,6 +1640,231 @@ php artisan modulate:check --use-ast`,
     render();
   }
 
+  /* ========================================================================
+     7. Contributing Page: Interactive PR Pre-Flight Checklist
+     ======================================================================== */
+  function initPrChecklist() {
+    const checkboxes = document.querySelectorAll('[data-pr-check]');
+    const progressText = document.getElementById('pr-check-progress');
+    const progressFill = document.getElementById('pr-progress-fill');
+    if (!checkboxes.length) return;
+
+    function updateProgress() {
+      const total = checkboxes.length;
+      let checked = 0;
+      checkboxes.forEach((box) => {
+        const label = box.closest('.pr-check-label');
+        if (box.checked) checked += 1;
+        if (label) label.classList.toggle('is-checked', box.checked);
+      });
+      if (progressText) {
+        progressText.textContent = checked === total ? `${checked} / ${total} ready to open PR` : `${checked} / ${total} ready`;
+      }
+      if (progressFill) {
+        progressFill.style.width = `${Math.round((checked / total) * 100)}%`;
+      }
+    }
+
+    checkboxes.forEach((box) => box.addEventListener('change', updateProgress));
+    updateProgress();
+  }
+
+  /* ========================================================================
+     8. Releases Page: Upgrade Path Switcher & Filterable Changelog Timeline
+     ======================================================================== */
+  const UPGRADE_PATHS = {
+    'v10-to-v11': {
+      badge: 'Zero breaking changes',
+      title: 'Upgrading from v1.0.x to v1.1 (Unreleased)',
+      desc: 'All 24 v1.1 audit fixes are fully backward compatible. Existing config/modulate.php files keep working unchanged; refresh stubs to gain auto-bound ServiceProviders and native Pest test templates.',
+      bullets: [
+        'No config key renames or removals. Existing contracts_folder, controllers_structure, and testing keys now take effect automatically.',
+        'Run modulate:publish-stubs --force if you want the updated auto-binding module-provider.stub and Pest stubs.',
+        'Run modulate:check --use-ast and modulate:doctor to benefit from reduced false positives and 15-package indexing.',
+      ],
+      filename: 'Upgrade to v1.1',
+      code: `composer update hussiensulyman/modulate
+php artisan modulate:publish-stubs --force
+php artisan modulate:check --use-ast
+php artisan modulate:doctor`,
+    },
+    'v03-to-v10': {
+      badge: 'Stable API freeze',
+      title: 'Upgrading from v0.3.x to v1.0.0',
+      desc: 'v1.0.0 stabilizes all v0.x features for production with an API freeze commitment for v1.x. No breaking changes were introduced.',
+      bullets: [
+        'No config key renames or removals were introduced in config/modulate.php.',
+        'Update your Composer constraint to hussiensulyman/modulate:^1.0.',
+        'Verify your CI GitHub Action pin uses @v1.0.0 and run your test suite.',
+      ],
+      filename: 'Upgrade to v1.0.0',
+      code: `composer require hussiensulyman/modulate:^1.0
+php artisan modulate:health
+php artisan modulate:check`,
+    },
+  };
+
+  function initUpgradeGuide() {
+    const buttons = document.querySelectorAll('[data-upgrade-path]');
+    const badgeEl = document.getElementById('upgrade-badge');
+    const titleEl = document.getElementById('upgrade-title');
+    const descEl = document.getElementById('upgrade-desc');
+    const bulletsEl = document.getElementById('upgrade-bullets');
+    const fileEl = document.getElementById('upgrade-filename');
+    const codeEl = document.getElementById('upgrade-code');
+    if (!buttons.length || !titleEl) return;
+
+    function render(key) {
+      const data = UPGRADE_PATHS[key];
+      if (!data) return;
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-upgrade-path') === key)));
+      if (badgeEl) badgeEl.textContent = data.badge;
+      titleEl.textContent = data.title;
+      if (descEl) descEl.textContent = data.desc;
+      if (bulletsEl) {
+        bulletsEl.innerHTML = data.bullets
+          .map((item) => `<li><span class="check-mark" aria-hidden="true">✓</span><span>${escapeHtml(item)}</span></li>`)
+          .join('');
+      }
+      if (fileEl) fileEl.textContent = data.filename;
+      if (codeEl) codeEl.textContent = data.code;
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => render(btn.getAttribute('data-upgrade-path')));
+    });
+
+    render('v10-to-v11');
+  }
+
+  const RELEASES_DATA = [
+    {
+      version: 'Unreleased (v1.1)',
+      date: 'Next minor release',
+      badge: { label: 'In Progress', cls: 'tag-cobalt' },
+      entries: [
+        { type: 'feat', text: 'Added modulate:publish-stubs command with --force flag to refresh stub templates after upgrades.' },
+        { type: 'feat', text: 'Added --json output (with line, column, and fix hints), --ci GitHub Actions annotations, and MODULATE_CONFIG override to modulate:check and modulate:lint.' },
+        { type: 'feat', text: 'Upgraded modulate:graph --format=html to a self-contained interactive SVG dependency graph with edge filtering and a module inspector.' },
+        { type: 'feat', text: 'Scaffolded complete Shared/ infrastructure base classes (BaseDTO, Exceptions, Enums/Status, Http base classes) in modulate:init.' },
+        { type: 'fix', text: 'Auto-bound ServiceInterface in modulate:make stubs and wired contracts_folder, controllers_structure, testing (native Pest + Dusk stubs), and e2e config options.' },
+        { type: 'fix', text: 'Eliminated ViolationScanner false positives (Auth self-exemption, module-scoped config checks), added regex DB::table() detection, and honored custom namespaces.' },
+        { type: 'fix', text: 'Guarded optional register()/boot() hooks in modulate:health, expanded rename/move/delete reference scanning, and resolved composer.json PSR-4 namespaces in modulate:move.' },
+        { type: 'docs', text: 'Indexed all 15 documented packages in docs/compatibility.md for modulate:doctor, fixed broken links, and launched the interactive GitHub Pages documentation site.' },
+        { type: 'docs', text: 'Added Laravel 12 (orchestra/testbench ^10.0) and VS Code extension lint/test jobs to .github/workflows/tests.yml.' },
+      ],
+    },
+    {
+      version: 'v1.0.0',
+      date: '2026-05-02',
+      badge: { label: 'Stable', cls: 'tag-emerald' },
+      entries: [
+        { type: 'feat', text: 'First stable production-ready release with v1.x API freeze commitment.' },
+        { type: 'feat', text: 'Complete command suite for install, init, make, make-*, module management, health, graph, extract, and doctor.' },
+        { type: 'feat', text: 'Auto-discovery of module ServiceProviders, regex + AST violation checking, reusable GitHub Action, and VS Code extension.' },
+        { type: 'docs', text: 'Validated through 51 passing tests (236 assertions) and real-world Laravel project adoption.' },
+      ],
+    },
+    {
+      version: 'v0.3.1',
+      date: '2026-05-02',
+      badge: { label: 'Patch', cls: '' },
+      entries: [
+        { type: 'fix', text: 'Resolved Laravel 12 dependency constraint issue discovered during real-world project validation.' },
+        { type: 'fix', text: 'Resolved modulate:doctor default compatibility file fallback lookup.' },
+      ],
+    },
+    {
+      version: 'v0.3.0',
+      date: '2026-05-02',
+      badge: { label: 'Minor', cls: '' },
+      entries: [
+        { type: 'feat', text: 'Added VS Code extension MVP in extensions/vscode-modulate/ for inline violation highlighting.' },
+      ],
+    },
+    {
+      version: 'v0.2.2',
+      date: '2026-05-02',
+      badge: { label: 'Patch', cls: '' },
+      entries: [
+        { type: 'feat', text: 'Added reusable composite GitHub Action (.github/actions/modulate-lint) for CI pipelines.' },
+      ],
+    },
+    {
+      version: 'v0.2.1',
+      date: '2026-05-02',
+      badge: { label: 'Patch', cls: '' },
+      entries: [
+        { type: 'feat', text: 'Added optional AST-based violation detection powered by nikic/php-parser with per-file regex fallback.' },
+      ],
+    },
+    {
+      version: 'v0.2.0',
+      date: '2026-05-02',
+      badge: { label: 'Minor', cls: '' },
+      entries: [
+        { type: 'feat', text: 'Implemented modulate:doctor third-party package compatibility scanner with YAML parsing and colored status tables.' },
+      ],
+    },
+    {
+      version: 'v0.1.0',
+      date: '2026-05-01',
+      badge: { label: 'Initial', cls: '' },
+      entries: [
+        { type: 'feat', text: 'Implemented modulate:install, modulate:init, modulate:make, sub-generators, module management, violation scanner, health, graph, and extract commands.' },
+        { type: 'docs', text: 'Added multi-version PHP/Laravel GitHub Actions test workflow and Phase 1 Markdown documentation.' },
+      ],
+    },
+  ];
+
+  function initReleasesExplorer() {
+    const container = document.getElementById('release-list');
+    const buttons = document.querySelectorAll('[data-changelog-filter]');
+    if (!container) return;
+
+    let activeType = 'all';
+
+    const typeTag = (type) => {
+      if (type === 'feat') return '<span class="tag tag-cobalt">feat</span>';
+      if (type === 'fix') return '<span class="tag tag-emerald">fix</span>';
+      return '<span class="tag tag-amber">docs/ci</span>';
+    };
+
+    function render() {
+      const html = RELEASES_DATA.map((rel) => {
+        const visibleEntries = rel.entries.filter((e) => activeType === 'all' || e.type === activeType);
+        if (!visibleEntries.length) return '';
+        return `
+        <article class="release-row">
+          <div class="release-meta">
+            <span class="release-ver">${escapeHtml(rel.version)}</span>
+            <span class="release-date">${escapeHtml(rel.date)}</span>
+            <span><span class="tag ${rel.badge.cls}">${escapeHtml(rel.badge.label)}</span></span>
+          </div>
+          <ul class="release-entries">
+            ${visibleEntries
+              .map((entry) => `<li class="release-entry"><span>${typeTag(entry.type)}</span><span>${escapeHtml(entry.text)}</span></li>`)
+              .join('')}
+          </ul>
+        </article>`;
+      }).join('');
+
+      container.innerHTML =
+        html ||
+        '<div class="callout" style="margin-top:1rem;"><strong>No entries for this filter.</strong><span>Switch back to All Changes to see every release.</span></div>';
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeType = btn.getAttribute('data-changelog-filter') || 'all';
+        buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        render();
+      });
+    });
+
+    render();
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initBoundaryExplorer();
     initRulesSwitcher();
@@ -1651,5 +1876,8 @@ php artisan modulate:check --use-ast`,
     initCheckSimulator();
     initRoadmapFilter();
     initAuditReport();
+    initPrChecklist();
+    initUpgradeGuide();
+    initReleasesExplorer();
   });
 })();

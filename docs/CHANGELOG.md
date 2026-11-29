@@ -9,6 +9,15 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- feat: add `modulate:publish-stubs` command with `--force` support
+- feat: add `--json` output (with `column` and `fix` hints), `--ci` GitHub Actions annotations, and `MODULATE_CONFIG` override to `modulate:check` and `modulate:lint`
+- feat: upgrade `modulate:graph --format=html` to a self-contained interactive SVG dependency graph
+- feat: scaffold complete `Shared/` infrastructure base classes (`BaseDTO`, `Exceptions`, `Enums/Status`, `Http` base classes) in `modulate:init`
+- fix: auto-bind `ServiceInterface` in `modulate:make` stubs and wire `contracts_folder`, `controllers_structure`, `testing` (native Pest + Dusk stubs), and `e2e` config options
+- fix: eliminate `ViolationScanner` false positives (`Auth` self-exemption, module-scoped `config()` checks), add regex `DB::table()` detection, and honor custom namespaces
+- fix: guard optional `register()`/`boot()` hooks and `Shared` handling in `modulate:health`, expand `rename`/`move`/`delete` scanning across `app`, `config`, `routes`, `tests`, and `database`, and resolve `composer.json` PSR-4 mappings in `modulate:move`
+- docs: index all 15 documented packages in `docs/compatibility.md` for `modulate:doctor`, fix broken documentation links, and publish interactive GitHub Pages documentation
+- ci: add Laravel 12 (`orchestra/testbench:^10.0`) and VS Code extension lint/test jobs to GitHub Actions
 
 ---
 

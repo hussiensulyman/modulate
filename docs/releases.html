@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Releases &amp; Upgrading | Modulate</title>
+  <meta name="description" content="Complete Modulate release changelog, Semantic Versioning guarantees, and version-by-version upgrade guides.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+            <rect x="1.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="1.5" y="10.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="10.5" width="6" height="6" rx="1" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>modulate</span>
+        <span class="brand-version">v1.0.0</span>
+      </a>
+
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit</a>
+        <a href="releases.html" aria-current="page">Releases</a>
+        <a href="contributing.html">Contributing</a>
+        <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
+          <span class="theme-label">Dark</span>
+        </button>
+        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-banner band-petrol">
+      <div class="container page-banner-inner hero-stagger">
+        <div class="hero-spec-line">Semantic Versioning · API Freeze v1.x · Keep a Changelog</div>
+        <h1>Releases &amp; upgrading</h1>
+        <p>Track every shipped feature, bug fix, and CI improvement from v0.1.0 through v1.0.0 and upcoming v1.1 fixes, along with zero-surprise upgrade steps.</p>
+      </div>
+    </section>
+
+    <!-- Section 1: Upgrading Guide & SemVer Policy -->
+    <section id="upgrading" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Upgrade guide</h2>
+            <p>Select your migration path to see Composer constraints, stub refresh commands, and compatibility notes.</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Upgrade path">
+            <button type="button" data-upgrade-path="v10-to-v11" aria-pressed="true">v1.0.x -> v1.1 (Unreleased)</button>
+            <button type="button" data-upgrade-path="v03-to-v10" aria-pressed="false">v0.3.x -> v1.0.0</button>
+          </div>
+        </div>
+
+        <div class="step-panel" data-reveal>
+          <div>
+            <span id="upgrade-badge" class="tag tag-emerald" style="margin-bottom:0.75rem;">Zero breaking changes</span>
+            <h3 id="upgrade-title">Upgrading from v1.0.x to v1.1 (Unreleased)</h3>
+            <p id="upgrade-desc" style="color:var(--ink-muted); margin-top:0.45rem;"></p>
+            <ul id="upgrade-bullets" class="checklist"></ul>
+          </div>
+
+          <div class="code-window">
+            <div class="code-bar">
+              <span id="upgrade-filename">Upgrade Commands</span>
+              <button type="button" class="copy-btn" data-copy-target="#upgrade-code">Copy</button>
+            </div>
+            <pre><code id="upgrade-code"></code></pre>
+          </div>
+        </div>
+
+        <div class="compare-spread" style="margin-top:2.25rem;" data-reveal>
+          <div class="compare-col">
+            <span class="compare-kicker">Patch (1.0.x)</span>
+            <h3>Bug fixes only</h3>
+            <p style="color:var(--ink-muted); font-size:0.93rem;">Safe drop-in updates for scanner false positives, stub fixes, and compatibility metadata. Zero config or signature changes.</p>
+          </div>
+          <div class="compare-col is-highlight">
+            <span class="compare-kicker">Minor (1.x.0)</span>
+            <h3>Backward-compatible features</h3>
+            <p style="color:var(--ink-muted); font-size:0.93rem;">New commands (such as <code>modulate:publish-stubs</code>), optional CLI flags (<code>--json</code>), and enhanced HTML graphs without breaking existing apps.</p>
+          </div>
+          <div class="compare-col">
+            <span class="compare-kicker">Major (2.0.0)</span>
+            <h3>Documented breaking changes</h3>
+            <p style="color:var(--ink-muted); font-size:0.93rem;">Breaking changes only occur on major releases and always ship with a dedicated migration guide in <code>docs/UPGRADING.md</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Filterable Changelog -->
+    <section id="changelog" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Release changelog</h2>
+            <p>Filter entries across all releases by type (features, fixes, docs, or CI).</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Filter changelog type">
+            <button type="button" data-changelog-filter="all" aria-pressed="true">All Changes</button>
+            <button type="button" data-changelog-filter="feat" aria-pressed="false">Features</button>
+            <button type="button" data-changelog-filter="fix" aria-pressed="false">Fixes</button>
+            <button type="button" data-changelog-filter="docs" aria-pressed="false">Docs &amp; CI</button>
+          </div>
+        </div>
+
+        <div id="release-list" class="release-ledger" aria-live="polite"></div>
+
+        <div class="callout" style="margin-top:2rem;">
+          <strong>Source files in repository</strong>
+          <span>Mirrors <code>docs/CHANGELOG.md</code> and <code>docs/UPGRADING.md</code>. <a href="https://github.com/hussiensulyman/modulate/blob/main/docs/CHANGELOG.md" target="_blank" rel="noreferrer">View raw CHANGELOG.md on GitHub →</a></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.0.0</strong>
+        <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a href="releases.html">Releases</a>
+        <a href="contributing.html">Contributing</a>
+        <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/diagrams.js"></script>
+</body>
+</html>
