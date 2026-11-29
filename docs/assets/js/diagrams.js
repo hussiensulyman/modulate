@@ -1,0 +1,1609 @@
+/* Modulate Documentation Site — Interactive Diagrams, Builders & Explorers */
+(() => {
+  'use strict';
+
+  /* ========================================================================
+     1. Home Page: Interactive Modular Boundary Explorer
+     ======================================================================== */
+  const MODULE_INFO = {
+    auth: {
+      name: 'Auth Module',
+      path: 'app/Modules/Auth/',
+      role: 'Owns the User model, authentication flows, and subscription state.',
+      exposes: 'UserServiceInterface, SubscriptionActivated event',
+      depends: 'Shared primitives only',
+    },
+    course: {
+      name: 'Course Module',
+      path: 'app/Modules/Course/',
+      role: 'Owns courses, lessons, enrollments, and course migrations.',
+      exposes: 'CourseServiceInterface, CoursePublished event',
+      depends: 'Auth (UserServiceInterface) and listens to SubscriptionActivated',
+    },
+    billing: {
+      name: 'Billing Module',
+      path: 'app/Modules/Billing/',
+      role: 'Owns invoices, checkout, and payment status transitions.',
+      exposes: 'PaymentCompleted event',
+      depends: 'Auth (UserServiceInterface) and Course (CourseServiceInterface)',
+    },
+    notification: {
+      name: 'Notification Module',
+      path: 'app/Modules/Notification/',
+      role: 'Reacts to domain events to send emails, webhooks, and alerts.',
+      exposes: 'Listeners only (zero incoming sync dependencies)',
+      depends: 'Listens to PaymentCompleted and CoursePublished events',
+    },
+    shared: {
+      name: 'Shared Module',
+      path: 'app/Modules/Shared/',
+      role: 'Infrastructure primitives only: base DTOs, exceptions, enums, traits. Zero business logic.',
+      exposes: 'BaseDTO, AppException, global Enums',
+      depends: 'None (leaf foundation)',
+    },
+  };
+
+  function initBoundaryExplorer() {
+    const svg = document.getElementById('boundary-svg');
+    if (!svg) return;
+
+    const nodes = svg.querySelectorAll('.mod-node');
+    const edges = svg.querySelectorAll('.edge-path');
+    const violationLayer = svg.querySelector('#violation-layer');
+    const validFlowsLayer = svg.querySelector('#valid-flows-layer');
+    const extractBadges = svg.querySelectorAll('.extract-badge');
+    const inspectorTitle = document.getElementById('inspector-title');
+    const inspectorText = document.getElementById('inspector-text');
+    const inspectorBody = document.getElementById('inspector-body');
+    const modeButtons = document.querySelectorAll('[data-diagram-mode]');
+    const pulsePaths = svg.querySelectorAll('.edge-flow-pulse, .packet-dot');
+
+    let activeMode = 'valid';
+    let selectedModule = null;
+
+    function triggerSwap(el, cls = 'is-updating') {
+      if (!el) return;
+      el.classList.remove(cls);
+      void el.offsetWidth;
+      el.classList.add(cls);
+    }
+
+    function updateInspector() {
+      if (!inspectorTitle || !inspectorText) return;
+      triggerSwap(inspectorBody);
+
+      if (activeMode === 'violation') {
+        inspectorTitle.textContent = 'Violation detected by modulate:check';
+        inspectorText.textContent =
+          'Billing directly imports Course\\Models\\Course and calls Auth::user() outside Auth. Both bypass Contracts and fail CI linting.';
+        return;
+      }
+
+      if (activeMode === 'extract') {
+        inspectorTitle.textContent = 'Microservice extraction readiness';
+        inspectorText.textContent =
+          'Because Course only communicates via CourseServiceInterface and domain events, moving Course into its own Laravel service requires swapping one container binding to an HTTP client.';
+        return;
+      }
+
+      if (selectedModule && MODULE_INFO[selectedModule]) {
+        const info = MODULE_INFO[selectedModule];
+        inspectorTitle.textContent = `${info.name} (${info.path})`;
+        inspectorText.textContent = `${info.role} Exposes: ${info.exposes}. Depends on: ${info.depends}.`;
+        return;
+      }
+
+      inspectorTitle.textContent = 'Click any module to inspect its boundary';
+      inspectorText.textContent =
+        'Solid cobalt arrows represent synchronous Contracts (queries). Dashed emerald arrows represent asynchronous Domain Events (side effects).';
+    }
+
+    function renderDiagramState() {
+      if (validFlowsLayer) {
+        validFlowsLayer.style.opacity = activeMode === 'violation' ? '0.16' : '1';
+        validFlowsLayer.style.transition = 'opacity 220ms cubic-bezier(0.25, 1, 0.5, 1)';
+      }
+
+      if (violationLayer) {
+        violationLayer.style.display = activeMode === 'violation' ? 'inline' : 'none';
+        if (activeMode === 'violation') {
+          triggerSwap(violationLayer, 'topology-enter');
+        }
+      }
+
+      extractBadges.forEach((el) => {
+        el.style.display = activeMode === 'extract' ? 'inline' : 'none';
+        if (activeMode === 'extract') {
+          triggerSwap(el, 'topology-enter');
+        }
+      });
+
+      nodes.forEach((node) => {
+        const id = node.getAttribute('data-module');
+        node.classList.toggle('is-selected', selectedModule === id);
+        if (!selectedModule) {
+          node.classList.remove('is-dimmed');
+          return;
+        }
+        const connected = Array.from(edges).some((edge) => {
+          const from = edge.getAttribute('data-from');
+          const to = edge.getAttribute('data-to');
+          return (from === selectedModule && to === id) || (to === selectedModule && from === id);
+        });
+        node.classList.toggle('is-dimmed', id !== selectedModule && !connected);
+      });
+
+      edges.forEach((edge) => {
+        if (!selectedModule) {
+          edge.classList.remove('is-dimmed', 'is-highlighted');
+          return;
+        }
+        const from = edge.getAttribute('data-from');
+        const to = edge.getAttribute('data-to');
+        const touches = from === selectedModule || to === selectedModule;
+        edge.classList.toggle('is-dimmed', !touches);
+        edge.classList.toggle('is-highlighted', touches);
+      });
+
+      pulsePaths.forEach((pulse) => {
+        if (!selectedModule) {
+          pulse.classList.remove('is-dimmed');
+          return;
+        }
+        const from = pulse.getAttribute('data-from');
+        const to = pulse.getAttribute('data-to');
+        pulse.classList.toggle('is-dimmed', from !== selectedModule && to !== selectedModule);
+      });
+
+      updateInspector();
+    }
+
+    nodes.forEach((node) => {
+      const activate = () => {
+        const id = node.getAttribute('data-module');
+        selectedModule = selectedModule === id ? null : id;
+        if (activeMode !== 'valid') {
+          activeMode = 'valid';
+          modeButtons.forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(btn.getAttribute('data-diagram-mode') === 'valid'));
+          });
+        }
+        renderDiagramState();
+      };
+
+      node.addEventListener('click', activate);
+      node.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          activate();
+        }
+      });
+    });
+
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeMode = btn.getAttribute('data-diagram-mode') || 'valid';
+        selectedModule = null;
+        modeButtons.forEach((b) => {
+          b.setAttribute('aria-pressed', String(b === btn));
+        });
+        renderDiagramState();
+      });
+    });
+
+    renderDiagramState();
+  }
+
+  /* ========================================================================
+     2. Home Page: The Three Rules Interactive Code Switcher
+     ======================================================================== */
+  const RULES_CODE = {
+    '1': {
+      filename: 'app/Modules/Billing/Services/CheckoutService.php',
+      code: `<span class="tok-com">// Violation: direct cross-module Model import</span>
+<span class="tok-bad">use App\\Modules\\Course\\Models\\Course;</span>
+
+<span class="tok-bad">$course = Course::findOrFail($courseId);</span>
+
+<span class="tok-com">// Modulate rule: depend on the published Contract instead</span>
+<span class="tok-ok">use App\\Modules\\Course\\Contracts\\CourseServiceInterface;</span>
+
+<span class="tok-kw">public function</span> __construct(
+    <span class="tok-kw">private</span> <span class="tok-type">CourseServiceInterface</span> $courses,
+) {}
+
+<span class="tok-ok">$course = $this-&gt;courses-&gt;find($courseId);</span> <span class="tok-com">// returns readonly CourseDTO</span>`,
+    },
+    '2': {
+      filename: 'app/Modules/Auth/Services/SubscriptionService.php',
+      code: `<span class="tok-com">// Need data synchronously? Call a Contract.</span>
+<span class="tok-ok">$user = $this-&gt;users-&gt;find($userId);</span>
+
+<span class="tok-com">// Something happened? Fire a past-tense Domain Event.</span>
+<span class="tok-ok">event(<span class="tok-kw">new</span> <span class="tok-type">SubscriptionActivated</span>($user-&gt;id, $planId));</span>
+
+<span class="tok-com">// Course &amp; Notification modules react via Listeners</span>
+<span class="tok-com">// without Auth ever knowing they exist.</span>
+<span class="tok-kw">class</span> <span class="tok-type">HandleSubscriptionActivated</span>
+{
+    <span class="tok-kw">public function</span> handle(<span class="tok-type">SubscriptionActivated</span> $event): <span class="tok-kw">void</span>
+    {
+        $this-&gt;courses-&gt;unlockAllForUser($event-&gt;userId);
+    }
+}`,
+    },
+    '3': {
+      filename: 'app/Modules/Course/CourseServiceProvider.php',
+      code: `<span class="tok-kw">namespace</span> App\\Modules\\Course;
+
+<span class="tok-kw">use</span> Illuminate\\Support\\ServiceProvider;
+<span class="tok-kw">use</span> App\\Modules\\Course\\Contracts\\<span class="tok-type">CourseServiceInterface</span>;
+<span class="tok-kw">use</span> App\\Modules\\Course\\Services\\<span class="tok-type">CourseService</span>;
+
+<span class="tok-kw">class</span> <span class="tok-type">CourseServiceProvider</span> <span class="tok-kw">extends</span> ServiceProvider
+{
+    <span class="tok-kw">public function</span> register(): <span class="tok-kw">void</span>
+    {
+        $this-&gt;app-&gt;bind(<span class="tok-type">CourseServiceInterface</span>::<span class="tok-kw">class</span>, <span class="tok-type">CourseService</span>::<span class="tok-kw">class</span>);
+    }
+
+    <span class="tok-kw">public function</span> boot(): <span class="tok-kw">void</span>
+    {
+        $this-&gt;loadRoutesFrom(__DIR__ . <span class="tok-str">'/Routes/web.php'</span>);
+        $this-&gt;loadRoutesFrom(__DIR__ . <span class="tok-str">'/Routes/api.php'</span>);
+        $this-&gt;loadMigrationsFrom(__DIR__ . <span class="tok-str">'/Migrations'</span>);
+    }
+}`,
+    },
+  };
+
+  function initRulesSwitcher() {
+    const buttons = document.querySelectorAll('[data-rule]');
+    const filenameEl = document.getElementById('rule-filename');
+    const codeEl = document.getElementById('rule-code');
+    if (!buttons.length || !filenameEl || !codeEl) return;
+
+    function selectRule(id) {
+      const data = RULES_CODE[id];
+      if (!data) return;
+      buttons.forEach((btn) => {
+        btn.setAttribute('aria-selected', String(btn.getAttribute('data-rule') === id));
+      });
+      filenameEl.textContent = data.filename;
+      codeEl.innerHTML = data.code;
+      codeEl.classList.remove('code-swap');
+      void codeEl.offsetWidth;
+      codeEl.classList.add('code-swap');
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => selectRule(btn.getAttribute('data-rule')));
+    });
+
+    selectRule('1');
+  }
+
+  /* ========================================================================
+     3. Architecture Page: Interactive `modulate:make` Scaffold Builder
+     ======================================================================== */
+  function studly(raw) {
+    const cleaned = (raw || 'Course').replace(/[^a-zA-Z0-9]+/g, ' ').trim();
+    if (!cleaned) return 'Course';
+    return cleaned
+      .split(/\s+/)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join('');
+  }
+
+  function snakePlural(name) {
+    const snake = name
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .toLowerCase();
+    return snake.endsWith('s') ? snake : `${snake}s`;
+  }
+
+  function initScaffoldBuilder() {
+    const nameInput = document.getElementById('builder-module-name');
+    const cmdOutput = document.getElementById('builder-command');
+    const treeOutput = document.getElementById('builder-tree');
+    const fileCountEl = document.getElementById('builder-file-count');
+    if (!nameInput || !cmdOutput || !treeOutput) return;
+
+    const state = {
+      name: 'Course',
+      minimal: false,
+      apiOnly: false,
+      add: new Set(),
+      skip: new Set(),
+    };
+
+    const presetBtns = document.querySelectorAll('[data-builder-preset]');
+    const addBtns = document.querySelectorAll('[data-builder-add]');
+    const skipBtns = document.querySelectorAll('[data-builder-skip]');
+
+    function renderBuilder() {
+      const mod = studly(state.name);
+      const table = snakePlural(mod);
+
+      const parts = [`php artisan modulate:make ${mod}`];
+      if (state.minimal) parts.push('--minimal');
+      if (state.apiOnly) parts.push('--api-only');
+      if (state.add.size > 0) parts.push(`--add=${Array.from(state.add).join(',')}`);
+      if (state.skip.size > 0) parts.push(`--skip=${Array.from(state.skip).join(',')}`);
+      cmdOutput.textContent = parts.join(' ');
+
+      const effectiveSkip = new Set(state.skip);
+      if (state.minimal) {
+        effectiveSkip.add('events');
+        effectiveSkip.add('listeners');
+        effectiveSkip.add('resources');
+      }
+
+      const sections = [];
+      let filesCount = 0;
+
+      const addGroup = (dir, files, isAdded = false) => {
+        sections.push({ dir, files, isAdded });
+        filesCount += files.length;
+      };
+
+      const contracts = [`${mod}ServiceInterface.php`];
+      if (state.add.has('repositories')) {
+        contracts.push(`${mod}RepositoryInterface.php  // --add=repositories`);
+      }
+      addGroup('Contracts/', contracts, state.add.has('repositories'));
+
+      const controllerFiles = [];
+      if (!state.apiOnly) controllerFiles.push(`Web/${mod}WebController.php`);
+      controllerFiles.push(`Api/${mod}ApiController.php`);
+      addGroup('Controllers/', controllerFiles);
+
+      addGroup('Models/', [`${mod}.php`]);
+
+      if (!effectiveSkip.has('migrations')) {
+        addGroup('Migrations/', [`2026_05_02_120000_create_${table}_table.php`]);
+      }
+      if (!effectiveSkip.has('requests')) {
+        addGroup('Requests/', [`${mod}Request.php`]);
+      }
+      if (!effectiveSkip.has('resources')) {
+        addGroup('Resources/', [`${mod}Resource.php`]);
+      }
+      addGroup('Services/', [`${mod}Service.php`]);
+
+      if (!effectiveSkip.has('events')) {
+        addGroup('Events/', [`${mod}Created.php`]);
+      }
+      if (!effectiveSkip.has('listeners')) {
+        addGroup('Listeners/', [`Handle${mod}Created.php`]);
+      }
+
+      if (state.minimal) {
+        addGroup('Routes/', ['routes.php']);
+      } else {
+        const routeFiles = [];
+        if (!state.apiOnly) routeFiles.push('web.php');
+        routeFiles.push('api.php');
+        addGroup('Routes/', routeFiles);
+      }
+
+      if (state.add.has('repositories')) {
+        addGroup('Repositories/', ['(directory created)'], true);
+      }
+      if (state.add.has('actions')) {
+        addGroup('Actions/', [`${mod}Action.php`], true);
+      }
+      if (state.add.has('dtos')) {
+        addGroup('DTOs/', [`${mod}Data.php`], true);
+      }
+      if (state.add.has('enums')) {
+        addGroup('Enums/', [`${mod}Status.php`], true);
+      }
+      if (state.add.has('policies')) {
+        addGroup('Policies/', [`${mod}Policy.php`], true);
+      }
+
+      if (!effectiveSkip.has('tests')) {
+        const testFiles = [
+          `Unit/${mod}ServiceTest.php`,
+          `Feature/${mod}FeatureTest.php`,
+        ];
+        if (!effectiveSkip.has('e2e')) {
+          testFiles.push(`E2E/${mod}E2ETest.php`);
+          if (state.add.has('dusk')) {
+            testFiles.push(`E2E/${mod}DuskTest.php  // --add=dusk`);
+          }
+        }
+        addGroup('Tests/', testFiles, state.add.has('dusk') && !effectiveSkip.has('e2e'));
+      }
+
+      // ServiceProvider file
+      filesCount += 1;
+
+      const lines = [`<div class="tree-line is-dir">app/Modules/${mod}/</div>`];
+      sections.forEach((sec) => {
+        const cls = sec.isAdded ? 'tree-line is-added' : 'tree-line is-dir';
+        lines.push(`<div class="${cls}">├── ${sec.dir}</div>`);
+        sec.files.forEach((f, idx) => {
+          const branch = idx === sec.files.length - 1 ? '└──' : '├──';
+          const fileCls = sec.isAdded || f.includes('--add=') ? 'tree-line is-added' : 'tree-line';
+          lines.push(`<div class="${fileCls}">│   ${branch} ${f}</div>`);
+        });
+      });
+      lines.push(`<div class="tree-line">└── ${mod}ServiceProvider.php</div>`);
+
+      if (!effectiveSkip.has('tests') && !effectiveSkip.has('e2e')) {
+        lines.push(`<div class="tree-line is-note"> </div>`);
+        lines.push(`<div class="tree-line is-note"># Created once on first modulate:make:</div>`);
+        lines.push(`<div class="tree-line is-note">tests/E2E/README.md + .gitkeep</div>`);
+      }
+
+      treeOutput.innerHTML = lines.join('');
+      if (fileCountEl) {
+        fileCountEl.textContent = `${filesCount} files generated`;
+        fileCountEl.classList.remove('count-bump');
+        void fileCountEl.offsetWidth;
+        fileCountEl.classList.add('count-bump');
+      }
+    }
+
+    nameInput.addEventListener('input', () => {
+      state.name = nameInput.value;
+      renderBuilder();
+    });
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-builder-preset');
+        if (key === 'minimal') state.minimal = !state.minimal;
+        if (key === 'api-only') state.apiOnly = !state.apiOnly;
+        btn.setAttribute('aria-pressed', String(key === 'minimal' ? state.minimal : state.apiOnly));
+        renderBuilder();
+      });
+    });
+
+    addBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-builder-add');
+        if (state.add.has(val)) state.add.delete(val);
+        else state.add.add(val);
+        btn.setAttribute('aria-pressed', String(state.add.has(val)));
+        renderBuilder();
+      });
+    });
+
+    skipBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-builder-skip');
+        if (state.skip.has(val)) state.skip.delete(val);
+        else state.skip.add(val);
+        btn.setAttribute('aria-pressed', String(state.skip.has(val)));
+        renderBuilder();
+      });
+    });
+
+    renderBuilder();
+  }
+
+  /* ========================================================================
+     4. Commands Page: Searchable, Filterable 17-Command Reference
+     ======================================================================== */
+  const COMMANDS_DATA = [
+    {
+      name: 'modulate:install',
+      category: 'setup',
+      signature: 'php artisan modulate:install [--force|-f]',
+      summary: 'Publishes config/modulate.php and editable stubs to stubs/modulate/.',
+      flags: [
+        '--force, -f : Overwrite already published config and stub files.',
+      ],
+      output: `Publishing Modulate configuration and stubs ............ DONE
+
+  INFO  Modulate successfully installed!
+  • Config published to: config/modulate.php
+  • Stubs published to: stubs/modulate/
+  • Next step: php artisan modulate:init --dry-run`,
+    },
+    {
+      name: 'modulate:init',
+      category: 'setup',
+      signature: 'php artisan modulate:init [--strict] [--skip=shared] [--dry-run]',
+      summary: 'Bootstraps a fresh Laravel project in 8 ordered steps: creates Shared and Auth modules, relocates User, replaces root route stubs, and cleans default folders.',
+      flags: [
+        '--strict : Deletes legacy app/Models/User.php alias and updates config/auth.php.',
+        '--skip=shared : Skips generating the Shared/ module.',
+        '--dry-run : Prints every planned file operation without modifying disk.',
+      ],
+      output: `Running in dry-run mode. No files will be modified.
+Step 1/8: Shared module
+- would create app/Modules/Shared
+Step 2/8: Auth module + User model
+- would write app/Modules/Auth/Models/User.php
+Step 3/8: User alias/move
+Step 4/8: Route stubs
+Step 8/8: Completed`,
+    },
+    {
+      name: 'modulate:make',
+      category: 'scaffolding',
+      signature: 'php artisan modulate:make {name} [--minimal] [--api-only] [--add=] [--skip=]',
+      summary: 'Scaffolds a complete self-contained module with Contracts, Controllers, Models, Migrations, Requests, Resources, Services, Events, Listeners, Routes, Tests, and ServiceProvider.',
+      flags: [
+        '--minimal : Omits Events, Listeners, Resources and generates a single Routes/routes.php.',
+        '--api-only : Omits Controllers/Web/ and Routes/web.php.',
+        '--add= : repositories, actions, dtos, enums, policies, dusk.',
+        '--skip= : events, listeners, resources, requests, migrations, tests, e2e.',
+      ],
+      output: `  INFO  Module [Course] scaffolded successfully.`,
+    },
+    {
+      name: 'modulate:make-service',
+      category: 'scaffolding',
+      signature: 'php artisan modulate:make-service {module} {name}',
+      summary: 'Generates a concrete {Name}Service class and matching {Name}ServiceInterface contract inside an existing module.',
+      flags: [
+        '{module} : Existing module name (StudlyCase normalized).',
+        '{name} : Base service name (e.g. Lesson creates LessonService + LessonServiceInterface).',
+      ],
+      output: `  INFO  Service [LessonService] generated in module [Course].`,
+    },
+    {
+      name: 'modulate:make-event',
+      category: 'scaffolding',
+      signature: 'php artisan modulate:make-event {module} {name}',
+      summary: 'Generates a domain event in Events/ and its matching Handle{Event} listener in Listeners/.',
+      flags: [
+        '{module} : Existing module name.',
+        '{name} : Past-tense event class name (e.g. SubscriptionActivated).',
+      ],
+      output: `  INFO  Event [SubscriptionActivated] and listener [HandleSubscriptionActivated] generated.`,
+    },
+    {
+      name: 'modulate:make-contract',
+      category: 'scaffolding',
+      signature: 'php artisan modulate:make-contract {module} {name}',
+      summary: 'Creates a standalone Contract interface inside a module Contracts/ directory (auto-appends Interface suffix).',
+      flags: [
+        '{module} : Existing module name.',
+        '{name} : Interface base name (e.g. CourseRepository -> CourseRepositoryInterface).',
+      ],
+      output: `  INFO  Contract [CourseRepositoryInterface] generated in module [Course].`,
+    },
+    {
+      name: 'modulate:make-migration',
+      category: 'scaffolding',
+      signature: 'php artisan modulate:make-migration {module} {name}',
+      summary: 'Generates a timestamped Laravel migration scoped inside app/Modules/{Module}/Migrations/.',
+      flags: [
+        '{module} : Existing module name.',
+        '{name} : Migration snake_case name (e.g. create_courses_table).',
+      ],
+      output: `  INFO  Migration [2026_05_02_120000_create_courses_table.php] generated in module [Course].`,
+    },
+    {
+      name: 'modulate:list',
+      category: 'management',
+      signature: 'php artisan modulate:list',
+      summary: 'Displays a table of discovered modules, all exposed *Interface contracts, and ServiceProvider load status.',
+      flags: [
+        'Statuses: Loaded, Configured, Present, or Provider missing.',
+      ],
+      output: `+--------+------------------------+--------+
+| Module | Contracts              | Status |
++--------+------------------------+--------+
+| Auth   | UserServiceInterface   | Loaded |
+| Course | CourseServiceInterface | Loaded |
+| Shared |  -                     | Loaded |
++--------+------------------------+--------+`,
+    },
+    {
+      name: 'modulate:rename',
+      category: 'management',
+      signature: 'php artisan modulate:rename {from} {to} [--dry-run]',
+      summary: 'Renames a module directory, its ServiceProvider file, and rewrites matching namespaces and imports across app/.',
+      flags: [
+        '--dry-run : Lists every affected file and directory move without modifying disk.',
+        'Prompts for confirmation before modifying files.',
+      ],
+      output: `  INFO  Files to rewrite: 14
+- app/Modules/Course/CourseServiceProvider.php
+- app/Modules/Billing/Services/CheckoutService.php
+  INFO  Module [Course] renamed to [Curriculum].`,
+    },
+    {
+      name: 'modulate:delete',
+      category: 'management',
+      signature: 'php artisan modulate:delete {name} [--dry-run]',
+      summary: 'Deletes a module folder after scanning app/ for broken cross-module namespace references.',
+      flags: [
+        '--dry-run : Shows directory to delete and every line in other files that would break.',
+        'Prompts for confirmation before permanently deleting.',
+      ],
+      output: `Files/directories to delete:
+- app/Modules/Course
+
+  WARN  Potential broken dependencies detected:
+- app/Modules/Billing/Services/CheckoutService.php:7 use App\\Modules\\Course\\Contracts\\CourseServiceInterface;`,
+    },
+    {
+      name: 'modulate:move',
+      category: 'management',
+      signature: 'php artisan modulate:move {name} {target} [--dry-run]',
+      summary: 'Moves a module to a new directory path and rewrites references across app/.',
+      flags: [
+        '{target} : Destination path (relative to base_path or absolute).',
+        '--dry-run : Preview rewrite plan and target path before moving.',
+      ],
+      output: `  INFO  Files to rewrite: 11
+- move app/Modules/Course -> app/Domains/Course
+  INFO  Module [Course] moved to [app/Domains/Course].`,
+    },
+    {
+      name: 'modulate:check',
+      category: 'integrity',
+      signature: 'php artisan modulate:check [--use-ast] [--ci]',
+      summary: 'Scans all modules for cross-module boundary violations, missing contract bindings, facade bypasses, and cross-module config/DB access.',
+      flags: [
+        '--use-ast : Forces AST scanning via nikic/php-parser (detects Model/Service imports + DB queries).',
+        '--ci : CI compatibility flag (exits with code 1 when violations are found).',
+      ],
+      output: `+---------------------+-------------------------------------------+------+----------------------------------------------+
+| Type                | File                                      | Line | Message                                      |
++---------------------+-------------------------------------------+------+----------------------------------------------+
+| direct_model_import | app/Modules/Billing/Services/Pay.php      | 8    | Direct model import detected from Course.    |
+| missing_binding     | app/Modules/Course/CourseServiceProvider  | 1    | Missing binding for CourseServiceInterface.  |
++---------------------+-------------------------------------------+------+----------------------------------------------+
+  ERROR  Found 2 violation(s).`,
+    },
+    {
+      name: 'modulate:lint',
+      category: 'integrity',
+      signature: 'php artisan modulate:lint [--use-ast] [--ci]',
+      summary: 'CI-friendly alias that delegates directly to modulate:check with identical flags and exit codes.',
+      flags: [
+        '--use-ast : Enable AST-based scanning via nikic/php-parser.',
+        '--ci : Used by the bundled GitHub Action (.github/actions/modulate-lint).',
+      ],
+      output: `  INFO  No violations detected.`,
+    },
+    {
+      name: 'modulate:health',
+      category: 'integrity',
+      signature: 'php artisan modulate:health',
+      summary: 'Boots each module provider in isolation and verifies container bindings, route files, migrations directory, and tests directory.',
+      flags: [
+        'Exits with code 1 if any module fails Boot, Bindings, Routes, Migrations, or Tests checks.',
+      ],
+      output: `+--------+------+----------+--------+------------+-------+--------+
+| Module | Boot | Bindings | Routes | Migrations | Tests | Status |
++--------+------+----------+--------+------------+-------+--------+
+| Auth   | ✓    | ✓        | ✓      | ✓          | ✓     | ✓      |
+| Course | ✓    | ✓        | ✓      | ✓          | ✓     | ✓      |
++--------+------+----------+--------+------------+-------+--------+
+  INFO  All modules passed health checks.`,
+    },
+    {
+      name: 'modulate:graph',
+      category: 'integrity',
+      signature: 'php artisan modulate:graph [--format=ascii|dot|html]',
+      summary: 'Analyzes inter-module contract imports and domain event edges and exports the dependency graph.',
+      flags: [
+        '--format=ascii : Default terminal text graph.',
+        '--format=dot : Graphviz DOT digraph output (pipe into dot -Tsvg).',
+        '--format=html : Outputs standalone HTML wrapping the JSON graph payload.',
+      ],
+      output: `Module Dependency Graph
+===========================================
+Billing
+  depends on (contracts):
+    <- Auth via UserServiceInterface
+    <- Course via CourseServiceInterface
+  fires (events):
+    -> Notification PaymentCompleted
+===========================================`,
+    },
+    {
+      name: 'modulate:extract',
+      category: 'microservices',
+      signature: 'php artisan modulate:extract {name}',
+      summary: 'Inspects a module and prints a tailored microservices extraction checklist: exposed contracts with suggested HTTP endpoints, client adapters, broker topics, migrations, foreign keys, and rollback steps.',
+      flags: [
+        '{name} : Module name to analyze for extraction.',
+      ],
+      output: `Microservices Extraction Checklist - Course Module
+============================================================
+Contracts this module exposes (need HTTP/gRPC endpoints):
+  [ ] CourseServiceInterface::find(int $id): CourseDTO
+      -> GET /api/courses/{id}
+Contracts this module depends on (need HTTP clients):
+  [ ] UserServiceInterface (from Auth)
+      -> Replace binding with UserServiceHttpClient`,
+    },
+    {
+      name: 'modulate:doctor',
+      category: 'microservices',
+      signature: 'php artisan modulate:doctor [--compatibility=] [--installed=] [--json]',
+      summary: 'Cross-references installed Composer packages against compatibility metadata and reports compatible, needs-setup, and unknown packages.',
+      flags: [
+        '--compatibility= : Custom path to a compatibility markdown file.',
+        '--installed= : Comma-separated package override for testing or CI.',
+        '--json : Emits machine-readable JSON output.',
+      ],
+      output: `+---------------------------+---------------+---------------------------------------------------+
+| Package                   | Status        | Action                                            |
++---------------------------+---------------+---------------------------------------------------+
+| laravel/sanctum           | ⚠ Needs Setup | Add HasApiTokens to User model in Auth module     |
+| spatie/laravel-permission | ⚠ Needs Setup | Add HasRoles trait to Auth module User model      |
++---------------------------+---------------+---------------------------------------------------+`,
+    },
+  ];
+
+  const CATEGORY_LABELS = {
+    setup: { label: 'Setup', cls: 'tag-accent' },
+    scaffolding: { label: 'Scaffolding', cls: 'tag-cobalt' },
+    management: { label: 'Management', cls: '' },
+    integrity: { label: 'Integrity', cls: 'tag-emerald' },
+    microservices: { label: 'Extract & Doctor', cls: 'tag-amber' },
+  };
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function initCommandsExplorer() {
+    const container = document.getElementById('commands-list');
+    const searchInput = document.getElementById('cmd-search');
+    const filterButtons = document.querySelectorAll('[data-cmd-filter]');
+    const countLabel = document.getElementById('cmd-count');
+    if (!container) return;
+
+    let activeCat = 'all';
+    let query = '';
+
+    function renderCommands() {
+      const q = query.trim().toLowerCase();
+      const filtered = COMMANDS_DATA.filter((cmd) => {
+        const catOk = activeCat === 'all' || cmd.category === activeCat;
+        const textOk =
+          !q ||
+          cmd.name.toLowerCase().includes(q) ||
+          cmd.summary.toLowerCase().includes(q) ||
+          cmd.signature.toLowerCase().includes(q) ||
+          cmd.flags.some((f) => f.toLowerCase().includes(q));
+        return catOk && textOk;
+      });
+
+      if (countLabel) {
+        countLabel.textContent = `Showing ${filtered.length} of ${COMMANDS_DATA.length} commands`;
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="callout"><strong>No commands match that filter.</strong><span>Try clearing your search query or switching back to All.</span></div>';
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((cmd, idx) => {
+          const meta = CATEGORY_LABELS[cmd.category];
+          const openCls = idx === 0 && !q ? ' is-open' : '';
+          return `
+          <article class="cmd-item${openCls}">
+            <button type="button" class="cmd-summary" aria-expanded="${openCls ? 'true' : 'false'}">
+              <div class="cmd-head-main">
+                <span class="cmd-name">php artisan ${escapeHtml(cmd.name)}</span>
+                <span class="tag ${meta.cls}">${meta.label}</span>
+                <div class="cmd-desc">${escapeHtml(cmd.summary)}</div>
+              </div>
+              <span class="cmd-chevron" aria-hidden="true">▾</span>
+            </button>
+            <div class="cmd-detail-wrap">
+              <div class="cmd-detail-inner">
+                <div class="cmd-detail">
+                  <div>
+                    <div class="install-bar" style="max-width:none; margin-bottom: 1rem;">
+                      <code><span class="prompt">$</span>${escapeHtml(cmd.signature)}</code>
+                      <button type="button" class="copy-btn" data-copy="${escapeHtml(cmd.signature)}">Copy</button>
+                    </div>
+                    <strong style="font-size:0.86rem; font-family:var(--font-mono); color:var(--ink-muted);">ARGUMENTS &amp; OPTIONS</strong>
+                    <ul class="flag-list">
+                      ${cmd.flags.map((f) => `<li><code>${escapeHtml(f.split(' : ')[0])}</code>${f.includes(' : ') ? ': ' + escapeHtml(f.split(' : ').slice(1).join(' : ')) : ''}</li>`).join('')}
+                    </ul>
+                  </div>
+                  <div class="code-window">
+                    <div class="code-bar">
+                      <span>Terminal Preview</span>
+                      <span>${escapeHtml(cmd.name)}</span>
+                    </div>
+                    <pre><code>${escapeHtml(cmd.output)}</code></pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>`;
+        })
+        .join('');
+    }
+
+    container.addEventListener('click', (event) => {
+      const btn = event.target.closest('.cmd-summary');
+      if (!btn) return;
+      const item = btn.closest('.cmd-item');
+      if (!item) return;
+      const isOpen = item.classList.toggle('is-open');
+      btn.setAttribute('aria-expanded', String(isOpen));
+    });
+
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        query = searchInput.value;
+        renderCommands();
+      });
+    }
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeCat = btn.getAttribute('data-cmd-filter') || 'all';
+        filterButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        renderCommands();
+      });
+    });
+
+    renderCommands();
+  }
+
+  /* ========================================================================
+     5. Guides Page: Incremental Migration Stepper, Extraction Toggle & Matrix
+     ======================================================================== */
+  const MIGRATION_STEPS = [
+    {
+      title: 'Assess & Install Side-by-Side',
+      desc: 'Modulate coexists cleanly with standard Laravel folders. Installing it changes zero existing application code.',
+      bullets: [
+        'Group existing controllers and models by domain (Auth, Billing, Course, Notification).',
+        'Separate shared models (like User) from domain-owned models.',
+        'Install Modulate and publish config/modulate.php without touching legacy routes.',
+      ],
+      filename: 'Terminal',
+      code: `composer require hussiensulyman/modulate:^1.0
+php artisan modulate:install
+
+# Legacy app/Http/Controllers and routes/ keep working untouched.
+# Auto-discovery activates as soon as you create your first module.`,
+    },
+    {
+      title: 'Phase 1: Migrate One Low-Risk Module',
+      desc: 'Start with a small, self-contained domain such as Notification, Settings, or Media to validate your team workflow.',
+      bullets: [
+        'Scaffold the target module with php artisan modulate:make Notification.',
+        'Move controller, model, and service files into the module and update namespaces.',
+        'Move matching routes out of routes/web.php into app/Modules/Notification/Routes/.',
+        'Copy relevant migrations into Migrations/ and run your test suite.',
+      ],
+      filename: 'Namespace Migration Example',
+      code: `// Before
+app/Http/Controllers/NotificationController.php
+namespace App\\Http\\Controllers;
+
+// After
+app/Modules/Notification/Controllers/Web/NotificationController.php
+namespace App\\Modules\\Notification\\Controllers\\Web;`,
+    },
+    {
+      title: 'Phase 2: Replace Cross-Module Coupling',
+      desc: 'Run modulate:check --use-ast to surface direct model/service references, then replace queries with Contracts and side effects with Events.',
+      bullets: [
+        'Create contracts with php artisan modulate:make-contract Auth UserSubscription.',
+        'Bind concrete services to interfaces inside each module ServiceProvider.',
+        'Convert side-effect method calls into past-tense domain events.',
+        'Pass primitive IDs (int $userId) across module boundaries instead of live Eloquent models.',
+      ],
+      filename: 'Decoupling with Contracts & Events',
+      code: `// Create contract & event
+php artisan modulate:make-contract Auth UserSubscription
+php artisan modulate:make-event Auth SubscriptionActivated
+
+// Verify boundaries with AST scanner
+php artisan modulate:check --use-ast`,
+    },
+    {
+      title: 'Phase 3: Rollback Safety & CI Enforcement',
+      desc: 'Every migrated module stays reversible. Once clean, enforce rules in CI so coupling never regresses.',
+      bullets: [
+        'Rollback of any single module is moving files back and restoring routes: other modules stay unaffected.',
+        'Enable the reusable GitHub Action (.github/actions/modulate-lint) on every pull request.',
+        'Run php artisan modulate:health and php artisan modulate:doctor before releases.',
+      ],
+      filename: '.github/workflows/modulate.yml',
+      code: `- name: Run Modulate lint
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.0.0
+  with:
+    working-directory: ./
+    fail-on-violations: 'true'`,
+    },
+  ];
+
+  function initMigrationStepper() {
+    const tabs = document.querySelectorAll('[data-migration-step]');
+    const titleEl = document.getElementById('step-title');
+    const descEl = document.getElementById('step-desc');
+    const listEl = document.getElementById('step-bullets');
+    const fileEl = document.getElementById('step-filename');
+    const codeEl = document.getElementById('step-code');
+    const fillEl = document.getElementById('stepper-fill');
+    const panelEl = document.querySelector('.step-panel');
+    if (!tabs.length || !titleEl) return;
+
+    function renderStep(index) {
+      const step = MIGRATION_STEPS[index];
+      if (!step) return;
+      tabs.forEach((t, i) => t.setAttribute('aria-selected', String(i === index)));
+      if (fillEl) {
+        fillEl.style.width = `${((index + 1) / MIGRATION_STEPS.length) * 100}%`;
+      }
+      titleEl.textContent = step.title;
+      descEl.textContent = step.desc;
+      listEl.innerHTML = step.bullets
+        .map((b) => `<li><span class="check-mark" aria-hidden="true">✓</span><span>${escapeHtml(b)}</span></li>`)
+        .join('');
+      fileEl.textContent = step.filename;
+      codeEl.textContent = step.code;
+      if (panelEl) {
+        panelEl.classList.remove('code-swap');
+        void panelEl.offsetWidth;
+        panelEl.classList.add('code-swap');
+      }
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        renderStep(Number(tab.getAttribute('data-migration-step')));
+      });
+    });
+
+    renderStep(0);
+  }
+
+  function initExtractionToggle() {
+    const buttons = document.querySelectorAll('[data-extract-state]');
+    const monolithGroup = document.getElementById('extract-monolith-svg');
+    const serviceGroup = document.getElementById('extract-service-svg');
+    const caption = document.getElementById('extract-caption');
+    if (!buttons.length || !monolithGroup || !serviceGroup) return;
+
+    function applyState(mode) {
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-extract-state') === mode)));
+      const isMicro = mode === 'microservice';
+      monolithGroup.style.display = isMicro ? 'none' : 'inline';
+      serviceGroup.style.display = isMicro ? 'inline' : 'none';
+      const activeGroup = isMicro ? serviceGroup : monolithGroup;
+      activeGroup.classList.remove('topology-enter');
+      void activeGroup.offsetWidth;
+      activeGroup.classList.add('topology-enter');
+      if (caption) {
+        caption.textContent = isMicro
+          ? 'Extracted Service: Billing still calls CourseServiceInterface, now bound to CourseServiceHttpClient over HTTP. Domain events flow over Kafka/RabbitMQ/SQS, and Course owns its dedicated database.'
+          : 'In-Process Modular Monolith: Billing resolves CourseServiceInterface directly from Laravel container. Domain events dispatch in-process, and Course owns its Migrations/ folder inside the single deployable app.';
+      }
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => applyState(btn.getAttribute('data-extract-state')));
+    });
+
+    applyState('monolith');
+  }
+
+  const COMPAT_PACKAGES = [
+    { pkg: 'laravel/telescope', status: 'compatible', doctor: false, notes: 'Works out of the box with no changes.', action: 'None' },
+    { pkg: 'laravel/horizon', status: 'compatible', doctor: false, notes: 'Fully compatible with module jobs and listeners.', action: 'None' },
+    { pkg: 'barryvdh/laravel-debugbar', status: 'compatible', doctor: false, notes: 'No configuration changes required.', action: 'None' },
+    { pkg: 'spatie/laravel-activitylog', status: 'compatible', doctor: false, notes: 'Works cleanly across modular models.', action: 'None' },
+    { pkg: 'spatie/laravel-backup', status: 'compatible', doctor: false, notes: 'Database and storage backups unaffected.', action: 'None' },
+    { pkg: 'inertiajs/inertia-laravel', status: 'compatible', doctor: false, notes: 'Inertia::render() works from module controllers without changes.', action: 'None' },
+    { pkg: 'laravel/nova', status: 'special', doctor: false, notes: 'Operates independently; keep Nova resources in app/Nova/.', action: 'Keep app/Nova/ parallel' },
+    { pkg: 'livewire/livewire', status: 'special', doctor: false, notes: 'Components can live inside app/Modules/{Module}/Livewire/.', action: 'Configure namespace or #[Component]' },
+    { pkg: 'laravel/sanctum', status: 'needs-setup', doctor: true, notes: 'References App\\Models\\User under --strict isolation.', action: 'Add HasApiTokens to Auth\\Models\\User' },
+    { pkg: 'spatie/laravel-permission', status: 'needs-setup', doctor: true, notes: 'Role traits must live on the relocated User model.', action: 'Add HasRoles trait to Auth\\Models\\User' },
+    { pkg: 'tymon/jwt-auth', status: 'needs-setup', doctor: true, notes: 'JWTSubject must be implemented on Auth User model.', action: 'Implement JWTSubject on Auth\\Models\\User' },
+    { pkg: 'laravel/passport', status: 'needs-setup', doctor: false, notes: 'Same User model requirements as Sanctum.', action: 'Add HasApiTokens + update config/auth.php' },
+    { pkg: 'laravel/breeze', status: 'needs-setup', doctor: true, notes: 'Generates auth controllers and routes into default Laravel folders.', action: 'Move generated files into Auth module' },
+    { pkg: 'laravel/jetstream', status: 'needs-setup', doctor: false, notes: 'Generates controllers, actions, views, and tests into default paths.', action: 'Relocate generated files by module' },
+    { pkg: 'filament/filament', status: 'needs-setup', doctor: true, notes: 'Generates admin resources in app/Filament/ by default.', action: 'Keep parallel or map to Modules/Admin/' },
+  ];
+
+  function initCompatMatrix() {
+    const tbody = document.getElementById('compat-tbody');
+    const search = document.getElementById('compat-search');
+    const buttons = document.querySelectorAll('[data-compat-filter]');
+    if (!tbody) return;
+
+    let statusFilter = 'all';
+    let query = '';
+
+    function badgeFor(status) {
+      if (status === 'compatible') return '<span class="tag tag-emerald">Compatible</span>';
+      if (status === 'needs-setup') return '<span class="tag tag-amber">Needs Setup</span>';
+      return '<span class="tag tag-cobalt">Special Case</span>';
+    }
+
+    function render() {
+      const q = query.trim().toLowerCase();
+      const rows = COMPAT_PACKAGES.filter((item) => {
+        const statusOk = statusFilter === 'all' || item.status === statusFilter;
+        const textOk =
+          !q ||
+          item.pkg.toLowerCase().includes(q) ||
+          item.notes.toLowerCase().includes(q) ||
+          item.action.toLowerCase().includes(q);
+        return statusOk && textOk;
+      });
+
+      tbody.innerHTML = rows
+        .map(
+          (item) => `
+          <tr>
+            <td><code>${escapeHtml(item.pkg)}</code></td>
+            <td>${badgeFor(item.status)}</td>
+            <td>${item.doctor ? '<span class="tag tag-emerald">Indexed</span>' : '<span class="tag">Docs only</span>'}</td>
+            <td>${escapeHtml(item.notes)}</td>
+            <td>${escapeHtml(item.action)}</td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    if (search) {
+      search.addEventListener('input', () => {
+        query = search.value;
+        render();
+      });
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        statusFilter = btn.getAttribute('data-compat-filter') || 'all';
+        buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        render();
+      });
+    });
+
+    render();
+  }
+
+  function initCheckSimulator() {
+    const btn = document.getElementById('run-sim-check');
+    const output = document.getElementById('sim-terminal-output');
+    const bar = document.getElementById('sim-progress-fill');
+    if (!btn || !output) return;
+
+    let runCount = 0;
+    let running = false;
+
+    btn.addEventListener('click', () => {
+      if (running) return;
+      running = true;
+      runCount += 1;
+      const showClean = runCount % 2 === 1;
+      btn.textContent = 'Scanning...';
+
+      if (bar) {
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+        bar.style.backgroundColor = 'var(--cobalt-bright)';
+        void bar.offsetWidth;
+        bar.style.transition = 'width 620ms cubic-bezier(0.16, 1, 0.3, 1), background-color 220ms ease';
+        bar.style.width = '100%';
+      }
+
+      const steps = showClean
+        ? [
+            '<span class="tok-com">$ php artisan modulate:check --use-ast</span>',
+            '  Scanning app/Modules/Auth ... <span class="tok-ok">OK</span>',
+            '  Scanning app/Modules/Course ... <span class="tok-ok">OK</span>',
+            '  Scanning app/Modules/Billing ... <span class="tok-ok">OK</span>',
+            '  Scanning app/Modules/Notification ... <span class="tok-ok">OK</span>',
+            '<span class="tok-ok">  INFO  No violations detected across 4 modules (0.14s).</span>',
+          ]
+        : [
+            '<span class="tok-com">$ php artisan modulate:check --use-ast</span>',
+            '  Scanning app/Modules/Auth ... <span class="tok-ok">OK</span>',
+            '  Scanning app/Modules/Billing ... <span class="tok-bad">1 violation</span>',
+            '<span class="tok-bad">  [direct_model_import] Billing/Services/Pay.php:8</span>',
+            '<span class="tok-com">  Hint: Inject CourseServiceInterface instead of Course::find().</span>',
+            '<span class="tok-bad">  ERROR  Found 1 violation(s). Exit code 1.</span>',
+          ];
+
+      output.innerHTML = '';
+      steps.forEach((line, idx) => {
+        window.setTimeout(() => {
+          output.innerHTML += (idx === 0 ? '' : '\n') + line;
+          if (idx === steps.length - 1) {
+            running = false;
+            btn.textContent = showClean ? 'Simulate Violation' : 'Run Clean Check';
+            if (bar) {
+              bar.style.backgroundColor = showClean ? 'var(--emerald-bright)' : 'var(--crimson-bright)';
+            }
+          }
+        }, idx * 110);
+      });
+    });
+  }
+
+  function initRoadmapFilter() {
+    const buttons = document.querySelectorAll('[data-roadmap-filter]');
+    const cards = document.querySelectorAll('[data-roadmap-version]');
+    if (!buttons.length || !cards.length) return;
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.getAttribute('data-roadmap-filter') || 'all';
+        buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        cards.forEach((card) => {
+          const ver = card.getAttribute('data-roadmap-version');
+          const hide = filter !== 'all' && ver !== filter;
+          card.classList.toggle('is-hidden', hide);
+          if (!hide) {
+            card.classList.remove('code-swap');
+            void card.offsetWidth;
+            card.classList.add('code-swap');
+          }
+        });
+      });
+    });
+  }
+
+  /* ========================================================================
+     6. Audit Report Page: Searchable, Filterable 31-Item Audit Ledger
+     ======================================================================== */
+  const AUDIT_FINDINGS = [
+    // Category: code (Documented features missing or broken in code)
+    {
+      id: 'A-01',
+      category: 'code',
+      severity: 'critical',
+      title: 'modulate:check --json flag missing (breaks VS Code extension)',
+      file: 'src/Commands/CheckCommand.php:12',
+      expected: 'extensions/vscode-modulate/src/extension.ts:115 runs php artisan modulate:check --json and expects JSON violations containing type, file, line, column, message, and optional fix.',
+      actual: 'CheckCommand only declares --ci and --use-ast. Running --json throws Symfony Console "The --json option does not exist." Scanners also omit column and fix fields.',
+      fix: 'Add --json to CheckCommand and LintCommand, emit {"violations": [...]} with line/column/fix fields.',
+    },
+    {
+      id: 'A-02',
+      category: 'code',
+      severity: 'critical',
+      title: 'Freshly scaffolded modules fail modulate:check and modulate:health immediately',
+      file: 'stubs/modulate/make/module-provider.stub',
+      expected: 'Running php artisan modulate:make Course should produce a healthy module that passes modulate:check and modulate:health out of the box.',
+      actual: 'service.stub omits implements {{ ModuleName }}ServiceInterface and module-provider.stub leaves register() empty, causing missing_binding and Bindings: fail immediately.',
+      fix: 'Implement the generated ServiceInterface in service.stub and bind it inside register() in module-provider.stub.',
+    },
+    {
+      id: 'A-03',
+      category: 'code',
+      severity: 'high',
+      title: 'modulate:publish-stubs command is documented but does not exist',
+      file: 'README.md:177 · docs/commands.md:23',
+      expected: 'Users can run php artisan modulate:publish-stubs after package upgrades.',
+      actual: 'No PublishStubsCommand.php exists in src/Commands/. Only vendor:publish --tag=modulate-stubs is registered in ModulateServiceProvider.',
+      fix: 'Add PublishStubsCommand wrapping vendor:publish --tag=modulate-stubs (with --force), or update docs.',
+    },
+    {
+      id: 'A-04',
+      category: 'code',
+      severity: 'high',
+      title: 'Three config/modulate.php keys are declared but never read in src/',
+      file: 'config/modulate.php:21,26,30',
+      expected: 'contracts_folder, controllers_structure (split/flat/http), and testing (pest/phpunit) should control scaffolding and scanners.',
+      actual: 'All three keys are unused in src/. Contracts is hardcoded, controllers always use Web/ and Api/, and test stubs are always PHPUnit classes (even TestCase for Dusk).',
+      fix: 'Read all three config keys in MakeCommand, InteractsWithModuleStubs, ModuleAnalyzer, and scanners; ship Pest and DuskTestCase stubs.',
+    },
+    {
+      id: 'A-05',
+      category: 'code',
+      severity: 'high',
+      title: 'modulate:init does not create documented Shared/ base classes and adds routes/models',
+      file: 'src/Commands/InitCommand.php:82-93',
+      expected: 'Shared/ should contain BaseDTO, AppException, ValidationException, NotFoundException, BaseController, BaseRequest, BaseResource, Enums, Traits, Support, and zero routes or models.',
+      actual: 'stepSharedModule() uses ensureModuleSkeleton(), which creates Routes/routes.php, Migrations/, and Models/ and omits all documented base classes. Also hardcodes app/Modules path.',
+      fix: 'Create a dedicated Shared skeleton stub set matching README.md and read config("modulate.path") and published stubs first.',
+    },
+    {
+      id: 'A-06',
+      category: 'code',
+      severity: 'high',
+      title: 'ViolationScanner false positives (Auth inside Auth, built-in config keys) and regex DB gap',
+      file: 'src/Support/ViolationScanner.php:192-211',
+      expected: 'Flag Auth::* only outside Auth module, flag only cross-module config keys, respect custom namespace, and detect cross-module DB queries.',
+      actual: 'Auth::* flags inside Auth itself; config("app.name") flags as cross-module config; App\\Modules\\ is hardcoded; default regex mode omits cross-module DB queries (AST only).',
+      fix: 'Exempt currentModule === "Auth", match config prefixes against discovered module names, read config("modulate.namespace"), and add regex DB table check.',
+    },
+    {
+      id: 'A-07',
+      category: 'code',
+      severity: 'medium',
+      title: 'GitHub Action config-path (MODULATE_CONFIG) and --ci flag are no-ops',
+      file: '.github/actions/modulate-lint/action.yml:53',
+      expected: 'Passing config-path loads an alternate modulate config file and --ci formats CI annotations.',
+      actual: 'Nothing in src/ reads MODULATE_CONFIG, and --ci in CheckCommand/LintCommand performs no formatting changes.',
+      fix: 'Load custom config path when MODULATE_CONFIG is set and emit GitHub Actions ::error file=...,line=...:: lines under --ci.',
+    },
+    {
+      id: 'A-08',
+      category: 'code',
+      severity: 'medium',
+      title: 'modulate:graph --format=html dumps raw JSON instead of an interactive visual graph',
+      file: 'src/Commands/GraphCommand.php:149-188',
+      expected: 'docs/commands.md:327 describes --format=html as an interactive HTML page.',
+      actual: 'Outputs a static <pre id="graph"> element containing JSON.stringify(graph, null, 2).',
+      fix: 'Render an interactive SVG node-edge graph with click-to-highlight dependencies inside the exported HTML.',
+    },
+    {
+      id: 'A-09',
+      category: 'code',
+      severity: 'medium',
+      title: 'modulate:health fails modules created with --skip=migrations or --skip=tests',
+      file: 'src/Commands/HealthCommand.php:131-132',
+      expected: 'docs/commands.md:282 says migrations are checked only when configured as module-owned.',
+      actual: 'HealthCommand unconditionally fails any module lacking Migrations/ or Tests/, and no per-module migration setting exists.',
+      fix: 'Add migration mode configuration or treat absent optional directories as skipped/warnings rather than hard failures.',
+    },
+    {
+      id: 'A-10',
+      category: 'code',
+      severity: 'medium',
+      title: 'modulate:make creates root tests/E2E/ even when config("modulate.e2e") is false',
+      file: 'src/Commands/MakeCommand.php:265-267',
+      expected: 'Disabling e2e in config/modulate.php should skip both module and root E2E folders.',
+      actual: 'Line 206 checks config("modulate.e2e", true), but line 265 only checks --skip=e2e and creates tests/E2E/ anyway.',
+      fix: 'Gate createRootE2EFolder() behind the same $e2eEnabled boolean.',
+    },
+    {
+      id: 'A-11',
+      category: 'code',
+      severity: 'high',
+      title: 'modulate:move / rename / delete miss non-app references and miscompute namespaces outside app/',
+      file: 'src/Commands/MoveCommand.php:151-163',
+      expected: 'Moving Course to src/Modules/Course rewrites namespaces accurately across app/, config/, routes/, and tests/.',
+      actual: 'All three commands scan only app_path(), and MoveCommand::namespaceFromPath() falls back to App\\Modules\\Course for paths outside app/.',
+      fix: 'Scan config/, routes/, database/, and tests/ too; resolve PSR-4 roots from composer.json when computing target namespaces.',
+    },
+    {
+      id: 'A-12',
+      category: 'code',
+      severity: 'high',
+      title: 'modulate:doctor only indexes 5 of 15+ documented packages in docs/compatibility.md',
+      file: 'docs/compatibility.md · CompatibilityScanner.php',
+      expected: 'All packages documented in docs/compatibility.md (Telescope, Horizon, Debugbar, Passport, Jetstream, Nova, Livewire, Inertia, etc.) should be recognized by modulate:doctor.',
+      actual: 'Only 5 packages include YAML frontmatter blocks (sanctum, spatie/laravel-permission, jwt-auth, breeze, filament). All others report as Unknown.',
+      fix: 'Add YAML frontmatter blocks with accurate status (compatible / needs-setup) for every package listed in docs/compatibility.md.',
+    },
+
+    // Category: docs (Implemented in code, missing or outdated in docs)
+    {
+      id: 'B-01',
+      category: 'docs',
+      severity: 'medium',
+      title: 'modulate:doctor options (--compatibility, --installed, --json) undocumented in docs/commands.md',
+      file: 'src/Commands/DoctorCommand.php:12-15',
+      expected: 'Full reference section in docs/commands.md matching other commands.',
+      actual: 'Only mentioned in a single footnote sentence in README.md and docs/commands.md.',
+      fix: 'Add a full modulate:doctor section with flags, exit codes, and sample output.',
+    },
+    {
+      id: 'B-02',
+      category: 'docs',
+      severity: 'medium',
+      title: '--use-ast and --ci flags missing from modulate:check and modulate:lint docs',
+      file: 'src/Commands/CheckCommand.php:12',
+      expected: 'Both flags documented in README.md and docs/commands.md.',
+      actual: 'Neither flag appears in docs/commands.md:294-317.',
+      fix: 'Document --use-ast and --ci flags and clarify which rules require AST mode.',
+    },
+    {
+      id: 'B-03',
+      category: 'docs',
+      severity: 'medium',
+      title: 'use_ast key and custom check_violations rule array missing from Config Reference',
+      file: 'config/modulate.php:39 · ViolationScanner.php:148',
+      expected: 'docs/commands.md Config Reference should mirror config/modulate.php and document custom regex rules.',
+      actual: 'use_ast is omitted from docs/commands.md:399-443, and custom check_violations arrays with {match} interpolation are undocumented.',
+      fix: 'Sync Config Reference with config/modulate.php and add a custom rule example.',
+    },
+    {
+      id: 'B-04',
+      category: 'docs',
+      severity: 'low',
+      title: 'modulate:install --force (-f) and vendor:publish tags undocumented',
+      file: 'src/Commands/InstallCommand.php:40',
+      expected: 'Document --force flag and modulate-config / modulate-stubs / modulate-install publish tags.',
+      actual: 'Omitted from docs/commands.md:9-20.',
+      fix: 'Add option table and publish tag list under modulate:install.',
+    },
+    {
+      id: 'B-05',
+      category: 'docs',
+      severity: 'medium',
+      title: 'VS Code extension omitted from README.md and docs/',
+      file: 'extensions/vscode-modulate/README.md',
+      expected: 'README.md should introduce and link the bundled VS Code extension.',
+      actual: 'Only mentioned in docs/CHANGELOG.md; absent from README.md and docs/ guides.',
+      fix: 'Add an IDE Integration section to README.md linking extensions/vscode-modulate/.',
+    },
+    {
+      id: 'B-06',
+      category: 'docs',
+      severity: 'medium',
+      title: 'Contradictory PHP and Laravel version requirements across README and CONTRIBUTING',
+      file: 'README.md:47 · docs/CONTRIBUTING.md:19-21',
+      expected: 'Consistent PHP ^8.2 and Laravel 10 / 11 / 12 matching composer.json.',
+      actual: 'README.md:47 says "Laravel 10 or 11"; docs/CONTRIBUTING.md says "PHP 8.1+" and "Laravel 10 or 11".',
+      fix: 'Update both files to PHP 8.2+ and Laravel 10, 11, or 12.',
+    },
+    {
+      id: 'B-07',
+      category: 'docs',
+      severity: 'medium',
+      title: 'Broken relative links and outdated internal references in README & CONTRIBUTING',
+      file: 'README.md:333,345,351 · docs/CONTRIBUTING.md',
+      expected: 'All links resolve and contributor instructions match the actual codebase.',
+      actual: 'README links UPGRADING.md and CONTRIBUTING.md at root (they live in docs/); compatibility.md links ../CONTRIBUTING.md; CONTRIBUTING cites non-existent ModuleRegistry, $commands array, src/Stubs/, tests/Feature/Commands/, and ./vendor/bin/pint.',
+      fix: 'Fix relative links and update docs/CONTRIBUTING.md to reflect current architecture and tooling.',
+    },
+    {
+      id: 'B-08',
+      category: 'docs',
+      severity: 'low',
+      title: 'Laravel 10 check_on_optimize caveat is undocumented',
+      file: 'src/ModulateServiceProvider.php:42-47',
+      expected: 'Note that $this->optimizes() requires Laravel 11+.',
+      actual: 'Silently skipped on Laravel 10 with no mention in docs.',
+      fix: 'Add a short compatibility note next to check_on_optimize in docs/commands.md.',
+    },
+
+    // Category: ci (CI & Repo Hygiene)
+    {
+      id: 'C-01',
+      category: 'ci',
+      severity: 'high',
+      title: 'Laravel 12 is missing from the GitHub Actions test matrix',
+      file: '.github/workflows/tests.yml:22',
+      expected: 'CI tests all supported Laravel versions declared in composer.json (10.*, 11.*, 12.*).',
+      actual: 'Matrix only tests laravel: ["10.*", "11.*"] with Testbench ^8 and ^9.',
+      fix: 'Add "12.*" with orchestra/testbench:^10.0 to the matrix.',
+    },
+    {
+      id: 'C-02',
+      category: 'ci',
+      severity: 'medium',
+      title: 'Duplicate orphaned src/Stubs/ directory alongside stubs/modulate/',
+      file: 'src/Stubs/ vs stubs/modulate/',
+      expected: 'Single source of truth for package stubs.',
+      actual: 'Both directories exist; runtime code reads exclusively from stubs/modulate/ while CONTRIBUTING.md points to src/Stubs/.',
+      fix: 'Remove src/Stubs/ and update CONTRIBUTING.md to reference stubs/modulate/.',
+    },
+    {
+      id: 'C-03',
+      category: 'ci',
+      severity: 'low',
+      title: 'Tracked backup phpunit.xml.bak and generated coverage.xml in repo root',
+      file: 'phpunit.xml.bak · coverage.xml',
+      expected: 'Clean repository root with generated reports gitignored.',
+      actual: 'Both files are committed to git.',
+      fix: 'Delete phpunit.xml.bak and add coverage.xml to .gitignore.',
+    },
+    {
+      id: 'C-04',
+      category: 'ci',
+      severity: 'medium',
+      title: 'VS Code extension tests and TypeScript lint do not run in CI',
+      file: '.github/workflows/tests.yml',
+      expected: 'CI runs npm run lint and npm test inside extensions/vscode-modulate/.',
+      actual: 'Only PHP Pest tests execute in tests.yml.',
+      fix: 'Add a lightweight node job running npm ci && npm run lint && npm test in extensions/vscode-modulate.',
+    },
+
+    // Category: roadmap (Missing from both docs and code)
+    {
+      id: 'R-01',
+      category: 'roadmap',
+      severity: 'medium',
+      title: 'Granular module artifact generators (make-controller, make-model, make-dto, make-action, make-test)',
+      file: 'Planned · v1.2',
+      expected: 'Generate individual classes inside an existing module without manual boilerplate.',
+      actual: 'Only make, make-service, make-event, make-contract, and make-migration exist in v1.0.',
+      fix: 'Add scoped make-* Artisan commands reusing InteractsWithModuleStubs.',
+    },
+    {
+      id: 'R-02',
+      category: 'roadmap',
+      severity: 'medium',
+      title: 'Mermaid output (--format=mermaid) and interactive SVG graph in modulate:graph',
+      file: 'Planned · v1.2',
+      expected: 'Embeddable Mermaid graphs for GitHub PRs and clickable SVG dependency explorer.',
+      actual: 'Supports ascii, dot, and JSON-wrapped html only.',
+      fix: 'Add Mermaid formatter and self-contained SVG layout renderer.',
+    },
+    {
+      id: 'R-03',
+      category: 'roadmap',
+      severity: 'medium',
+      title: 'SARIF and GitHub Actions inline PR annotations for modulate:lint',
+      file: 'Planned · v1.2',
+      expected: 'Violations appear inline on PR diffs and GitHub Code Scanning.',
+      actual: 'Console table output only.',
+      fix: 'Add --format=json|sarif|github to CheckCommand and LintCommand.',
+    },
+    {
+      id: 'R-04',
+      category: 'roadmap',
+      severity: 'high',
+      title: 'Circular dependency detection across modules',
+      file: 'Planned · v2.0',
+      expected: 'Detect A -> B -> A contract or event cycles before cyclic coupling sets in.',
+      actual: 'Not checked by ViolationScanner or GraphCommand.',
+      fix: 'Run DFS cycle detection over ModuleAnalyzer graph edges inside modulate:check.',
+    },
+    {
+      id: 'R-05',
+      category: 'roadmap',
+      severity: 'medium',
+      title: 'Declarative allowed_dependencies policy matrix per module',
+      file: 'Planned · v2.0',
+      expected: 'Define explicit dependency rules (e.g. Shared has zero dependencies, Auth cannot depend on Billing).',
+      actual: 'All cross-module Contract imports are permitted uniformly.',
+      fix: 'Support an optional dependencies allowlist/denylist map in config/modulate.php.',
+    },
+    {
+      id: 'R-06',
+      category: 'roadmap',
+      severity: 'medium',
+      title: 'Legacy adoption baseline file (modulate-baseline.json)',
+      file: 'Planned · v2.0',
+      expected: 'Freeze existing coupling violations during incremental migrations while failing CI on new ones.',
+      actual: 'All violations fail uniformly unless check_violations is disabled globally.',
+      fix: 'Add --generate-baseline and baseline filtering to ViolationScanner.',
+    },
+    {
+      id: 'R-07',
+      category: 'roadmap',
+      severity: 'low',
+      title: 'Configurable PHP / Sail / Docker runner for VS Code extension',
+      file: 'Planned · v2.0',
+      expected: 'Support ./vendor/bin/sail artisan or custom container commands in VS Code settings.',
+      actual: 'Hardcodes local "php" binary in extensions/vscode-modulate/src/extension.ts:114.',
+      fix: 'Expose modulate.command configuration setting in package.json.',
+    },
+  ];
+
+  function initAuditReport() {
+    const listEl = document.getElementById('audit-list');
+    const searchEl = document.getElementById('audit-search');
+    const catBtns = document.querySelectorAll('[data-audit-cat]');
+    const sevBtns = document.querySelectorAll('[data-audit-sev]');
+    const countEl = document.getElementById('audit-count');
+    if (!listEl) return;
+
+    let activeCat = 'all';
+    let activeSev = 'all';
+    let query = '';
+
+    const sevTag = (sev) => {
+      if (sev === 'critical') return '<span class="tag tag-critical">Critical</span>';
+      if (sev === 'high') return '<span class="tag tag-high">High</span>';
+      if (sev === 'medium') return '<span class="tag tag-medium">Medium</span>';
+      return '<span class="tag">Low</span>';
+    };
+
+    function render() {
+      const q = query.trim().toLowerCase();
+      const items = AUDIT_FINDINGS.filter((item) => {
+        const catOk = activeCat === 'all' || item.category === activeCat;
+        const sevOk = activeSev === 'all' || item.severity === activeSev;
+        const qOk =
+          !q ||
+          item.id.toLowerCase().includes(q) ||
+          item.title.toLowerCase().includes(q) ||
+          item.file.toLowerCase().includes(q) ||
+          item.expected.toLowerCase().includes(q) ||
+          item.actual.toLowerCase().includes(q) ||
+          item.fix.toLowerCase().includes(q);
+        return catOk && sevOk && qOk;
+      });
+
+      if (countEl) {
+        countEl.textContent = `Showing ${items.length} of ${AUDIT_FINDINGS.length} audit findings`;
+      }
+
+      if (!items.length) {
+        listEl.innerHTML =
+          '<div class="callout" style="margin-top:1rem;"><strong>No matching findings.</strong><span>Try clearing the search input or switching category/severity filters.</span></div>';
+        return;
+      }
+
+      listEl.innerHTML = items
+        .map((item, idx) => {
+          const openCls = idx === 0 && !q && activeCat === 'all' && activeSev === 'all' ? ' is-open' : '';
+          return `
+          <article class="audit-item${openCls}">
+            <button type="button" class="audit-summary-btn" aria-expanded="${openCls ? 'true' : 'false'}">
+              <span class="audit-id">${escapeHtml(item.id)}</span>
+              <span>${sevTag(item.severity)}</span>
+              <span class="audit-title">${escapeHtml(item.title)}</span>
+              <span class="audit-file">${escapeHtml(item.file)}</span>
+              <span class="audit-chevron" aria-hidden="true">▾</span>
+            </button>
+            <div class="audit-detail-wrap">
+              <div class="audit-detail-inner">
+                <div class="audit-detail">
+                  <div>
+                    <h4>Documented / Expected</h4>
+                    <p>${escapeHtml(item.expected)}</p>
+                  </div>
+                  <div>
+                    <h4>Actual Behavior in Code</h4>
+                    <p>${escapeHtml(item.actual)}</p>
+                  </div>
+                  <div>
+                    <h4>Recommended Fix</h4>
+                    <p>${escapeHtml(item.fix)}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>`;
+        })
+        .join('');
+    }
+
+    listEl.addEventListener('click', (event) => {
+      const btn = event.target.closest('.audit-summary-btn');
+      if (!btn) return;
+      const item = btn.closest('.audit-item');
+      if (!item) return;
+      const isOpen = item.classList.toggle('is-open');
+      btn.setAttribute('aria-expanded', String(isOpen));
+    });
+
+    if (searchEl) {
+      searchEl.addEventListener('input', () => {
+        query = searchEl.value;
+        render();
+      });
+    }
+
+    catBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeCat = btn.getAttribute('data-audit-cat') || 'all';
+        catBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        render();
+      });
+    });
+
+    sevBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeSev = btn.getAttribute('data-audit-sev') || 'all';
+        sevBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        render();
+      });
+    });
+
+    render();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initBoundaryExplorer();
+    initRulesSwitcher();
+    initScaffoldBuilder();
+    initCommandsExplorer();
+    initMigrationStepper();
+    initExtractionToggle();
+    initCompatMatrix();
+    initCheckSimulator();
+    initRoadmapFilter();
+    initAuditReport();
+  });
+})();

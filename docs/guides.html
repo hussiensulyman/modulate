@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Migration, Extraction &amp; Tooling | Modulate</title>
+  <meta name="description" content="Incremental Laravel migration guide, interactive microservices extraction blueprint, CI GitHub Action setup, VS Code extension, and third-party package compatibility matrix.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+            <rect x="1.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="1.5" y="10.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="10.5" width="6" height="6" rx="1" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>modulate</span>
+        <span class="brand-version">v1.0.0</span>
+      </a>
+
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html" aria-current="page">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
+          <span class="theme-label">Dark</span>
+        </button>
+        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-banner band-petrol">
+      <div class="container page-banner-inner hero-stagger">
+        <div class="hero-spec-line">Incremental Adoption · Microservices Extraction · CI &amp; Compatibility</div>
+        <h1>Migrate incrementally. Extract when ready.</h1>
+        <p>Adopt Modulate in an existing Laravel codebase without big-bang rewrites, extract bounded modules into standalone services when scale demands it, and check third-party package compatibility.</p>
+      </div>
+    </section>
+
+    <!-- Section 1: Incremental Migration Stepper -->
+    <section id="migration" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Incremental migration playbook</h2>
+            <p>Modulate coexists alongside standard <code>app/Http/Controllers</code> and <code>routes/</code>. Move one domain at a time.</p>
+          </div>
+        </div>
+
+        <div class="stepper-track" aria-hidden="true">
+          <div id="stepper-fill" class="stepper-fill"></div>
+        </div>
+
+        <div class="stepper-nav" role="tablist" aria-label="Migration phases">
+          <button type="button" class="step-tab" role="tab" data-migration-step="0" aria-selected="true">
+            <small>Step 01</small>
+            <strong>Assess &amp; Install</strong>
+          </button>
+          <button type="button" class="step-tab" role="tab" data-migration-step="1" aria-selected="false">
+            <small>Step 02</small>
+            <strong>Extract First Module</strong>
+          </button>
+          <button type="button" class="step-tab" role="tab" data-migration-step="2" aria-selected="false">
+            <small>Step 03</small>
+            <strong>Decouple Boundaries</strong>
+          </button>
+          <button type="button" class="step-tab" role="tab" data-migration-step="3" aria-selected="false">
+            <small>Step 04</small>
+            <strong>Enforce in CI</strong>
+          </button>
+        </div>
+
+        <div class="step-panel" role="tabpanel">
+          <div>
+            <h3 id="step-title">Assess &amp; Install Side-by-Side</h3>
+            <p id="step-desc" style="color:var(--ink-muted); margin-top:0.5rem;"></p>
+            <ul id="step-bullets" class="checklist"></ul>
+          </div>
+
+          <div class="code-window">
+            <div class="code-bar">
+              <span id="step-filename">Terminal</span>
+              <span>Incremental Path</span>
+            </div>
+            <pre><code id="step-code"></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Microservices Extraction Blueprint -->
+    <section id="extraction" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Microservices extraction blueprint</h2>
+            <p>Toggle between in-process monolith and extracted service to see why Modulate contracts make extraction a binding swap instead of a rewrite.</p>
+          </div>
+        </div>
+
+        <div class="workbench">
+          <div class="workbench-bar">
+            <span class="workbench-label">Module-to-service topology</span>
+            <div class="segmented" role="group" aria-label="Deployment topology">
+              <button type="button" data-extract-state="monolith" aria-pressed="true">In-Process Monolith</button>
+              <button type="button" data-extract-state="microservice" aria-pressed="false">Extracted Microservice</button>
+            </div>
+          </div>
+
+          <div class="diagram-stage">
+            <svg class="diagram-svg" viewBox="0 0 960 280" role="img" aria-label="Comparison diagram of a Course module running in-process vs extracted into a standalone service">
+              <defs>
+                <marker id="ex-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--cobalt)"/>
+                </marker>
+                <marker id="ex-e" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--emerald)"/>
+                </marker>
+              </defs>
+
+              <g id="extract-monolith-svg">
+                <rect x="20" y="18" width="920" height="244" rx="8" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.4"/>
+                <text x="38" y="42" font-family="var(--font-mono)" font-size="11" fill="var(--ink-subtle)">SINGLE LARAVEL MONOLITH PROCESS</text>
+
+                <rect x="44" y="66" width="210" height="114" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+                <text x="60" y="94" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Billing Module</text>
+                <text x="60" y="116" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink-muted)">Depends on:</text>
+                <text x="60" y="135" font-family="var(--font-mono)" font-size="10.5" fill="var(--cobalt)">CourseServiceInterface</text>
+                <text x="60" y="158" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-subtle)">In-process method call</text>
+
+                <path d="M 254 114 L 358 114" stroke="var(--cobalt)" stroke-width="2" marker-end="url(#ex-c)"/>
+                <path class="edge-flow-pulse" d="M 254 114 L 358 114"/>
+                <text x="306" y="102" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--cobalt)">DI Container</text>
+
+                <rect x="360" y="66" width="250" height="114" rx="6" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.5"/>
+                <text x="376" y="94" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Course Module</text>
+                <text x="376" y="116" font-family="var(--font-mono)" font-size="10.5" fill="var(--cobalt)">Bound -> Local CourseService</text>
+                <text x="376" y="136" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">Routes · Models · Migrations</text>
+                <text x="376" y="158" font-family="var(--font-mono)" font-size="9.5" fill="var(--emerald)">Dispatches Laravel Events</text>
+
+                <path class="edge-path edge-event" d="M 610 114 L 704 114" stroke-width="2" marker-end="url(#ex-e)"/>
+                <text x="657" y="102" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--emerald)">Event Bus</text>
+
+                <rect x="706" y="66" width="210" height="114" rx="6" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
+                <text x="722" y="94" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Notification Module</text>
+                <text x="722" y="116" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">Listeners/</text>
+                <text x="722" y="136" font-family="var(--font-mono)" font-size="10" fill="var(--emerald)">HandleCoursePublished</text>
+
+                <rect x="44" y="202" width="872" height="42" rx="5" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="64" y="227" font-family="var(--font-mono)" font-size="11" fill="var(--ink-muted)">Shared Monolith Database (Course owns its own Migrations/ folder ready to split)</text>
+              </g>
+
+              <g id="extract-service-svg" style="display:none;">
+                <rect x="20" y="18" width="420" height="244" rx="8" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.4"/>
+                <text x="36" y="42" font-family="var(--font-mono)" font-size="11" fill="var(--ink-subtle)">MONOLITH (UNCHANGED CALLERS)</text>
+
+                <rect x="38" y="66" width="176" height="112" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+                <text x="52" y="92" font-family="var(--font-display)" font-size="14" font-weight="700" fill="var(--ink)">Billing Module</text>
+                <text x="52" y="114" font-family="var(--font-mono)" font-size="10" fill="var(--cobalt)">CourseServiceInterface</text>
+                <text x="52" y="136" font-family="var(--font-mono)" font-size="9.5" fill="var(--emerald)">Zero code changes</text>
+
+                <path d="M 214 114 L 244 114" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#ex-c)"/>
+
+                <rect x="246" y="66" width="176" height="112" rx="6" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.5"/>
+                <text x="258" y="92" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--cobalt)">HTTP Adapter</text>
+                <text x="258" y="112" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink)">CourseServiceHttpClient</text>
+                <text x="258" y="132" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">implements same Port</text>
+
+                <rect x="38" y="200" width="384" height="44" rx="5" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="52" y="226" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink-muted)">Monolith DB (Billing, Auth, Notification)</text>
+
+                <path d="M 422 104 L 548 104" stroke="var(--cobalt)" stroke-width="2" marker-end="url(#ex-c)"/>
+                <circle r="4" fill="var(--cobalt)">
+                  <animateMotion dur="1.8s" begin="-0.3s" repeatCount="indefinite" path="M 422 104 L 548 104"/>
+                </circle>
+                <rect x="444" y="79" width="84" height="20" rx="3" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="486" y="93" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="700" fill="var(--cobalt)">HTTP / gRPC</text>
+
+                <path class="edge-path edge-event" d="M 548 156 L 424 156" stroke-width="2" marker-end="url(#ex-e)"/>
+                <circle r="3.8" fill="var(--emerald)">
+                  <animateMotion dur="2s" begin="-0.8s" repeatCount="indefinite" path="M 548 156 L 424 156"/>
+                </circle>
+                <rect x="442" y="131" width="88" height="20" rx="3" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="486" y="145" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="700" fill="var(--emerald)">Kafka / SQS</text>
+
+                <rect x="550" y="18" width="390" height="244" rx="8" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.6"/>
+                <text x="568" y="42" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--accent)">STANDALONE COURSE SERVICE</text>
+
+                <rect x="568" y="66" width="354" height="112" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+                <text x="584" y="92" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">course-service (Laravel App)</text>
+                <text x="584" y="114" font-family="var(--font-mono)" font-size="10" fill="var(--cobalt)">GET /api/courses/{id} · POST /api/users/{id}/unlock</text>
+                <text x="584" y="136" font-family="var(--font-mono)" font-size="10" fill="var(--emerald)">Publishes topic: course.published</text>
+                <text x="584" y="156" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Independent scaling, deploy cadence, and team ownership</text>
+
+                <rect x="568" y="200" width="354" height="44" rx="5" fill="var(--surface)" stroke="var(--border-strong)"/>
+                <text x="584" y="226" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink)">Dedicated Course DB (Migrations moved from module)</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="diagram-inspector">
+            <span id="extract-caption" style="color:var(--ink-muted);"></span>
+            <a class="btn btn-secondary" href="commands.html">See <code>modulate:extract</code> →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: CI GitHub Action & VS Code Extension (Clean Split, No Card Soup) -->
+    <section id="tooling" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>CI enforcement &amp; IDE tooling</h2>
+            <p>Enforce boundaries on pull requests with the reusable GitHub Action and inspect the bundled VS Code extension MVP.</p>
+          </div>
+        </div>
+
+        <div class="ledger-split">
+          <div>
+            <h3 style="margin-bottom:0.5rem;">Reusable <code>modulate-lint</code> GitHub Action</h3>
+            <p style="color:var(--ink-muted); margin-bottom:1.1rem;">Ships at <code>.github/actions/modulate-lint/action.yml</code>. Runs <code>php artisan modulate:lint --ci</code> after <code>composer install</code> and fails the PR on coupling violations.</p>
+            <div class="code-window">
+              <div class="code-bar">
+                <span>.github/workflows/modulate-lint.yml</span>
+                <button type="button" class="copy-btn" data-copy-target="#ci-yaml">Copy</button>
+              </div>
+              <pre><code id="ci-yaml">name: Modulate Lint
+on: [pull_request]
+
+jobs:
+  modulate-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+      - run: composer install --prefer-dist --no-progress --no-interaction
+      - name: Run Modulate lint
+        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.0.0
+        with:
+          working-directory: ./
+          fail-on-violations: 'true'</code></pre>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:1rem;">
+            <h3>VS Code Extension (MVP)</h3>
+            <p style="color:var(--ink-muted);">Included in <code>extensions/vscode-modulate/</code>. Triggers on PHP file save and via the <code>Modulate: Run Architecture Check</code> command palette action to display inline diagnostics and suggested fixes.</p>
+            <div class="callout">
+              <strong>Scheduled for v1.1 parity</strong>
+              <span>The extension runs <code>php artisan modulate:check --json</code>, which is tracked as item A-01 in the <a href="audit.html">Full Audit Report</a>.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Third-Party Compatibility Matrix -->
+    <section id="compatibility" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Third-party package compatibility</h2>
+            <p>Filter popular Laravel packages by setup status. Run <code>php artisan modulate:doctor</code> to audit installed dependencies automatically.</p>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="search-wrap">
+            <label for="compat-search" class="sr-only">Search packages</label>
+            <input id="compat-search" class="text-input" type="search" placeholder="Search package (sanctum, filament, livewire, breeze)...">
+          </div>
+
+          <div class="segmented" role="group" aria-label="Filter compatibility status">
+            <button type="button" data-compat-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-compat-filter="compatible" aria-pressed="false">Compatible</button>
+            <button type="button" data-compat-filter="needs-setup" aria-pressed="false">Needs Setup</button>
+            <button type="button" data-compat-filter="special" aria-pressed="false">Special Cases</button>
+          </div>
+        </div>
+
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Package</th>
+                <th>Status</th>
+                <th><code>modulate:doctor</code></th>
+                <th>Notes</th>
+                <th>Recommended Action</th>
+              </tr>
+            </thead>
+            <tbody id="compat-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.0.0</strong>
+        <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/diagrams.js"></script>
+</body>
+</html>

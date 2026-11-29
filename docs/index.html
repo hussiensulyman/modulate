@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modulate | Modular Monolith Toolkit for Laravel</title>
+  <meta name="description" content="A Laravel package for modular monolith architecture with enforced boundaries, self-contained modules, AST violation checking, and a clean microservices extraction path.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+            <rect x="1.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="1.5" y="10.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="10.5" width="6" height="6" rx="1" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>modulate</span>
+        <span class="brand-version">v1.0.0</span>
+      </a>
+
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <a href="index.html" aria-current="page">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false" title="Toggle theme">
+          <span class="theme-label">Dark</span>
+        </button>
+        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Committed Deep Petrol-Ink Hero + Widescreen Interactive Diagram -->
+    <section class="hero band-petrol">
+      <div class="container">
+        <div class="hero-header-grid">
+          <div class="hero-title-col hero-stagger">
+            <div class="hero-spec-line">hussiensulyman/modulate · PHP ^8.2 · Laravel 10, 11, 12 · MIT</div>
+            <h1>Modular monoliths for Laravel.</h1>
+            <p class="hero-lead">
+              Keep a single deployable Laravel application without letting controllers and models collapse into tangled dependencies. Modulate scaffolds strict vertical modules, checks boundaries via regex and AST analysis, and prepares a clear extraction path to microservices when scale demands it.
+            </p>
+          </div>
+
+          <div class="hero-action-col hero-stagger">
+            <div class="install-bar">
+              <code><span class="prompt">$</span>composer require hussiensulyman/modulate:^1.0</code>
+              <button type="button" class="copy-btn" data-copy="composer require hussiensulyman/modulate:^1.0">Copy</button>
+            </div>
+            <div class="hero-btn-row">
+              <a class="btn btn-primary" href="architecture.html#scaffold-builder">Scaffold Builder</a>
+              <a class="btn btn-secondary" href="commands.html">17 Commands</a>
+              <a class="btn btn-secondary" href="audit.html">Audit Report</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Widescreen Interactive Boundary Canvas -->
+        <div class="workbench plate-enter" aria-label="Interactive modular boundary diagram">
+          <div class="workbench-bar">
+            <span class="workbench-label">app/Modules/ boundary map</span>
+            <div class="segmented" role="group" aria-label="Diagram scenario">
+              <button type="button" data-diagram-mode="valid" aria-pressed="true">Valid Flows</button>
+              <button type="button" data-diagram-mode="violation" aria-pressed="false">Violation</button>
+              <button type="button" data-diagram-mode="extract" aria-pressed="false">Extractable</button>
+            </div>
+          </div>
+
+          <div class="diagram-stage">
+            <svg id="boundary-svg" class="diagram-svg" viewBox="0 0 1040 370" role="img" aria-label="Interactive diagram of Auth, Course, Billing, Notification, and Shared modules">
+              <defs>
+                <marker id="arrow-cobalt" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--cobalt)"/>
+                </marker>
+                <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--emerald)"/>
+                </marker>
+                <marker id="arrow-crimson" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--crimson)"/>
+                </marker>
+              </defs>
+
+              <rect x="10" y="10" width="1020" height="350" rx="8" fill="none" stroke="var(--border)" stroke-dasharray="5 5"/>
+              <text x="26" y="31" font-family="var(--font-mono)" font-size="11" fill="var(--ink-subtle)">SINGLE DEPLOYABLE LARAVEL APPLICATION (app/Modules/)</text>
+
+              <g id="valid-flows-layer">
+                <path id="p-course-auth" class="edge-path edge-contract" data-from="course" data-to="auth" d="M 416 84 L 236 84" marker-end="url(#arrow-cobalt)"/>
+                <circle class="packet-dot" data-from="course" data-to="auth" r="4" fill="var(--cobalt)">
+                  <animateMotion dur="2.4s" begin="-0.2s" repeatCount="indefinite" path="M 416 84 L 236 84"/>
+                </circle>
+                <rect x="256" y="61" width="140" height="19" rx="3" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="326" y="74" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--cobalt)">UserServiceInterface</text>
+
+                <path id="p-billing-auth" class="edge-path edge-contract" data-from="billing" data-to="auth" d="M 134 202 L 134 142" marker-end="url(#arrow-cobalt)"/>
+                <circle class="packet-dot" data-from="billing" data-to="auth" r="4" fill="var(--cobalt)">
+                  <animateMotion dur="2s" begin="-0.7s" repeatCount="indefinite" path="M 134 202 L 134 142"/>
+                </circle>
+                <rect x="148" y="162" width="140" height="19" rx="3" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="218" y="175" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--cobalt)">UserServiceInterface</text>
+
+                <path id="p-billing-course" class="edge-path edge-contract" data-from="billing" data-to="course" d="M 234 226 L 520 226 L 520 142" marker-end="url(#arrow-cobalt)"/>
+                <circle class="packet-dot" data-from="billing" data-to="course" r="4" fill="var(--cobalt)">
+                  <animateMotion dur="3.1s" begin="-1.2s" repeatCount="indefinite" path="M 234 226 L 520 226 L 520 142"/>
+                </circle>
+                <rect x="330" y="216" width="154" height="20" rx="3" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="407" y="230" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--cobalt)">CourseServiceInterface</text>
+
+                <path class="edge-path edge-event" data-from="auth" data-to="course" d="M 236 116 L 416 116" marker-end="url(#arrow-emerald)"/>
+                <circle class="packet-dot" data-from="auth" data-to="course" r="3.5" fill="var(--emerald)">
+                  <animateMotion dur="2.6s" begin="-0.9s" repeatCount="indefinite" path="M 236 116 L 416 116"/>
+                </circle>
+                <rect x="256" y="121" width="142" height="19" rx="3" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="327" y="134" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--emerald)">SubscriptionActivated</text>
+
+                <path class="edge-path edge-event" data-from="course" data-to="notification" d="M 626 98 L 796 98" marker-end="url(#arrow-emerald)"/>
+                <circle class="packet-dot" data-from="course" data-to="notification" r="3.5" fill="var(--emerald)">
+                  <animateMotion dur="2.5s" begin="-0.4s" repeatCount="indefinite" path="M 626 98 L 796 98"/>
+                </circle>
+                <rect x="652" y="74" width="118" height="19" rx="3" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="711" y="87" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--emerald)">CoursePublished</text>
+
+                <path class="edge-path edge-event" data-from="billing" data-to="notification" d="M 234 260 L 900 260 L 900 142" marker-end="url(#arrow-emerald)"/>
+                <circle class="packet-dot" data-from="billing" data-to="notification" r="3.5" fill="var(--emerald)">
+                  <animateMotion dur="3.8s" begin="-1.6s" repeatCount="indefinite" path="M 234 260 L 900 260 L 900 142"/>
+                </circle>
+                <rect x="598" y="250" width="196" height="20" rx="3" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="696" y="264" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--emerald)">PaymentCompleted (Event)</text>
+              </g>
+
+              <g id="violation-layer" style="display:none;">
+                <path class="edge-path edge-violation" d="M 134 202 L 134 142" marker-end="url(#arrow-crimson)"/>
+                <rect x="44" y="158" width="180" height="26" rx="4" fill="var(--surface)" stroke="var(--crimson)" stroke-width="1.4"/>
+                <text x="134" y="175" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--crimson)">✗ Auth::user() Bypass</text>
+
+                <path class="edge-path edge-violation" d="M 234 218 L 468 142" marker-end="url(#arrow-crimson)"/>
+                <rect x="308" y="166" width="268" height="26" rx="4" fill="var(--surface)" stroke="var(--crimson)" stroke-width="1.4"/>
+                <text x="442" y="183" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--crimson)">✗ Direct Course::find() Model Import</text>
+              </g>
+
+              <g class="mod-node" data-module="auth" tabindex="0" role="button" aria-label="Inspect Auth module">
+                <rect class="node-box" x="34" y="54" width="200" height="86" rx="6"/>
+                <text x="52" y="81" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Auth</text>
+                <text x="52" y="102" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink-muted)">Models/User.php</text>
+                <text x="52" y="121" font-family="var(--font-mono)" font-size="10.5" fill="var(--cobalt)">Port: UserServiceInterface</text>
+              </g>
+
+              <g class="mod-node" data-module="course" tabindex="0" role="button" aria-label="Inspect Course module">
+                <rect class="node-box" x="418" y="54" width="206" height="86" rx="6"/>
+                <text x="436" y="81" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Course</text>
+                <text x="436" y="102" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink-muted)">Routes · Models · Migrations</text>
+                <text x="436" y="121" font-family="var(--font-mono)" font-size="10.5" fill="var(--cobalt)">Port: CourseServiceInterface</text>
+                <g class="extract-badge" style="display:none;">
+                  <rect x="444" y="34" width="154" height="21" rx="3" fill="var(--accent)"/>
+                  <text x="521" y="48" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="700" fill="var(--accent-ink)">EXTRACTABLE SERVICE</text>
+                </g>
+              </g>
+
+              <g class="mod-node" data-module="notification" tabindex="0" role="button" aria-label="Inspect Notification module">
+                <rect class="node-box" x="798" y="54" width="206" height="86" rx="6"/>
+                <text x="816" y="81" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Notification</text>
+                <text x="816" y="102" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink-muted)">Listeners/ · Mail · Alerts</text>
+                <text x="816" y="121" font-family="var(--font-mono)" font-size="10.5" fill="var(--emerald)">Async Event Consumer</text>
+              </g>
+
+              <g class="mod-node" data-module="billing" tabindex="0" role="button" aria-label="Inspect Billing module">
+                <rect class="node-box" x="34" y="204" width="200" height="78" rx="6"/>
+                <text x="52" y="231" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Billing</text>
+                <text x="52" y="251" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink-muted)">Invoices · CheckoutService</text>
+                <text x="52" y="269" font-family="var(--font-mono)" font-size="10.5" fill="var(--emerald)">Fires: PaymentCompleted</text>
+              </g>
+
+              <g class="mod-node" data-module="shared" tabindex="0" role="button" aria-label="Inspect Shared module">
+                <rect class="node-box" x="34" y="302" width="970" height="44" rx="6"/>
+                <text x="54" y="329" font-family="var(--font-display)" font-size="14" font-weight="700" fill="var(--ink)">Shared/</text>
+                <text x="134" y="329" font-family="var(--font-mono)" font-size="11" fill="var(--ink-muted)">BaseDTO · AppException · Enums · Traits · Support (Infrastructure primitives only, no business logic)</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="diagram-inspector">
+            <div id="inspector-body" class="inspector-body">
+              <strong id="inspector-title" style="display:block; font-family:var(--font-display); margin-bottom:0.18rem;">Click any module to inspect its boundary</strong>
+              <span id="inspector-text" style="color:var(--ink-muted);">Solid cobalt arrows represent synchronous Contracts (queries). Animated emerald dashes represent Domain Events (side effects).</span>
+            </div>
+            <div class="diagram-legend" aria-label="Diagram legend">
+              <span class="legend-item"><span class="legend-swatch contract"></span>Contract</span>
+              <span class="legend-item"><span class="legend-swatch event"></span>Event</span>
+              <span class="legend-item"><span class="legend-swatch violation"></span>Violation</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Positioning: Ruled 3-Column Comparison Spread (Zero Floating Cards) -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>The pragmatic middle ground</h2>
+            <p>Keep single-unit deployment simplicity without sacrificing architectural discipline.</p>
+          </div>
+        </div>
+
+        <div class="compare-spread" data-reveal>
+          <div class="compare-col">
+            <span class="compare-kicker">Unstructured Monolith</span>
+            <h3>Monolith spaghetti</h3>
+            <ul class="compare-list">
+              <li><span>×</span><span>300+ line controllers calling models directly across unrelated features.</span></li>
+              <li><span>×</span><span>A change in User silently breaks Billing and Course queries.</span></li>
+              <li><span>×</span><span>Onboarding requires understanding the entire codebase at once.</span></li>
+            </ul>
+            <div class="compare-diagram">
+              <svg viewBox="0 0 260 60" aria-hidden="true">
+                <circle cx="40" cy="30" r="12" fill="var(--crimson-tint)" stroke="var(--crimson)"/>
+                <circle cx="130" cy="16" r="12" fill="var(--crimson-tint)" stroke="var(--crimson)"/>
+                <circle cx="130" cy="44" r="12" fill="var(--crimson-tint)" stroke="var(--crimson)"/>
+                <circle cx="220" cy="30" r="12" fill="var(--crimson-tint)" stroke="var(--crimson)"/>
+                <path d="M52 28 L118 18 M52 32 L118 42 M142 18 L208 28 M142 42 L208 32 M52 30 L208 30 M130 28 L130 32" stroke="var(--crimson)" stroke-width="1.2" opacity="0.7"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="compare-col is-highlight">
+            <span class="compare-kicker">Modulate</span>
+            <h3>Enforced modular monolith</h3>
+            <ul class="compare-list">
+              <li><span>✓</span><span>One repository, one Laravel app, one deployment pipeline.</span></li>
+              <li><span>✓</span><span>Vertical modules own their routes, models, migrations, services, and tests.</span></li>
+              <li><span>✓</span><span>Contracts for queries, Events for side effects, checked by <code>modulate:check</code>.</span></li>
+            </ul>
+            <div class="compare-diagram">
+              <svg viewBox="0 0 260 60" aria-hidden="true">
+                <rect x="4" y="4" width="252" height="52" rx="5" fill="var(--surface)" stroke="var(--border-strong)"/>
+                <rect x="16" y="13" width="60" height="34" rx="4" fill="var(--cobalt-tint)" stroke="var(--cobalt)"/>
+                <rect x="100" y="13" width="60" height="34" rx="4" fill="var(--cobalt-tint)" stroke="var(--cobalt)"/>
+                <rect x="184" y="13" width="60" height="34" rx="4" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
+                <path d="M76 30 L100 30" stroke="var(--cobalt)" stroke-width="1.6"/>
+                <path d="M160 30 L184 30" stroke="var(--emerald)" stroke-width="1.6" stroke-dasharray="4 3"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="compare-col">
+            <span class="compare-kicker">Premature Microservices</span>
+            <h3>Distributed complexity</h3>
+            <ul class="compare-list">
+              <li><span>!</span><span>Docker Compose with 8 services, service meshes, and distributed tracing.</span></li>
+              <li><span>!</span><span>Small teams spend more time on infrastructure than shipping product.</span></li>
+              <li><span>!</span><span>Operational overhead paid before scale actually requires separate services.</span></li>
+            </ul>
+            <div class="compare-diagram">
+              <svg viewBox="0 0 260 60" aria-hidden="true">
+                <rect x="8" y="12" width="52" height="36" rx="4" fill="var(--amber-tint)" stroke="var(--amber)"/>
+                <rect x="104" y="12" width="52" height="36" rx="4" fill="var(--amber-tint)" stroke="var(--amber)"/>
+                <rect x="200" y="12" width="52" height="36" rx="4" fill="var(--amber-tint)" stroke="var(--amber)"/>
+                <path d="M60 26 L104 26 M156 26 L200 26" stroke="var(--amber)" stroke-width="1.3" stroke-dasharray="2 3"/>
+                <text x="64" y="42" font-family="var(--font-mono)" font-size="8.5" fill="var(--amber)">HTTP/RPC</text>
+                <text x="164" y="42" font-family="var(--font-mono)" font-size="8.5" fill="var(--amber)">Broker</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- The Three Rules: Committed Petrol-Ink Architectural Band -->
+    <section class="section band-petrol">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <div>
+            <h2>The three rules of Modulate</h2>
+            <p>Select a rule to inspect the PHP pattern enforced across module boundaries.</p>
+          </div>
+        </div>
+
+        <div class="rules-layout">
+          <div class="rule-list" role="tablist" aria-label="Modulate architectural rules">
+            <button type="button" class="rule-btn" role="tab" data-rule="1" aria-selected="true">
+              <span class="rule-num">01</span>
+              <div>
+                <strong>Never touch another module's internals</strong>
+                <span>Direct Model or concrete Service imports across boundaries are forbidden. Depend on interfaces in Contracts/ instead.</span>
+              </div>
+            </button>
+
+            <button type="button" class="rule-btn" role="tab" data-rule="2" aria-selected="false">
+              <span class="rule-num">02</span>
+              <div>
+                <strong>Queries use Contracts. Side effects use Events.</strong>
+                <span>Need data immediately? Call a Contract returning a readonly DTO. Something happened? Dispatch a past-tense Domain Event.</span>
+              </div>
+            </button>
+
+            <button type="button" class="rule-btn" role="tab" data-rule="3" aria-selected="false">
+              <span class="rule-num">03</span>
+              <div>
+                <strong>Each module is self-contained</strong>
+                <span>Every module registers its own bindings, routes, and migrations through its ServiceProvider, auto-discovered at boot.</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="code-window" role="tabpanel">
+            <div class="code-bar">
+              <span id="rule-filename">app/Modules/Billing/Services/CheckoutService.php</span>
+              <span>PHP 8.2+</span>
+            </div>
+            <pre><code id="rule-code"></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Capabilities: Editorial Split Ledger + Live Check Simulator (No Card Grid!) -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>What ships in v1.0</h2>
+            <p>Scaffolding, static enforcement, dependency visualization, CI automation, and compatibility checks.</p>
+          </div>
+        </div>
+
+        <div class="ledger-split" data-reveal>
+          <div class="feature-ledger">
+            <div class="feature-row">
+              <span class="feature-idx idx-accent">01</span>
+              <h3>17 Artisan commands</h3>
+              <a href="commands.html">Reference →</a>
+              <p>Bootstrap fresh projects in 8 ordered steps with <code>modulate:init</code>, scaffold tailored modules with <code>--minimal</code>, <code>--api-only</code>, <code>--add</code>, and <code>--skip</code>, and safely rename, move, or delete modules with <code>--dry-run</code>.</p>
+            </div>
+            <div class="feature-row">
+              <span class="feature-idx idx-cobalt">02</span>
+              <h3>Regex &amp; AST violation scanner</h3>
+              <a href="architecture.html#violation-engine">Scanner rules →</a>
+              <p><code>modulate:check</code> and <code>modulate:lint</code> combine fast regex rules with optional <code>nikic/php-parser</code> AST analysis to catch Model/Service imports, cross-module DB queries, missing bindings, and facade bypasses.</p>
+            </div>
+            <div class="feature-row">
+              <span class="feature-idx idx-emerald">03</span>
+              <h3>Health checks &amp; dependency graphs</h3>
+              <a href="commands.html">See outputs →</a>
+              <p><code>modulate:health</code> boots each module provider in isolation and verifies bindings, routes, migrations, and tests. <code>modulate:graph</code> exports ASCII, Graphviz DOT, and HTML outputs.</p>
+            </div>
+            <div class="feature-row">
+              <span class="feature-idx idx-amber">04</span>
+              <h3>GitHub Action, Doctor &amp; VS Code MVP</h3>
+              <a href="guides.html#tooling">Tooling →</a>
+              <p>Includes the reusable <code>modulate-lint</code> GitHub Action, third-party package auditing via <code>modulate:doctor</code>, and the VS Code extension MVP in <code>extensions/vscode-modulate/</code>.</p>
+            </div>
+            <div class="feature-row">
+              <span class="feature-idx idx-petrol">05</span>
+              <h3>Microservices extraction checklist</h3>
+              <a href="guides.html#extraction">Blueprint →</a>
+              <p><code>modulate:extract</code> inspects a module and generates a tailored checklist of HTTP endpoints, client adapters, broker topics, migrations, foreign keys, and rollback steps.</p>
+            </div>
+          </div>
+
+          <div class="code-window">
+            <div class="code-bar">
+              <span>Interactive Check Preview</span>
+              <button id="run-sim-check" type="button" class="sim-btn">Run Live Check</button>
+            </div>
+            <div class="sim-progress" aria-hidden="true">
+              <div id="sim-progress-fill" class="sim-progress-fill"></div>
+            </div>
+            <pre><code id="sim-terminal-output">php artisan modulate:install
+php artisan modulate:init --dry-run
+php artisan modulate:make Course --add=dtos,actions
+php artisan modulate:check --use-ast</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Future & Roadmap: Committed Deep Petrol Release Ledger -->
+    <section id="roadmap" class="section band-petrol" style="border-bottom:0;">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <div>
+            <h2>Future roadmap</h2>
+            <p>Planned work beyond v1.0, directly informed by the codebase and documentation audit.</p>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+            <div class="segmented" role="group" aria-label="Filter roadmap milestone">
+              <button type="button" data-roadmap-filter="all" aria-pressed="true">All</button>
+              <button type="button" data-roadmap-filter="v1.1" aria-pressed="false">v1.1</button>
+              <button type="button" data-roadmap-filter="v1.2" aria-pressed="false">v1.2</button>
+              <button type="button" data-roadmap-filter="v2.0" aria-pressed="false">v2.0</button>
+            </div>
+            <a class="btn btn-primary" href="audit.html">Open Full Audit Report →</a>
+          </div>
+        </div>
+
+        <div class="roadmap-ledger" data-reveal>
+          <div class="roadmap-row" data-roadmap-version="v1.1">
+            <div class="roadmap-meta">
+              <span class="roadmap-ver-badge ver-v11">v1.1 · Next Up</span>
+              <span class="roadmap-theme">DX &amp; IDE Parity</span>
+              <span class="roadmap-status">Target: Immediate patch &amp; minor</span>
+            </div>
+            <div class="roadmap-content">
+              <ul class="roadmap-items">
+                <li><span class="roadmap-dot">→</span><span>Add <code>modulate:check --json</code> with column numbers and fix suggestions for the VS Code extension.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Ship <code>modulate:publish-stubs</code> and auto-bind generated <code>ServiceInterface</code> in <code>modulate:make</code> stubs.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Wire <code>contracts_folder</code>, <code>controllers_structure</code>, and native Pest test stubs via <code>testing: 'pest'</code>.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Index all 15+ documented packages in <code>modulate:doctor</code> and add Laravel 12 to CI.</span></li>
+              </ul>
+              <span class="roadmap-cmd">$ php artisan modulate:check --use-ast --json</span>
+            </div>
+          </div>
+
+          <div class="roadmap-row" data-roadmap-version="v1.2">
+            <div class="roadmap-meta">
+              <span class="roadmap-ver-badge ver-v12">v1.2 · Planned</span>
+              <span class="roadmap-theme">Generators &amp; Visual Graphs</span>
+              <span class="roadmap-status">Target: Tooling expansion</span>
+            </div>
+            <div class="roadmap-content">
+              <ul class="roadmap-items">
+                <li><span class="roadmap-dot">→</span><span>Scoped generators: <code>make-controller</code>, <code>make-model</code>, <code>make-dto</code>, <code>make-action</code>, <code>make-policy</code>, and <code>make-test</code>.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Interactive SVG graph renderer in <code>modulate:graph --format=html</code> plus <code>--format=mermaid</code>.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Native GitHub Actions PR annotations (<code>::error file=...</code>) and SARIF output for <code>modulate:lint --ci</code>.</span></li>
+              </ul>
+              <span class="roadmap-cmd">$ php artisan modulate:make-dto Course CourseData</span>
+            </div>
+          </div>
+
+          <div class="roadmap-row" data-roadmap-version="v2.0">
+            <div class="roadmap-meta">
+              <span class="roadmap-ver-badge ver-v20">v2.0 · Exploring</span>
+              <span class="roadmap-theme">Architecture Governance</span>
+              <span class="roadmap-status">Target: Enterprise scale</span>
+            </div>
+            <div class="roadmap-content">
+              <ul class="roadmap-items">
+                <li><span class="roadmap-dot">→</span><span>Automatic circular dependency detection across module contracts and listeners.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Declarative <code>allowed_dependencies</code> policy matrix per module in <code>config/modulate.php</code>.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Legacy adoption baseline (<code>modulate-baseline.json</code>) to block only newly introduced violations.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Laravel Sail and Docker command configuration in the VS Code extension.</span></li>
+              </ul>
+              <span class="roadmap-cmd">$ php artisan modulate:check --generate-baseline</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.0.0</strong>
+        <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="https://packagist.org/packages/hussiensulyman/modulate" target="_blank" rel="noreferrer">Packagist</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/diagrams.js"></script>
+</body>
+</html>

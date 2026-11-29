@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commands &amp; Config Reference | Modulate</title>
+  <meta name="description" content="Complete searchable reference for all 17 Modulate Artisan commands and config/modulate.php options.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+            <rect x="1.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="1.5" y="10.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="10.5" width="6" height="6" rx="1" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>modulate</span>
+        <span class="brand-version">v1.0.0</span>
+      </a>
+
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html" aria-current="page">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
+          <span class="theme-label">Dark</span>
+        </button>
+        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-banner band-petrol">
+      <div class="container page-banner-inner hero-stagger">
+        <div class="hero-spec-line">Artisan CLI · Verified Against src/Commands/</div>
+        <h1>All 17 Artisan commands</h1>
+        <p>Search by command name, flag, or workflow stage and click any command to inspect options and terminal previews.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="filter-bar">
+          <div class="search-wrap">
+            <label for="cmd-search" class="sr-only">Filter commands</label>
+            <input id="cmd-search" class="text-input" type="search" placeholder="Search commands, flags (--use-ast, --dry-run, --json)...">
+          </div>
+
+          <div class="segmented" role="group" aria-label="Filter by category">
+            <button type="button" data-cmd-filter="all" aria-pressed="true">All (17)</button>
+            <button type="button" data-cmd-filter="setup" aria-pressed="false">Setup</button>
+            <button type="button" data-cmd-filter="scaffolding" aria-pressed="false">Scaffolding</button>
+            <button type="button" data-cmd-filter="management" aria-pressed="false">Management</button>
+            <button type="button" data-cmd-filter="integrity" aria-pressed="false">Integrity</button>
+            <button type="button" data-cmd-filter="microservices" aria-pressed="false">Extract &amp; Doctor</button>
+          </div>
+        </div>
+
+        <p id="cmd-count" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-subtle); margin-bottom:0.85rem;">Showing 17 of 17 commands</p>
+
+        <div id="commands-list" class="cmd-list" aria-live="polite"></div>
+
+        <div class="callout" style="margin-top:1.75rem;">
+          <strong>Re-publishing stubs after upgrading</strong>
+          <span>Use Laravel's built-in publish tag: <code>php artisan vendor:publish --tag=modulate-stubs --force</code> (also available: <code>modulate-config</code> and <code>modulate-install</code>).</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="config" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Configuration reference (<code>config/modulate.php</code>)</h2>
+            <p>Every key shipped in <code>config/modulate.php</code>, its default value, and runtime status.</p>
+          </div>
+        </div>
+
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Key</th>
+                <th>Default</th>
+                <th>Runtime Behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>path</code></td>
+                <td><code>'Modules'</code></td>
+                <td>Directory relative to <code>app/</code> where modules live (e.g. <code>app/Modules</code>).</td>
+              </tr>
+              <tr>
+                <td><code>namespace</code></td>
+                <td><code>'App\\Modules'</code></td>
+                <td>Base PSR-4 namespace prefix for generated modules and auto-discovered providers.</td>
+              </tr>
+              <tr>
+                <td><code>discovery</code></td>
+                <td><code>'auto'</code></td>
+                <td><code>'auto'</code> scans modules + registers <code>providers</code>; <code>'manual'</code> registers only <code>providers</code>; <code>'hybrid'</code> combines both.</td>
+              </tr>
+              <tr>
+                <td><code>providers</code></td>
+                <td><code>[]</code></td>
+                <td>Explicit list of module ServiceProvider class strings always registered on boot.</td>
+              </tr>
+              <tr>
+                <td><code>e2e</code></td>
+                <td><code>true</code></td>
+                <td>Controls whether <code>modulate:make</code> generates module <code>Tests/E2E/</code> stubs by default.</td>
+              </tr>
+              <tr>
+                <td><code>check_violations</code></td>
+                <td><code>true</code></td>
+                <td><code>true</code> runs default rules, <code>false</code> disables scanning, or pass an array of custom regex rule definitions (supports <code>{match}</code> placeholder).</td>
+              </tr>
+              <tr>
+                <td><code>use_ast</code></td>
+                <td><code>false</code></td>
+                <td>Enables <code>nikic/php-parser</code> AST analysis in <code>ViolationScanner</code> (also toggleable per run via <code>--use-ast</code>).</td>
+              </tr>
+              <tr>
+                <td><code>check_on_optimize</code></td>
+                <td><code>true</code></td>
+                <td>Registers <code>modulate:check</code> with Laravel's <code>optimize</code> hook on Laravel 11+.</td>
+              </tr>
+              <tr>
+                <td><code>contracts_folder</code></td>
+                <td><code>'Contracts'</code></td>
+                <td>Declared in config for contract directory naming (tracked in <a href="audit.html">Audit Report A-04</a>).</td>
+              </tr>
+              <tr>
+                <td><code>controllers_structure</code></td>
+                <td><code>'split'</code></td>
+                <td>Declared for <code>'split'</code>, <code>'flat'</code>, or <code>'http'</code> controller layout (tracked in <a href="audit.html">Audit Report A-04</a>).</td>
+              </tr>
+              <tr>
+                <td><code>testing</code></td>
+                <td><code>'pest'</code></td>
+                <td>Declared for <code>'pest'</code> vs <code>'phpunit'</code> stubs (tracked in <a href="audit.html">Audit Report A-04</a>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.0.0</strong>
+        <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/diagrams.js"></script>
+</body>
+</html>

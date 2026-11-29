@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code &amp; Docs Audit Report | Modulate</title>
+  <meta name="description" content="Interactive line-referenced audit report of Modulate v1.0.0 comparing documentation against PHP/TypeScript implementation, CI gaps, and upcoming roadmap items.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+            <rect x="1.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="1.5" y="10.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="10.5" width="6" height="6" rx="1" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>modulate</span>
+        <span class="brand-version">v1.0.0</span>
+      </a>
+
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html" aria-current="page">Audit Report</a>
+        <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
+          <span class="theme-label">Dark</span>
+        </button>
+        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-banner band-petrol">
+      <div class="container page-banner-inner hero-stagger">
+        <div class="hero-spec-line">Code-vs-Docs Verification · v1.0.0 · 31 Tracked Findings</div>
+        <h1>Full audit report</h1>
+        <p>Line-by-line review of <code>src/</code>, <code>config/</code>, <code>stubs/</code>, <code>docs/</code>, <code>.github/</code>, and <code>extensions/vscode-modulate/</code>. Filter by category or severity, or click any row to inspect expected behavior, actual code, and recommended fix.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <!-- Animated Proportional Severity Distribution Bar -->
+        <div class="audit-bar-wrap" aria-label="Severity breakdown: 2 critical, 8 high, 17 medium, 4 low">
+          <div class="audit-bar-track">
+            <div class="audit-bar-seg seg-critical" style="width: 6.5%;"></div>
+            <div class="audit-bar-seg seg-high" style="width: 25.8%;"></div>
+            <div class="audit-bar-seg seg-medium" style="width: 54.8%;"></div>
+            <div class="audit-bar-seg seg-low" style="width: 12.9%;"></div>
+          </div>
+        </div>
+
+        <!-- Color-Coded Summary Strip -->
+        <div class="audit-summary-strip" aria-label="Audit finding counts">
+          <div class="audit-stat">
+            <span class="audit-stat-num num-crimson">12</span>
+            <span class="audit-stat-label">Missing or broken in code</span>
+          </div>
+          <div class="audit-stat">
+            <span class="audit-stat-num num-amber">8</span>
+            <span class="audit-stat-label">Undocumented or outdated docs</span>
+          </div>
+          <div class="audit-stat">
+            <span class="audit-stat-num num-cobalt">4</span>
+            <span class="audit-stat-label">CI &amp; repository hygiene</span>
+          </div>
+          <div class="audit-stat">
+            <span class="audit-stat-num num-emerald">7</span>
+            <span class="audit-stat-label">Recommended roadmap items</span>
+          </div>
+        </div>
+
+        <!-- Category, Severity & Search Controls -->
+        <div class="filter-bar">
+          <div class="search-wrap">
+            <label for="audit-search" class="sr-only">Search audit findings</label>
+            <input id="audit-search" class="text-input" type="search" placeholder="Search by ID, file, flag (--json, contracts_folder, InitCommand)...">
+          </div>
+
+          <div class="segmented" role="group" aria-label="Filter by category">
+            <button type="button" data-audit-cat="all" aria-pressed="true">All (31)</button>
+            <button type="button" data-audit-cat="code" aria-pressed="false">Code Gaps (12)</button>
+            <button type="button" data-audit-cat="docs" aria-pressed="false">Docs Gaps (8)</button>
+            <button type="button" data-audit-cat="ci" aria-pressed="false">CI &amp; Repo (4)</button>
+            <button type="button" data-audit-cat="roadmap" aria-pressed="false">Roadmap (7)</button>
+          </div>
+        </div>
+
+        <div class="filter-bar" style="margin-bottom:1.1rem;">
+          <p id="audit-count" style="font-family:var(--font-mono); font-size:0.8rem; color:var(--ink-subtle);">Showing 31 of 31 audit findings</p>
+
+          <div class="segmented" role="group" aria-label="Filter by severity">
+            <button type="button" data-audit-sev="all" aria-pressed="true">Any Severity</button>
+            <button type="button" data-audit-sev="critical" aria-pressed="false">Critical</button>
+            <button type="button" data-audit-sev="high" aria-pressed="false">High</button>
+            <button type="button" data-audit-sev="medium" aria-pressed="false">Medium</button>
+            <button type="button" data-audit-sev="low" aria-pressed="false">Low</button>
+          </div>
+        </div>
+
+        <!-- Expandable Audit Ledger -->
+        <div id="audit-list" class="audit-ledger" aria-live="polite"></div>
+
+        <div class="callout" style="margin-top:2rem;">
+          <strong>Markdown source available in repository</strong>
+          <span>This interactive report mirrors <code>MISSING_FEATURES.md</code> at the repository root. <a href="https://github.com/hussiensulyman/modulate/blob/main/MISSING_FEATURES.md" target="_blank" rel="noreferrer">View raw Markdown on GitHub →</a></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.0.0</strong>
+        <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/diagrams.js"></script>
+</body>
+</html>

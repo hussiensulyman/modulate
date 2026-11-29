@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture &amp; Scaffold Builder | Modulate</title>
+  <meta name="description" content="Explore Modulate's Ports and Adapters architecture, Contract vs Event flows, interactive modulate:make scaffold builder, and AST violation scanner rules.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+            <rect x="1.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="1.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="1.5" y="10.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="10.5" y="10.5" width="6" height="6" rx="1" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>modulate</span>
+        <span class="brand-version">v1.0.0</span>
+      </a>
+
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html" aria-current="page">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
+          <span class="theme-label">Dark</span>
+        </button>
+        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-banner band-petrol">
+      <div class="container page-banner-inner hero-stagger">
+        <div class="hero-spec-line">Ports &amp; Adapters · Auto-Discovery · AST Violation Engine</div>
+        <h1>How Modulate structures Laravel</h1>
+        <p>Module-level hexagonal boundaries, immutable <code>readonly</code> DTOs, automatic provider discovery, and an interactive scaffold builder for <code>modulate:make</code>.</p>
+      </div>
+    </section>
+
+    <!-- Section 1: Ports & Adapters SVG Diagram -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Ports &amp; Adapters across module boundaries</h2>
+            <p>Each module exposes a narrow <code>Contracts/</code> port and keeps concrete <code>Services/</code> and <code>Models/</code> private. Data crossing a boundary travels as an immutable PHP 8.2+ <code>readonly</code> DTO.</p>
+          </div>
+        </div>
+
+        <div class="workbench">
+          <div class="workbench-bar">
+            <span class="workbench-label">Synchronous queries (Contracts) vs asynchronous side effects (Events)</span>
+            <div class="diagram-legend">
+              <span class="legend-item"><span class="legend-swatch contract"></span>Sync Query</span>
+              <span class="legend-item"><span class="legend-swatch event"></span>Async Event</span>
+            </div>
+          </div>
+
+          <div class="diagram-stage">
+            <svg class="diagram-svg" viewBox="0 0 980 340" role="img" aria-label="Ports and Adapters diagram showing Module A depending on Module B Contract Port and reacting to Domain Events">
+              <defs>
+                <marker id="arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--cobalt)"/>
+                </marker>
+                <marker id="arr-e" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--emerald)"/>
+                </marker>
+                <marker id="arr-i" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink-subtle)"/>
+                </marker>
+              </defs>
+
+              <rect x="20" y="24" width="380" height="292" rx="8" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.4"/>
+              <text x="38" y="50" font-family="var(--font-display)" font-size="15.5" font-weight="700" fill="var(--ink)">Module A: Course</text>
+              <text x="204" y="50" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink-subtle)">app/Modules/Course/</text>
+
+              <rect x="40" y="72" width="146" height="60" rx="5" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="52" y="96" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--ink)">Controllers/</text>
+              <text x="52" y="115" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">CourseApiController</text>
+
+              <path d="M 186 102 L 222 102" stroke="var(--ink-subtle)" stroke-width="1.5" marker-end="url(#arr-i)"/>
+
+              <rect x="224" y="72" width="156" height="60" rx="5" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="236" y="96" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--ink)">Services/</text>
+              <text x="236" y="115" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">CourseService</text>
+
+              <rect x="40" y="214" width="340" height="78" rx="5" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
+              <text x="54" y="238" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--emerald)">Listeners/HandleSubscriptionActivated</text>
+              <text x="54" y="258" font-family="var(--font-body)" font-size="12" fill="var(--ink-muted)">Reacts asynchronously when Auth fires SubscriptionActivated.</text>
+              <text x="54" y="276" font-family="var(--font-mono)" font-size="10" fill="var(--ink-subtle)">Auth never imports or knows about Course.</text>
+
+              <rect x="520" y="24" width="440" height="292" rx="8" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.4"/>
+              <text x="538" y="50" font-family="var(--font-display)" font-size="15.5" font-weight="700" fill="var(--ink)">Module B: Auth</text>
+              <text x="684" y="50" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink-subtle)">app/Modules/Auth/</text>
+
+              <rect x="540" y="72" width="176" height="94" rx="5" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.5"/>
+              <text x="552" y="94" font-family="var(--font-mono)" font-size="10" font-weight="700" fill="var(--cobalt)">PORT (PUBLIC)</text>
+              <text x="552" y="114" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--ink)">Contracts/</text>
+              <text x="552" y="132" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">UserServiceInterface</text>
+              <text x="552" y="150" font-family="var(--font-mono)" font-size="9.5" fill="var(--cobalt)">returns readonly UserDTO</text>
+
+              <rect x="752" y="72" width="188" height="94" rx="5" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="764" y="94" font-family="var(--font-mono)" font-size="10" font-weight="700" fill="var(--ink-subtle)">ADAPTER (PRIVATE)</text>
+              <text x="764" y="114" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--ink)">Services/UserService</text>
+              <text x="764" y="132" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">Models/User (private)</text>
+              <text x="764" y="150" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-subtle)">Bound in AuthServiceProvider</text>
+
+              <path d="M 716 118 L 750 118" stroke="var(--cobalt)" stroke-width="1.5" marker-end="url(#arr-c)"/>
+
+              <rect x="540" y="214" width="400" height="78" rx="5" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
+              <text x="554" y="238" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--emerald)">Events/SubscriptionActivated</text>
+              <text x="554" y="258" font-family="var(--font-body)" font-size="12" fill="var(--ink-muted)">Dispatched via event(new SubscriptionActivated($userId, $planId))</text>
+              <text x="554" y="276" font-family="var(--font-mono)" font-size="10" fill="var(--ink-subtle)">Extensible: add Notification or Analytics listeners with zero Auth changes.</text>
+
+              <path d="M 380 101 L 538 101" stroke="var(--cobalt)" stroke-width="2" marker-end="url(#arr-c)"/>
+              <circle r="4" fill="var(--cobalt)">
+                <animateMotion dur="2s" begin="-0.3s" repeatCount="indefinite" path="M 380 101 L 538 101"/>
+              </circle>
+              <rect x="406" y="75" width="108" height="20" rx="3" fill="var(--surface)" stroke="var(--border)"/>
+              <text x="460" y="89" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="700" fill="var(--cobalt)">1. Sync Query</text>
+
+              <path d="M 538 134 L 382 134" stroke="var(--cobalt)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-c)"/>
+              <circle r="3.5" fill="var(--cobalt)">
+                <animateMotion dur="2.2s" begin="-1s" repeatCount="indefinite" path="M 538 134 L 382 134"/>
+              </circle>
+              <text x="460" y="150" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--cobalt)">readonly UserDTO</text>
+
+              <path class="edge-path edge-event" d="M 538 253 L 382 253" stroke-width="2" marker-end="url(#arr-e)"/>
+              <circle r="3.8" fill="var(--emerald)">
+                <animateMotion dur="2.3s" begin="-0.6s" repeatCount="indefinite" path="M 538 253 L 382 253"/>
+              </circle>
+              <rect x="402" y="226" width="116" height="20" rx="3" fill="var(--surface)" stroke="var(--border)"/>
+              <text x="460" y="240" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="700" fill="var(--emerald)">2. Domain Event</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive modulate:make Scaffold Builder -->
+    <section id="scaffold-builder" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Interactive <code>modulate:make</code> scaffold builder</h2>
+            <p>Toggle presets, <code>--add</code> folders, and <code>--skip</code> flags to generate the exact CLI command and directory tree produced by <code>MakeCommand</code>.</p>
+          </div>
+        </div>
+
+        <div class="builder-grid">
+          <div class="builder-controls">
+            <div class="control-group">
+              <label class="group-title" for="builder-module-name">MODULE NAME (STUDLYCASE)</label>
+              <input id="builder-module-name" class="text-input" type="text" value="Course" placeholder="e.g. Course, Billing, Inventory">
+            </div>
+
+            <div class="control-group">
+              <label class="group-title">PRESET FLAGS</label>
+              <div class="chip-grid">
+                <button type="button" class="toggle-chip is-preset" data-builder-preset="minimal" aria-pressed="false">--minimal</button>
+                <button type="button" class="toggle-chip is-preset" data-builder-preset="api-only" aria-pressed="false">--api-only</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="group-title">ADD OPTIONAL COMPONENTS (--add=)</label>
+              <div class="chip-grid">
+                <button type="button" class="toggle-chip" data-builder-add="repositories" aria-pressed="false">repositories</button>
+                <button type="button" class="toggle-chip" data-builder-add="actions" aria-pressed="false">actions</button>
+                <button type="button" class="toggle-chip" data-builder-add="dtos" aria-pressed="false">dtos</button>
+                <button type="button" class="toggle-chip" data-builder-add="enums" aria-pressed="false">enums</button>
+                <button type="button" class="toggle-chip" data-builder-add="policies" aria-pressed="false">policies</button>
+                <button type="button" class="toggle-chip" data-builder-add="dusk" aria-pressed="false">dusk</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="group-title">SKIP DEFAULTS (--skip=)</label>
+              <div class="chip-grid">
+                <button type="button" class="toggle-chip is-skip" data-builder-skip="events" aria-pressed="false">events</button>
+                <button type="button" class="toggle-chip is-skip" data-builder-skip="listeners" aria-pressed="false">listeners</button>
+                <button type="button" class="toggle-chip is-skip" data-builder-skip="resources" aria-pressed="false">resources</button>
+                <button type="button" class="toggle-chip is-skip" data-builder-skip="requests" aria-pressed="false">requests</button>
+                <button type="button" class="toggle-chip is-skip" data-builder-skip="migrations" aria-pressed="false">migrations</button>
+                <button type="button" class="toggle-chip is-skip" data-builder-skip="tests" aria-pressed="false">tests</button>
+                <button type="button" class="toggle-chip is-skip" data-builder-skip="e2e" aria-pressed="false">e2e</button>
+              </div>
+            </div>
+
+            <div class="install-bar">
+              <code id="builder-command">php artisan modulate:make Course</code>
+              <button type="button" class="copy-btn" data-copy-target="#builder-command">Copy</button>
+            </div>
+          </div>
+
+          <div class="tree-output">
+            <div class="code-bar">
+              <span>Generated Module Tree</span>
+              <span id="builder-file-count">14 files generated</span>
+            </div>
+            <div id="builder-tree" class="tree-body" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Auto-Discovery Modes (Ruled Spread) -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Module auto-discovery pipeline</h2>
+            <p><code>ModulateServiceProvider</code> registers module providers during Laravel's <code>register()</code> lifecycle according to <code>config('modulate.discovery')</code>.</p>
+          </div>
+        </div>
+
+        <div class="compare-spread">
+          <div class="compare-col">
+            <span class="compare-kicker">discovery: 'auto' (default)</span>
+            <h3>Zero-config discovery</h3>
+            <p style="color:var(--ink-muted); font-size:0.93rem;">Scans <code>app/Modules/*/*ServiceProvider.php</code> at depth 1 via Symfony Finder and registers every discovered provider alongside any explicit entries in <code>providers</code>.</p>
+          </div>
+          <div class="compare-col">
+            <span class="compare-kicker">discovery: 'manual'</span>
+            <h3>Explicit whitelist</h3>
+            <p style="color:var(--ink-muted); font-size:0.93rem;">Skips directory scanning and registers only provider classes listed in <code>config('modulate.providers')</code>. Useful for toggling modules off without deleting code.</p>
+          </div>
+          <div class="compare-col">
+            <span class="compare-kicker">discovery: 'hybrid'</span>
+            <h3>Auto + external paths</h3>
+            <p style="color:var(--ink-muted); font-size:0.93rem;">Combines automatic scanning of <code>app/Modules/*/</code> with additional providers registered manually from custom locations outside the standard modules path.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Violation Scanner Matrix (Regex vs AST) -->
+    <section id="violation-engine" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Coupling violation scanner: Regex vs AST</h2>
+            <p><code>ViolationScanner</code> runs fast regex patterns by default and delegates to <code>AstViolationScanner</code> (<code>nikic/php-parser</code> v5) when <code>--use-ast</code> or <code>use_ast: true</code> is enabled, falling back per-file on parse errors.</p>
+          </div>
+        </div>
+
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Violation Rule</th>
+                <th>Regex Mode (Default)</th>
+                <th>AST Mode (<code>--use-ast</code>)</th>
+                <th>What It Catches</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Direct Model Import</strong></td>
+                <td><span class="tag tag-amber">cross_module_import</span></td>
+                <td><span class="tag tag-emerald">direct_model_import</span></td>
+                <td><code>use</code>, <code>new</code>, <code>instanceof</code>, static calls, or <code>::class</code> referencing another module's <code>Models\</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Direct Service Import</strong></td>
+                <td><span class="tag tag-amber">cross_module_import</span></td>
+                <td><span class="tag tag-emerald">direct_service_import</span></td>
+                <td>Importing or instantiating a concrete <code>Services\</code> class from another module instead of its Contract interface.</td>
+              </tr>
+              <tr>
+                <td><strong>Cross-Module DB Query</strong></td>
+                <td><span class="tag tag-crimson">AST only</span></td>
+                <td><span class="tag tag-emerald">cross_module_db_query</span></td>
+                <td><code>DB::table('courses')</code> or static Eloquent methods (<code>find</code>, <code>where</code>, <code>create</code>) targeting another module's table or model.</td>
+              </tr>
+              <tr>
+                <td><strong>Missing Contract Binding</strong></td>
+                <td><span class="tag tag-emerald">Active</span></td>
+                <td><span class="tag tag-emerald">Active</span></td>
+                <td>An <code>*Interface.php</code> exists in <code>Contracts/</code> without a matching reference in the module's <code>ServiceProvider</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Facade Bypass</strong></td>
+                <td><span class="tag tag-emerald">facade_bypass</span></td>
+                <td><span class="tag tag-emerald">facade_bypass</span></td>
+                <td>Direct static calls to <code>Auth::*</code> bypassing an Auth contract interface.</td>
+              </tr>
+              <tr>
+                <td><strong>Cross-Module Config Access</strong></td>
+                <td><span class="tag tag-amber">Candidate match</span></td>
+                <td><span class="tag tag-amber">Candidate match</span></td>
+                <td><code>config('module.key')</code> dot-notation calls flagged as cross-module config candidates.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.0.0</strong>
+        <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="commands.html">Commands</a>
+        <a href="guides.html">Guides</a>
+        <a href="audit.html">Audit Report</a>
+        <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/diagrams.js"></script>
+</body>
+</html>
