@@ -312,6 +312,18 @@
                 <td><span class="tag tag-emerald">Module-scoped</span></td>
                 <td>Flags <code>config('other_module.key')</code> matching another discovered module while ignoring built-in Laravel keys like <code>config('app.name')</code>.</td>
               </tr>
+              <tr>
+                <td><strong>Circular Dependency</strong></td>
+                <td><span class="tag tag-emerald">DFS Graph</span></td>
+                <td><span class="tag tag-emerald">DFS Graph</span></td>
+                <td>Detects directed contract cycles (e.g. <code>Alpha -> Beta -> Alpha</code>) in both <code>modulate:check</code> and <code>modulate:graph</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Disallowed Dependency Policy</strong></td>
+                <td><span class="tag tag-emerald">Allowlist</span></td>
+                <td><span class="tag tag-emerald">Allowlist</span></td>
+                <td>Enforces optional per-module <code>allowed_dependencies</code> rules declared in <code>config/modulate.php</code>.</td>
+              </tr>
             </tbody>
           </table>
         </div>

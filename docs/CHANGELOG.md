@@ -9,6 +9,10 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- feat: add 9 granular module generators (`make-controller`, `make-model`, `make-dto`, `make-action`, `make-request`, `make-resource`, `make-policy`, `make-enum`, `make-test`)
+- feat: add `--format=mermaid` output to `modulate:graph` and `--format=sarif` (SARIF 2.1.0) output to `modulate:check` and `modulate:lint`
+- feat: add circular dependency detection across modules, declarative `allowed_dependencies` policy matrix in `config/modulate.php`, and violation baseline support (`--generate-baseline`, `--baseline`, `--no-baseline`)
+- feat: add configurable `modulate.command` and `modulate.useAst` runner settings to the VS Code extension for Laravel Sail, Docker Compose, and custom PHP binaries
 - feat: add `modulate:publish-stubs` command with `--force` support
 - feat: add `--json` output (with `column` and `fix` hints), `--ci` GitHub Actions annotations, and `MODULATE_CONFIG` override to `modulate:check` and `modulate:lint`
 - feat: upgrade `modulate:graph --format=html` to a self-contained interactive SVG dependency graph

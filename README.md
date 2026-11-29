@@ -186,6 +186,15 @@ php artisan modulate:make-service {Module} {Name}
 php artisan modulate:make-event {Module} {Name}
 php artisan modulate:make-contract {Module} {Name}
 php artisan modulate:make-migration {Module} {Name}
+php artisan modulate:make-controller {Module} {Name} [--api|--web]
+php artisan modulate:make-model {Module} {Name} [-m|--migration]
+php artisan modulate:make-dto {Module} {Name}
+php artisan modulate:make-action {Module} {Name}
+php artisan modulate:make-request {Module} {Name}
+php artisan modulate:make-resource {Module} {Name}
+php artisan modulate:make-policy {Module} {Name}
+php artisan modulate:make-enum {Module} {Name}
+php artisan modulate:make-test {Module} {Name} [--unit|--feature|--e2e|--dusk]
 ```
 
 ### Module management
@@ -200,13 +209,15 @@ php artisan modulate:move {Name} {NewPath} [--dry-run]
 ### Health & integrity
 
 ```bash
-php artisan modulate:health             # verify all modules load without errors
-php artisan modulate:check              # detect coupling violations
-php artisan modulate:check --use-ast    # run AST-powered deep static analysis
-php artisan modulate:check --json       # machine-readable JSON output for IDE/tools
-php artisan modulate:lint --ci          # CI alias with GitHub Actions annotations
-php artisan modulate:graph              # visualize module dependency graph
-php artisan modulate:doctor             # audit installed packages for compatibility
+php artisan modulate:health                     # verify all modules load without errors
+php artisan modulate:check                      # detect coupling, cycles & policy violations
+php artisan modulate:check --use-ast            # run AST-powered deep static analysis
+php artisan modulate:check --json               # machine-readable JSON output for IDE/tools
+php artisan modulate:check --format=sarif       # SARIF 2.1.0 output for GitHub Code Scanning
+php artisan modulate:check --generate-baseline  # freeze legacy violations in modulate-baseline.json
+php artisan modulate:lint --ci                  # CI alias with GitHub Actions annotations
+php artisan modulate:graph [--format=mermaid]   # visualize dependency graph (ascii/dot/html/mermaid)
+php artisan modulate:doctor                     # audit installed packages for compatibility
 ```
 
 ### CI with GitHub Actions
@@ -333,7 +344,7 @@ Packages that extend the `User` model (Sanctum, Spatie Permission, JWT) work fin
 
 ## VS Code Extension
 
-A companion VS Code extension lives in [`extensions/vscode-modulate`](extensions/vscode-modulate). It runs `php artisan modulate:check --json` on PHP file save and surfaces inline diagnostics and quick-fix hints directly inside VS Code.
+A companion VS Code extension lives in [`extensions/vscode-modulate`](extensions/vscode-modulate). It runs `modulate:check --json` on PHP file save, surfaces inline diagnostics and quick-fix hints, and supports Laravel Sail, Docker Compose, or custom PHP binaries via the `modulate.command` and `modulate.useAst` settings.
 
 ---
 

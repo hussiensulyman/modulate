@@ -2,7 +2,7 @@
 
 This document tracks the line-by-line audit of `hussiensulyman/modulate`, comparing all Markdown documentation (`README.md`, `docs/*.md`, `extensions/vscode-modulate/README.md`) against the PHP/TypeScript implementation (`src/`, `config/`, `stubs/`, `extensions/`, `.github/`).
 
-> **Status Update:** All **24 verified audit findings** across Code Gaps (`A-01`–`A-12`), Documentation Gaps (`B-01`–`B-08`), and CI/Repository Hygiene (`C-01`–`C-04`) have been **resolved and test-verified** (66 Pest tests / 356 assertions + 3 VS Code extension tests passing). The **7 forward-looking roadmap items** (`R-01`–`R-07`) remain tracked for `v1.2+` and `v2.0`.
+> **Status Update:** All **31 tracked items** — all 24 audit findings (`A-01`–`A-12`, `B-01`–`B-08`, `C-01`–`C-04`) AND all 7 roadmap capabilities (`R-01`–`R-07`) — have been **implemented and test-verified** (76 Pest tests / 438 assertions + 6 VS Code extension tests passing).
 
 ---
 
@@ -13,7 +13,7 @@ This document tracks the line-by-line audit of `hussiensulyman/modulate`, compar
 | **Documented features missing or broken in code** (`A-01`–`A-12`) | 12 | **12 / 12 Resolved** | `5c00a22`, `1fd5319`, `84d19af`, `5a9d35e`, `d43668c`, `0119193` |
 | **Implemented code features missing or outdated in docs** (`B-01`–`B-08`) | 8 | **8 / 8 Resolved** | `0119193` |
 | **CI & repository hygiene gaps** (`C-01`–`C-04`) | 4 | **4 / 4 Resolved** | `0119193` |
-| **Roadmap features missing from both docs & code** (`R-01`–`R-07`) | 7 | **Planned (`v1.2` / `v2.0`)** | Upcoming |
+| **Roadmap features (`R-01`–`R-07`)** | 7 | **7 / 7 Shipped** | `8dd9679`, `dbb811a`, `e3e3e80`, `7c0b32f` |
 
 ---
 
@@ -82,19 +82,19 @@ This document tracks the line-by-line audit of `hussiensulyman/modulate`, compar
 
 ---
 
-## 4. Recommended Roadmap Features (Planned for `v1.2+` & `v2.0`)
+## 4. Roadmap Features (`R-01`–`R-07`) — All Shipped
 
-1. **`R-01` Granular module artifact generators (`v1.2`):**
-   - `modulate:make-controller`, `modulate:make-model`, `modulate:make-dto`, `modulate:make-action`, `modulate:make-request`, `modulate:make-resource`, `modulate:make-policy`, `modulate:make-enum`, `modulate:make-test`.
-2. **`R-02` Mermaid output in `modulate:graph` (`v1.2`):**
-   - Interactive SVG `--format=html` is shipped; add `--format=mermaid` for instant embedding in GitHub PRs and READMEs.
-3. **`R-03` SARIF output for `modulate:check` / `modulate:lint` (`v1.2`):**
-   - `--json` and GitHub Actions `::error` annotations are shipped; add `--format=sarif` for GitHub Code Scanning.
-4. **`R-04` Circular dependency detection (`v2.0`):**
-   - Detect `Module A -> Module B -> Module A` cycles across contracts and fail CI before cyclic coupling sets in.
-5. **`R-05` Module-level `allowed_dependencies` policy matrix (`v2.0`):**
-   - Let teams declare explicit dependency rules in `config/modulate.php` (e.g. `Shared` has zero dependencies; `Auth` cannot depend on `Billing`).
-6. **`R-06` Legacy adoption baseline (`modulate-baseline.json`, `v2.0`):**
-   - Freeze existing violations during incremental migration while blocking any newly introduced coupling violations.
-7. **`R-07` Configurable PHP / Sail / Docker runner for VS Code extension (`v2.0`):**
-   - Expose `modulate.command` in `extensions/vscode-modulate/package.json` settings so Docker/Sail users can customize the execution binary.
+1. **`R-01` Granular module artifact generators — Shipped (`8dd9679`):**
+   - Added `modulate:make-controller`, `modulate:make-model`, `modulate:make-dto`, `modulate:make-action`, `modulate:make-request`, `modulate:make-resource`, `modulate:make-policy`, `modulate:make-enum`, and `modulate:make-test`. Verified in `tests/Feature/MakeArtifactCommandsTest.php`.
+2. **`R-02` Mermaid output & interactive SVG HTML graph — Shipped (`d43668c`, `dbb811a`):**
+   - Added `--format=mermaid` (`flowchart LR`) alongside interactive SVG `--format=html`. Verified in `tests/Feature/GraphCommandTest.php`.
+3. **`R-03` SARIF 2.1.0 & GitHub Actions annotations — Shipped (`5c00a22`, `dbb811a`):**
+   - Added `--format=sarif` for GitHub Code Scanning alongside `--json` and `--ci` workflow annotations. Verified in `tests/Feature/CheckCommandAstTest.php`.
+4. **`R-04` Circular dependency detection — Shipped (`e3e3e80`):**
+   - Added DFS cycle detection in `ModuleAnalyzer::detectCircularDependencies()`, flagged by `ViolationScanner` as `circular_dependency` and annotated in `GraphCommand`.
+5. **`R-05` Declarative `allowed_dependencies` policy matrix — Shipped (`e3e3e80`):**
+   - Added `'allowed_dependencies' => []` in `config/modulate.php` enforced by `ViolationScanner` as `disallowed_dependency`.
+6. **`R-06` Legacy adoption baseline (`modulate-baseline.json`) — Shipped (`e3e3e80`):**
+   - Added `ViolationBaseline` plus `--generate-baseline`, `--baseline=`, and `--no-baseline` options on `modulate:check` and `modulate:lint`. Verified in `tests/Feature/ArchitectureGovernanceTest.php`.
+7. **`R-07` Configurable PHP / Sail / Docker runner for VS Code extension — Shipped (`7c0b32f`):**
+   - Exposed `modulate.command` and `modulate.useAst` in `extensions/vscode-modulate/package.json` with `parseCommandSpec()` unit tests in `src/test/command.test.ts`.

@@ -69,7 +69,7 @@
             </div>
             <div class="hero-btn-row">
               <a class="btn btn-primary" href="architecture.html#scaffold-builder">Scaffold Builder</a>
-              <a class="btn btn-secondary" href="commands.html">18 Commands</a>
+              <a class="btn btn-secondary" href="commands.html">27 Commands</a>
               <a class="btn btn-secondary" href="audit.html">Audit Report</a>
             </div>
           </div>
@@ -347,27 +347,27 @@
           <div class="feature-ledger">
             <div class="feature-row">
               <span class="feature-idx idx-accent">01</span>
-              <h3>18 Artisan commands</h3>
+              <h3>27 Artisan commands</h3>
               <a href="commands.html">Reference →</a>
-              <p>Bootstrap fresh projects in 8 ordered steps with <code>modulate:init</code>, re-publish templates via <code>modulate:publish-stubs</code>, scaffold tailored modules with <code>--minimal</code>, <code>--api-only</code>, <code>--add</code>, and <code>--skip</code>, and safely rename, move, or delete modules with <code>--dry-run</code>.</p>
+              <p>Bootstrap projects with <code>modulate:init</code>, scaffold modules and granular artifacts (<code>make-controller</code>, <code>make-model</code>, <code>make-dto</code>, <code>make-action</code>, <code>make-policy</code>, <code>make-enum</code>, <code>make-test</code>), and manage modules safely with <code>--dry-run</code>.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-cobalt">02</span>
-              <h3>Regex &amp; AST violation scanner</h3>
+              <h3>Regex, AST &amp; Governance scanner</h3>
               <a href="architecture.html#violation-engine">Scanner rules →</a>
-              <p><code>modulate:check</code> and <code>modulate:lint</code> combine fast regex rules with optional <code>nikic/php-parser</code> AST analysis, emitting JSON diagnostics (<code>--json</code>) and GitHub Actions annotations (<code>--ci</code>).</p>
+              <p><code>modulate:check</code> and <code>modulate:lint</code> catch coupling violations, circular dependencies, and <code>allowed_dependencies</code> policy breaches, with JSON, SARIF 2.1, CI annotations, and <code>modulate-baseline.json</code> baselines.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-emerald">03</span>
-              <h3>Health checks &amp; interactive graphs</h3>
+              <h3>Health checks &amp; multi-format graphs</h3>
               <a href="commands.html">See outputs →</a>
-              <p><code>modulate:health</code> boots each module provider in isolation and verifies bindings, routes, migrations, and tests. <code>modulate:graph</code> exports ASCII, Graphviz DOT, and interactive SVG HTML graphs.</p>
+              <p><code>modulate:health</code> boots each module provider in isolation and verifies bindings, routes, migrations, and tests. <code>modulate:graph</code> exports ASCII, Graphviz DOT, interactive SVG HTML, and Mermaid flowcharts.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-amber">04</span>
               <h3>GitHub Action, Doctor &amp; VS Code</h3>
               <a href="guides.html#tooling">Tooling →</a>
-              <p>Includes the reusable <code>modulate-lint</code> GitHub Action, 15-package compatibility auditing via <code>modulate:doctor</code>, and the VS Code extension wired to <code>modulate:check --json</code>.</p>
+              <p>Includes the reusable <code>modulate-lint</code> GitHub Action, 15-package compatibility auditing via <code>modulate:doctor</code>, and the VS Code extension supporting Sail, Docker, and custom PHP runners.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-petrol">05</span>
@@ -433,15 +433,15 @@ php artisan modulate:check --use-ast</code></pre>
 
           <div class="roadmap-row" data-roadmap-version="v1.2">
             <div class="roadmap-meta">
-              <span class="roadmap-ver-badge ver-v12">v1.2 · Next Up</span>
-              <span class="roadmap-theme">Generators &amp; Mermaid / SARIF</span>
-              <span class="roadmap-status">Target: Tooling expansion</span>
+              <span class="roadmap-ver-badge ver-v12">v1.2 · Completed</span>
+              <span class="roadmap-theme">Generators, Mermaid &amp; SARIF</span>
+              <span class="roadmap-status">Shipped on main (76 Pest tests)</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
-                <li><span class="roadmap-dot">→</span><span>Scoped generators: <code>make-controller</code>, <code>make-model</code>, <code>make-dto</code>, <code>make-action</code>, <code>make-policy</code>, and <code>make-test</code>.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Add <code>--format=mermaid</code> to <code>modulate:graph</code> for instant PR and README embedding.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Add SARIF export (<code>--format=sarif</code>) for GitHub Code Scanning alongside existing <code>--ci</code> annotations.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped 9 scoped generators: <code>make-controller</code>, <code>make-model</code>, <code>make-dto</code>, <code>make-action</code>, <code>make-request</code>, <code>make-resource</code>, <code>make-policy</code>, <code>make-enum</code>, and <code>make-test</code>.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped <code>--format=mermaid</code> in <code>modulate:graph</code> alongside interactive SVG HTML output.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped SARIF 2.1 export (<code>--format=sarif</code>) for GitHub Code Scanning alongside <code>--ci</code> annotations.</span></li>
               </ul>
               <span class="roadmap-cmd">$ php artisan modulate:make-dto Course CourseData</span>
             </div>
@@ -449,16 +449,16 @@ php artisan modulate:check --use-ast</code></pre>
 
           <div class="roadmap-row" data-roadmap-version="v2.0">
             <div class="roadmap-meta">
-              <span class="roadmap-ver-badge ver-v20">v2.0 · Exploring</span>
+              <span class="roadmap-ver-badge ver-v20">v2.0 · Completed</span>
               <span class="roadmap-theme">Architecture Governance</span>
-              <span class="roadmap-status">Target: Enterprise scale</span>
+              <span class="roadmap-status">Shipped on main (31 / 31 items done)</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
-                <li><span class="roadmap-dot">→</span><span>Automatic circular dependency detection across module contracts and listeners.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Declarative <code>allowed_dependencies</code> policy matrix per module in <code>config/modulate.php</code>.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Legacy adoption baseline (<code>modulate-baseline.json</code>) to block only newly introduced violations.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Laravel Sail and Docker command configuration in the VS Code extension.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped DFS circular dependency detection across module contracts in <code>modulate:check</code> and <code>modulate:graph</code>.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped declarative <code>allowed_dependencies</code> policy matrix per module in <code>config/modulate.php</code>.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped legacy adoption baselines (<code>modulate-baseline.json</code>) via <code>--generate-baseline</code>, <code>--baseline=</code>, and <code>--no-baseline</code>.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped configurable <code>modulate.command</code> and <code>modulate.useAst</code> settings for Sail and Docker in the VS Code extension.</span></li>
               </ul>
               <span class="roadmap-cmd">$ php artisan modulate:check --generate-baseline</span>
             </div>

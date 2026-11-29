@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Commands &amp; Config Reference | Modulate</title>
-  <meta name="description" content="Complete searchable reference for all 18 Modulate Artisan commands and config/modulate.php options.">
+  <meta name="description" content="Complete searchable reference for all 27 Modulate Artisan commands and config/modulate.php options.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
@@ -53,7 +53,7 @@
     <section class="page-banner band-petrol">
       <div class="container page-banner-inner hero-stagger">
         <div class="hero-spec-line">Artisan CLI · Verified Against src/Commands/</div>
-        <h1>All 18 Artisan commands</h1>
+        <h1>All 27 Artisan commands</h1>
         <p>Search by command name, flag, or workflow stage and click any command to inspect options and terminal previews.</p>
       </div>
     </section>
@@ -63,11 +63,11 @@
         <div class="filter-bar">
           <div class="search-wrap">
             <label for="cmd-search" class="sr-only">Filter commands</label>
-            <input id="cmd-search" class="text-input" type="search" placeholder="Search commands, flags (--use-ast, --dry-run, --json)...">
+            <input id="cmd-search" class="text-input" type="search" placeholder="Search commands, flags (--use-ast, --format=sarif, --generate-baseline)...">
           </div>
 
           <div class="segmented" role="group" aria-label="Filter by category">
-            <button type="button" data-cmd-filter="all" aria-pressed="true">All (18)</button>
+            <button type="button" data-cmd-filter="all" aria-pressed="true">All (27)</button>
             <button type="button" data-cmd-filter="setup" aria-pressed="false">Setup</button>
             <button type="button" data-cmd-filter="scaffolding" aria-pressed="false">Scaffolding</button>
             <button type="button" data-cmd-filter="management" aria-pressed="false">Management</button>
@@ -76,7 +76,7 @@
           </div>
         </div>
 
-        <p id="cmd-count" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-subtle); margin-bottom:0.85rem;">Showing 18 of 18 commands</p>
+        <p id="cmd-count" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-subtle); margin-bottom:0.85rem;">Showing 27 of 27 commands</p>
 
         <div id="commands-list" class="cmd-list" aria-live="polite"></div>
 
@@ -159,7 +159,12 @@
               <tr>
                 <td><code>testing</code></td>
                 <td><code>'pest'</code></td>
-                <td>Selects native Pest (<code>it(...)</code> / <code>expect()</code>) or PHPUnit (<code>TestCase</code>) test stubs during module generation.</td>
+                <td>Selects native Pest (<code>it(...)</code> / <code>expect()</code>) or PHPUnit (<code>TestCase</code>) test stubs during module and test generation.</td>
+              </tr>
+              <tr>
+                <td><code>allowed_dependencies</code></td>
+                <td><code>[]</code></td>
+                <td>Optional per-module allowlist matrix (e.g. <code>['Shared' =&gt; [], 'Auth' =&gt; ['Shared']]</code>) enforced by <code>modulate:check</code>.</td>
               </tr>
             </tbody>
           </table>

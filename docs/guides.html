@@ -271,8 +271,8 @@ jobs:
             <h3>VS Code Extension</h3>
             <p style="color:var(--ink-muted);">Included in <code>extensions/vscode-modulate/</code>. Triggers on PHP file save and via the <code>Modulate: Run Architecture Check</code> command palette action to display inline diagnostics and suggested fixes.</p>
             <div class="callout">
-              <strong>Wired to <code>modulate:check --json</code></strong>
-              <span><code>CheckCommand</code> and <code>LintCommand</code> emit structured JSON violations with <code>line</code>, <code>column</code>, and <code>fix</code> hints (resolved in <a href="audit.html">Audit Report A-01</a>).</span>
+              <strong>Supports local PHP, Laravel Sail &amp; Docker</strong>
+              <span>Configure <code>modulate.command</code> (e.g. <code>./vendor/bin/sail artisan modulate:check --json</code>) and <code>modulate.useAst</code> in VS Code settings. Both <code>CheckCommand</code> and <code>LintCommand</code> emit structured JSON with <code>line</code>, <code>column</code>, and <code>fix</code> hints.</span>
             </div>
           </div>
         </div>

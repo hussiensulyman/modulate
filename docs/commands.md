@@ -204,6 +204,24 @@ php artisan modulate:make-migration Course add_published_at_to_courses
 
 ---
 
+### Granular Module Artifact Generators
+
+Generate individual classes inside an existing module without manual boilerplate:
+
+```bash
+php artisan modulate:make-controller Course Lesson --api      # respects controllers_structure (split/flat/http)
+php artisan modulate:make-model Course Lesson --migration     # generates Model + optional module migration
+php artisan modulate:make-dto Course CourseData               # immutable readonly DTO
+php artisan modulate:make-action Course PublishCourse         # single-responsibility Action
+php artisan modulate:make-request Course StoreCourse          # FormRequest (auto-appends Request)
+php artisan modulate:make-resource Course Lesson              # JsonResource (auto-appends Resource)
+php artisan modulate:make-policy Course Lesson                # Policy (auto-appends Policy)
+php artisan modulate:make-enum Course Difficulty              # PHP backed Enum
+php artisan modulate:make-test Course Enrollment --unit       # --unit | --feature | --e2e | --dusk (Pest or PHPUnit)
+```
+
+---
+
 ## Module Management
 
 ### `modulate:list`
@@ -299,9 +317,11 @@ Scans all modules for architectural violations. `modulate:lint` is an identical 
 
 ```bash
 php artisan modulate:check
-php artisan modulate:check --use-ast     # force AST scanning with nikic/php-parser
-php artisan modulate:check --json        # emit JSON payload with line, column, and fix hints
-php artisan modulate:lint --ci           # CI mode with GitHub Actions ::error annotations
+php artisan modulate:check --use-ast             # force AST scanning with nikic/php-parser
+php artisan modulate:check --json                # emit JSON payload with line, column, and fix hints
+php artisan modulate:check --format=sarif        # emit SARIF 2.1.0 for GitHub Code Scanning
+php artisan modulate:check --generate-baseline   # freeze legacy violations in modulate-baseline.json
+php artisan modulate:lint --ci                   # CI mode with GitHub Actions ::error annotations
 ```
 
 **Options:**
@@ -309,8 +329,12 @@ php artisan modulate:lint --ci           # CI mode with GitHub Actions ::error a
 | Option | Effect |
 |---|---|
 | `--use-ast` | Enable AST scanning via `nikic/php-parser` (overrides `config('modulate.use_ast')`) |
-| `--json` | Output `{"violations":[...]}` with `file`, `line`, `column`, `type`, `message`, and `fix` fields |
+| `--json` | Shorthand for `--format=json`: output `{"violations":[...]}` with `file`, `line`, `column`, `type`, `message`, and `fix` fields |
+| `--format=` | Output format: `table` (default), `json`, or `sarif` (SARIF 2.1.0) |
 | `--ci` | CI-friendly mode that emits GitHub Actions `::error` workflow annotations alongside the table |
+| `--generate-baseline` | Write current violations into `modulate-baseline.json` (or `--baseline=` path) so gradual legacy migrations block only new violations |
+| `--baseline=` | Custom path to a baseline JSON file (auto-loads `modulate-baseline.json` if present) |
+| `--no-baseline` | Ignore any existing baseline file for the current run |
 
 You can also point `MODULATE_CONFIG=/path/to/modulate.php` to override configuration at runtime (used by the GitHub Action).
 
@@ -324,6 +348,8 @@ You can also point `MODULATE_CONFIG=/path/to/modulate.php` to override configura
 | Missing contract binding | `CourseServiceInterface` declared but not bound |
 | Facade bypassing contract | `Auth::user()` called inside `Course` module |
 | Cross-module config access | `config('course.*')` read from `Billing` |
+| Circular dependency | `Alpha -> Beta -> Alpha` cycle across contracts |
+| Disallowed dependency | Dependency violating `allowed_dependencies` policy in `config/modulate.php` |
 
 Detection combines **regex scanning** and AST analysis via `nikic/php-parser` for higher accuracy.
 
@@ -357,9 +383,10 @@ php artisan modulate:doctor --installed=laravel/sanctum --installed=laravel/bree
 Outputs a visual dependency graph of all modules.
 
 ```bash
-php artisan modulate:graph                # ASCII (default)
-php artisan modulate:graph --format=dot   # Graphviz .dot file
-php artisan modulate:graph --format=html  # interactive HTML page
+php artisan modulate:graph                  # ASCII (default)
+php artisan modulate:graph --format=dot     # Graphviz .dot file
+php artisan modulate:graph --format=html    # interactive SVG HTML page
+php artisan modulate:graph --format=mermaid # GitHub-embeddable Mermaid flowchart
 ```
 
 ASCII example:
@@ -478,6 +505,11 @@ return [
 
     // Auto-run modulate:check on php artisan optimize (Laravel 11+ only)
     'check_on_optimize' => true,
+
+    // Optional module dependency allowlist matrix.
+    // Modules listed here may only depend on modules in their allowlist.
+    // Example: ['Shared' => [], 'Auth' => ['Shared'], 'Course' => ['Shared', 'Auth']]
+    'allowed_dependencies' => [],
 
 ];
 ```
