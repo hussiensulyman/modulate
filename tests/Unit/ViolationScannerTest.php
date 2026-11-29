@@ -82,6 +82,126 @@ PHP
         $this->assertSame([], (new ViolationScanner())->scan());
     }
 
+    public function test_it_exempts_auth_facade_inside_auth_and_ignores_laravel_builtin_config_keys(): void
+    {
+        config()->set('modulate.check_violations', true);
+        $this->files->ensureDirectoryExists(app_path('Modules/Auth/Services'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Billing/Services'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Course/Models'));
+
+        $this->files->put(
+            app_path('Modules/Auth/Services/SessionService.php'),
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Auth\Services;
+
+use Illuminate\Support\Facades\Auth;
+
+class SessionService
+{
+    public function current(): mixed
+    {
+        $appName = config('app.name');
+        $own = config('auth.defaults.guard');
+
+        return Auth::user() ?? [$appName, $own];
+    }
+}
+PHP
+        );
+
+        $this->files->put(
+            app_path('Modules/Billing/Services/ReportService.php'),
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Billing\Services;
+
+use Illuminate\Support\Facades\DB;
+
+class ReportService
+{
+    public function summary(): array
+    {
+        $currency = config('billing.currency');
+        $courseFee = config('course.default_fee');
+        $rows = DB::table('courses')->get();
+
+        return [$currency, $courseFee, $rows];
+    }
+}
+PHP
+        );
+
+        // Regex mode
+        config()->set('modulate.use_ast', false);
+        $regexViolations = (new ViolationScanner())->scan();
+        $regexTypes = array_column($regexViolations, 'type');
+
+        $this->assertNotContains('facade_bypass', $regexTypes);
+        $this->assertContains('cross_module_config', $regexTypes);
+        $this->assertContains('cross_module_db_query', $regexTypes);
+        $this->assertCount(2, $regexViolations);
+
+        // AST mode
+        config()->set('modulate.use_ast', true);
+        $astViolations = (new ViolationScanner())->scan();
+        $astTypes = array_column($astViolations, 'type');
+
+        $this->assertNotContains('facade_bypass', $astTypes);
+        $this->assertContains('cross_module_config', $astTypes);
+        $this->assertContains('cross_module_db_query', $astTypes);
+        $this->assertCount(2, $astViolations);
+    }
+
+    public function test_it_respects_custom_namespace_and_contracts_folder(): void
+    {
+        config()->set('modulate.path', 'Domains');
+        config()->set('modulate.namespace', 'App\\Domains');
+        config()->set('modulate.contracts_folder', 'Ports');
+        config()->set('modulate.check_violations', true);
+
+        $this->files->ensureDirectoryExists(app_path('Domains/Course/Ports'));
+        $this->files->ensureDirectoryExists(app_path('Domains/Billing/Services'));
+
+        $this->files->put(
+            app_path('Domains/Billing/Services/CheckoutService.php'),
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Billing\Services;
+
+use App\Domains\Course\Ports\CourseServiceInterface;
+use App\Domains\Course\Models\Course;
+
+class CheckoutService
+{
+}
+PHP
+        );
+
+        try {
+            config()->set('modulate.use_ast', false);
+            $regexViolations = (new ViolationScanner())->scan();
+            $this->assertCount(1, $regexViolations);
+            $this->assertSame('cross_module_import', $regexViolations[0]['type']);
+
+            config()->set('modulate.use_ast', true);
+            $astViolations = (new ViolationScanner())->scan();
+            $this->assertCount(1, $astViolations);
+            $this->assertSame('direct_model_import', $astViolations[0]['type']);
+        } finally {
+            $this->files->deleteDirectory(app_path('Domains'));
+        }
+    }
+
     private function seedViolationFixtures(): void
     {
         $this->files->ensureDirectoryExists(app_path('Modules/Course/Contracts'));
@@ -148,6 +268,7 @@ PHP
 
     private function cleanupFixtures(): void
     {
+        $this->files->deleteDirectory(app_path('Modules/Auth'));
         $this->files->deleteDirectory(app_path('Modules/Course'));
         $this->files->deleteDirectory(app_path('Modules/Billing'));
     }

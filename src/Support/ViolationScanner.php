@@ -10,7 +10,7 @@ use Symfony\Component\Finder\Finder;
 class ViolationScanner
 {
     /**
-     * @return array<int, array{type: string, file: string, line: int, message: string}>
+     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
      */
     public function scan(): array
     {
@@ -48,7 +48,7 @@ class ViolationScanner
     /**
      * @param array<int, array{type: string, pattern: string, message: string}> $patterns
      *
-     * @return array<int, array{type: string, file: string, line: int, message: string}>|null
+     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>|null
      */
     protected function scanWithAst(string $modulesRoot, array $patterns): ?array
     {
@@ -93,12 +93,13 @@ class ViolationScanner
      * @param array<int, array{type: string, pattern: string, message: string}> $patterns
      * @param array<int, string> $onlyFiles
      *
-     * @return array<int, array{type: string, file: string, line: int, message: string}>
+     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
      */
     private function scanWithRegex(string $modulesRoot, array $patterns, array $onlyFiles = []): array
     {
         $violations = [];
         $restrictTo = $this->buildPathIndex($onlyFiles);
+        $moduleNames = $this->discoverModuleNames($modulesRoot);
 
         $finder = (new Finder())
             ->files()
@@ -123,7 +124,7 @@ class ViolationScanner
                 foreach ($matches[0] as $match) {
                     [$text, $offset] = $match;
 
-                    if ($this->shouldSkipCrossModuleImport($definition['type'], $module, $text)) {
+                    if ($this->shouldSkipMatch($definition['type'], $module, $text, $moduleNames)) {
                         continue;
                     }
 
@@ -193,11 +194,14 @@ class ViolationScanner
      */
     private function defaultPatterns(): array
     {
+        $baseNamespace = preg_quote($this->baseNamespace(), '/');
+        $contractsFolder = preg_quote($this->contractsFolder(), '/');
+
         return [
             [
                 'type' => 'cross_module_import',
-                'pattern' => '/^\s*use\s+App\\\\Modules\\\\[A-Za-z0-9_]+\\\\(?!Contracts\\\\)[^;]+;/m',
-                'message' => 'Cross-module import detected outside Contracts.',
+                'pattern' => '/^\s*use\s+'.$baseNamespace.'\\\\[A-Za-z0-9_]+\\\\(?!'.$contractsFolder.'\\\\)[^;]+;/m',
+                'message' => 'Cross-module import detected outside '.$this->contractsFolder().'.',
             ],
             [
                 'type' => 'facade_bypass',
@@ -206,8 +210,13 @@ class ViolationScanner
             ],
             [
                 'type' => 'cross_module_config',
-                'pattern' => '/config\(\s*[\"\'][a-z0-9_\-]+\.[^\"\']*[\"\']\s*\)/i',
-                'message' => 'Cross-module config access candidate detected.',
+                'pattern' => '/\bconfig\(\s*[\"\']([a-z0-9_\-]+)\.[^\"\']*[\"\']\s*\)/i',
+                'message' => 'Cross-module config access detected.',
+            ],
+            [
+                'type' => 'cross_module_db_query',
+                'pattern' => '/\bDB::table\(\s*[\"\']([a-z0-9_\.]+)[\"\']\s*\)/i',
+                'message' => 'Cross-module DB query detected via DB::table().',
             ],
         ];
     }
@@ -221,21 +230,154 @@ class ViolationScanner
         return $template;
     }
 
-    private function shouldSkipCrossModuleImport(string $type, string $currentModule, string $match): bool
+    /**
+     * @param array<int, string> $moduleNames
+     */
+    private function shouldSkipMatch(string $type, string $currentModule, string $match, array $moduleNames): bool
     {
-        if ($type !== 'cross_module_import') {
-            return false;
+        if ($type === 'cross_module_import') {
+            return $this->shouldSkipCrossModuleImport($currentModule, $match);
         }
 
+        if ($type === 'facade_bypass') {
+            return $currentModule !== '' && strcasecmp($currentModule, 'Auth') === 0;
+        }
+
+        if ($type === 'cross_module_config') {
+            return $this->shouldSkipCrossModuleConfig($currentModule, $match, $moduleNames);
+        }
+
+        if ($type === 'cross_module_db_query') {
+            return $this->shouldSkipCrossModuleDbQuery($currentModule, $match, $moduleNames);
+        }
+
+        return false;
+    }
+
+    private function shouldSkipCrossModuleImport(string $currentModule, string $match): bool
+    {
         if ($currentModule === '') {
             return false;
         }
 
-        if (! preg_match('/App\\\\Modules\\\\([A-Za-z0-9_]+)/', $match, $parts)) {
+        $baseNamespace = preg_quote($this->baseNamespace(), '/');
+        if (! preg_match('/'.$baseNamespace.'\\\\([A-Za-z0-9_]+)/', $match, $parts)) {
             return false;
         }
 
         return strcasecmp($currentModule, $parts[1]) === 0;
+    }
+
+    /**
+     * @param array<int, string> $moduleNames
+     */
+    private function shouldSkipCrossModuleConfig(string $currentModule, string $match, array $moduleNames): bool
+    {
+        if (! preg_match('/config\(\s*[\"\']([a-z0-9_\-]+)\./i', $match, $parts)) {
+            return true;
+        }
+
+        $configPrefix = strtolower($parts[1]);
+        $targetModule = $this->moduleFromConfigPrefix($configPrefix, $moduleNames);
+
+        if ($targetModule === null) {
+            return true;
+        }
+
+        return strcasecmp($targetModule, $currentModule) === 0;
+    }
+
+    /**
+     * @param array<int, string> $moduleNames
+     */
+    private function shouldSkipCrossModuleDbQuery(string $currentModule, string $match, array $moduleNames): bool
+    {
+        if (! preg_match('/DB::table\(\s*[\"\']([a-z0-9_\.]+)[\"\']/i', $match, $parts)) {
+            return true;
+        }
+
+        $segments = explode('.', strtolower(trim($parts[1])));
+        $table = end($segments) ?: '';
+
+        $targetModule = $this->moduleFromTableName($table, $moduleNames);
+        if ($targetModule === null) {
+            return true;
+        }
+
+        return strcasecmp($targetModule, $currentModule) === 0;
+    }
+
+    /**
+     * @param array<int, string> $moduleNames
+     */
+    private function moduleFromConfigPrefix(string $prefix, array $moduleNames): ?string
+    {
+        $normalized = str_replace('-', '_', strtolower($prefix));
+
+        foreach ($moduleNames as $moduleName) {
+            $snake = $this->snakeCase($moduleName);
+            if ($normalized === $snake || $normalized === strtolower($moduleName)) {
+                return $moduleName;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<int, string> $moduleNames
+     */
+    private function moduleFromTableName(string $table, array $moduleNames): ?string
+    {
+        foreach ($moduleNames as $moduleName) {
+            $snake = $this->snakeCase($moduleName);
+
+            if (
+                $table === $snake
+                || $table === $snake.'s'
+                || str_starts_with($table, $snake.'_')
+                || str_starts_with($table, $snake.'s_')
+            ) {
+                return $moduleName;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function discoverModuleNames(string $modulesRoot): array
+    {
+        $finder = (new Finder())
+            ->directories()
+            ->depth('== 0')
+            ->in($modulesRoot);
+
+        $modules = [];
+        foreach ($finder as $directory) {
+            $modules[] = $directory->getBasename();
+        }
+
+        return $modules;
+    }
+
+    private function snakeCase(string $value): string
+    {
+        $snake = preg_replace('/(?<!^)[A-Z]/', '_$0', $value);
+
+        return strtolower($snake ?? $value);
+    }
+
+    private function baseNamespace(): string
+    {
+        return trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
+    }
+
+    private function contractsFolder(): string
+    {
+        return trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
     }
 
     private function moduleFromPath(string $path, string $modulesRoot): string
@@ -299,11 +441,12 @@ class ViolationScanner
     }
 
     /**
-     * @return array<int, array{type: string, file: string, line: int, message: string}>
+     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
      */
     private function findMissingBindings(string $modulesRoot): array
     {
         $violations = [];
+        $contractsFolder = $this->contractsFolder();
 
         $moduleFinder = (new Finder())
             ->directories()
@@ -312,7 +455,7 @@ class ViolationScanner
 
         foreach ($moduleFinder as $moduleDirectory) {
             $moduleName = $moduleDirectory->getBasename();
-            $contractsDir = $moduleDirectory->getPathname().'/Contracts';
+            $contractsDir = $moduleDirectory->getPathname().'/'.$contractsFolder;
             $providerPath = $moduleDirectory->getPathname().'/'.$moduleName.'ServiceProvider.php';
 
             if (! is_dir($contractsDir) || ! is_file($providerPath)) {
@@ -337,7 +480,7 @@ class ViolationScanner
 
                 if (
                     str_contains($providerContent, $interfaceName.'::class')
-                    || str_contains($providerContent, '\\Contracts\\'.$interfaceName)
+                    || str_contains($providerContent, '\\'.$contractsFolder.'\\'.$interfaceName)
                 ) {
                     continue;
                 }

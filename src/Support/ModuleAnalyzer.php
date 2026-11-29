@@ -61,12 +61,17 @@ class ModuleAnalyzer
         return $this->modulePath($module).'/'.$module.'ServiceProvider.php';
     }
 
+    public function contractsFolder(): string
+    {
+        return trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
+    }
+
     /**
      * @return array<int, string>
      */
     public function moduleContracts(string $module): array
     {
-        $contractsPath = $this->modulePath($module).'/Contracts';
+        $contractsPath = $this->modulePath($module).'/'.$this->contractsFolder();
         if (! is_dir($contractsPath)) {
             return [];
         }
@@ -92,14 +97,17 @@ class ModuleAnalyzer
     public function contractDependencies(string $module): array
     {
         $dependencies = [];
+        $baseNamespace = preg_quote(trim((string) config('modulate.namespace', 'App\\Modules'), '\\'), '/');
+        $contractsFolder = $this->contractsFolder();
+        $contractsPattern = preg_quote($contractsFolder, '/');
 
         foreach ($this->modulePhpFiles($module) as $filePath => $content) {
-            if (str_ends_with($filePath, '/Contracts') || str_contains($filePath, '/Contracts/')) {
+            if (str_ends_with($filePath, '/'.$contractsFolder) || str_contains($filePath, '/'.$contractsFolder.'/')) {
                 continue;
             }
 
             preg_match_all(
-                '/^\s*use\s+App\\\\Modules\\\\([A-Za-z0-9_]+)\\\\Contracts\\\\([A-Za-z0-9_]+Interface)\s*;/m',
+                '/^\s*use\s+'.$baseNamespace.'\\\\([A-Za-z0-9_]+)\\\\'.$contractsPattern.'\\\\([A-Za-z0-9_]+Interface)\s*;/m',
                 $content,
                 $matches,
                 PREG_SET_ORDER
@@ -174,7 +182,7 @@ class ModuleAnalyzer
      */
     public function exposedContractsWithMethods(string $module): array
     {
-        $contractsPath = $this->modulePath($module).'/Contracts';
+        $contractsPath = $this->modulePath($module).'/'.$this->contractsFolder();
         if (! is_dir($contractsPath)) {
             return [];
         }
@@ -386,7 +394,8 @@ class ModuleAnalyzer
      */
     private function eventEdgeFromClass(string $currentModule, string $fqcn): ?array
     {
-        if (! preg_match('/^App\\\\Modules\\\\([A-Za-z0-9_]+)\\\\Events\\\\([A-Za-z0-9_]+)$/', $fqcn, $match)) {
+        $baseNamespace = preg_quote(trim((string) config('modulate.namespace', 'App\\Modules'), '\\'), '/');
+        if (! preg_match('/^'.$baseNamespace.'\\\\([A-Za-z0-9_]+)\\\\Events\\\\([A-Za-z0-9_]+)$/', $fqcn, $match)) {
             return null;
         }
 

@@ -99,7 +99,7 @@ class AstViolationScanner
             $this->scanUseStatements($finder, $resolvedAst, $path, $module);
             $this->scanClassReferences($finder, $resolvedAst, $path, $module);
             $this->scanStaticCalls($finder, $resolvedAst, $path, $module, $moduleNames);
-            $this->scanFunctionCalls($finder, $resolvedAst, $path);
+            $this->scanFunctionCalls($finder, $resolvedAst, $path, $module, $moduleNames);
         }
 
         return array_values($this->violations);
@@ -203,7 +203,7 @@ class AstViolationScanner
 
             $this->registerCrossModuleReference($className, $path, $line, $currentModule);
 
-            if ($this->isAuthFacade($className)) {
+            if ($this->isAuthFacade($className) && strcasecmp($currentModule, 'Auth') !== 0) {
                 $this->addViolation(
                     'facade_bypass',
                     $path,
@@ -244,8 +244,9 @@ class AstViolationScanner
 
     /**
      * @param array<int, Node> $ast
+     * @param array<int, string> $moduleNames
      */
-    private function scanFunctionCalls(NodeFinder $finder, array $ast, string $path): void
+    private function scanFunctionCalls(NodeFinder $finder, array $ast, string $path, string $currentModule, array $moduleNames): void
     {
         foreach ($finder->findInstanceOf($ast, Expr\FuncCall::class) as $functionCall) {
             if (! $functionCall->name instanceof Name) {
@@ -265,11 +266,17 @@ class AstViolationScanner
                 continue;
             }
 
+            $prefix = strtolower(explode('.', $firstArgument->value, 2)[0]);
+            $targetModule = $this->moduleFromConfigPrefix($prefix, $moduleNames);
+            if ($targetModule === null || strcasecmp($targetModule, $currentModule) === 0) {
+                continue;
+            }
+
             $this->addViolation(
                 'cross_module_config',
                 $path,
                 $functionCall->getStartLine(),
-                'Cross-module config access candidate detected.'
+                sprintf('Cross-module config access detected for module %s (%s).', $targetModule, $firstArgument->value)
             );
         }
     }
@@ -331,28 +338,33 @@ class AstViolationScanner
     private function crossModuleReference(string $className, string $currentModule): ?array
     {
         $normalized = $this->normalizeName($className);
-        if (! str_starts_with($normalized, 'App\\Modules\\')) {
+        $baseNamespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
+        $prefix = $baseNamespace.'\\';
+
+        if (! str_starts_with($normalized, $prefix)) {
             return null;
         }
 
-        $segments = explode('\\', $normalized);
-        if (count($segments) < 4) {
+        $relative = substr($normalized, strlen($prefix));
+        $segments = explode('\\', $relative);
+        if (count($segments) < 2) {
             return null;
         }
 
-        $targetModule = $segments[2];
+        $targetModule = $segments[0];
         if ($targetModule === '' || strcasecmp($targetModule, $currentModule) === 0) {
             return null;
         }
 
-        if (($segments[3] ?? '') === 'Contracts') {
+        $contractsFolder = trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
+        if (($segments[1] ?? '') === $contractsFolder) {
             return null;
         }
 
         $kind = 'other';
-        if (($segments[3] ?? '') === 'Models') {
+        if (($segments[1] ?? '') === 'Models') {
             $kind = 'model';
-        } elseif (($segments[3] ?? '') === 'Services') {
+        } elseif (($segments[1] ?? '') === 'Services') {
             $kind = 'service';
         }
 
@@ -509,6 +521,23 @@ class AstViolationScanner
                 || str_starts_with($table, $snake.'_')
                 || str_starts_with($table, $snake.'s_')
             ) {
+                return $moduleName;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<int, string> $moduleNames
+     */
+    private function moduleFromConfigPrefix(string $prefix, array $moduleNames): ?string
+    {
+        $normalized = str_replace('-', '_', strtolower($prefix));
+
+        foreach ($moduleNames as $moduleName) {
+            $snake = $this->snakeCase($moduleName);
+            if ($normalized === $snake || $normalized === strtolower($moduleName)) {
                 return $moduleName;
             }
         }
