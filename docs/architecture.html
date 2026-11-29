@@ -288,27 +288,27 @@
               </tr>
               <tr>
                 <td><strong>Cross-Module DB Query</strong></td>
-                <td><span class="tag tag-crimson">AST only</span></td>
-                <td><span class="tag tag-emerald">cross_module_db_query</span></td>
-                <td><code>DB::table('courses')</code> or static Eloquent methods (<code>find</code>, <code>where</code>, <code>create</code>) targeting another module's table or model.</td>
+                <td><span class="tag tag-emerald">DB::table()</span></td>
+                <td><span class="tag tag-emerald">DB + Eloquent FQN</span></td>
+                <td><code>DB::table('courses')</code> in both modes, plus static Eloquent calls (<code>find</code>, <code>where</code>, <code>create</code>) targeting another module's model in AST mode.</td>
               </tr>
               <tr>
                 <td><strong>Missing Contract Binding</strong></td>
                 <td><span class="tag tag-emerald">Active</span></td>
                 <td><span class="tag tag-emerald">Active</span></td>
-                <td>An <code>*Interface.php</code> exists in <code>Contracts/</code> without a matching reference in the module's <code>ServiceProvider</code>.</td>
+                <td>An <code>*Interface.php</code> exists in the configured contracts folder without a matching reference in the module's <code>ServiceProvider</code>.</td>
               </tr>
               <tr>
                 <td><strong>Facade Bypass</strong></td>
                 <td><span class="tag tag-emerald">facade_bypass</span></td>
                 <td><span class="tag tag-emerald">facade_bypass</span></td>
-                <td>Direct static calls to <code>Auth::*</code> bypassing an Auth contract interface.</td>
+                <td>Direct static calls to <code>Auth::*</code> outside the <code>Auth</code> module bypassing an Auth contract interface.</td>
               </tr>
               <tr>
                 <td><strong>Cross-Module Config Access</strong></td>
-                <td><span class="tag tag-amber">Candidate match</span></td>
-                <td><span class="tag tag-amber">Candidate match</span></td>
-                <td><code>config('module.key')</code> dot-notation calls flagged as cross-module config candidates.</td>
+                <td><span class="tag tag-emerald">Module-scoped</span></td>
+                <td><span class="tag tag-emerald">Module-scoped</span></td>
+                <td>Flags <code>config('other_module.key')</code> matching another discovered module while ignoring built-in Laravel keys like <code>config('app.name')</code>.</td>
               </tr>
             </tbody>
           </table>

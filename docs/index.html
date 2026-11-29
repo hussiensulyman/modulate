@@ -67,7 +67,7 @@
             </div>
             <div class="hero-btn-row">
               <a class="btn btn-primary" href="architecture.html#scaffold-builder">Scaffold Builder</a>
-              <a class="btn btn-secondary" href="commands.html">17 Commands</a>
+              <a class="btn btn-secondary" href="commands.html">18 Commands</a>
               <a class="btn btn-secondary" href="audit.html">Audit Report</a>
             </div>
           </div>
@@ -345,27 +345,27 @@
           <div class="feature-ledger">
             <div class="feature-row">
               <span class="feature-idx idx-accent">01</span>
-              <h3>17 Artisan commands</h3>
+              <h3>18 Artisan commands</h3>
               <a href="commands.html">Reference →</a>
-              <p>Bootstrap fresh projects in 8 ordered steps with <code>modulate:init</code>, scaffold tailored modules with <code>--minimal</code>, <code>--api-only</code>, <code>--add</code>, and <code>--skip</code>, and safely rename, move, or delete modules with <code>--dry-run</code>.</p>
+              <p>Bootstrap fresh projects in 8 ordered steps with <code>modulate:init</code>, re-publish templates via <code>modulate:publish-stubs</code>, scaffold tailored modules with <code>--minimal</code>, <code>--api-only</code>, <code>--add</code>, and <code>--skip</code>, and safely rename, move, or delete modules with <code>--dry-run</code>.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-cobalt">02</span>
               <h3>Regex &amp; AST violation scanner</h3>
               <a href="architecture.html#violation-engine">Scanner rules →</a>
-              <p><code>modulate:check</code> and <code>modulate:lint</code> combine fast regex rules with optional <code>nikic/php-parser</code> AST analysis to catch Model/Service imports, cross-module DB queries, missing bindings, and facade bypasses.</p>
+              <p><code>modulate:check</code> and <code>modulate:lint</code> combine fast regex rules with optional <code>nikic/php-parser</code> AST analysis, emitting JSON diagnostics (<code>--json</code>) and GitHub Actions annotations (<code>--ci</code>).</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-emerald">03</span>
-              <h3>Health checks &amp; dependency graphs</h3>
+              <h3>Health checks &amp; interactive graphs</h3>
               <a href="commands.html">See outputs →</a>
-              <p><code>modulate:health</code> boots each module provider in isolation and verifies bindings, routes, migrations, and tests. <code>modulate:graph</code> exports ASCII, Graphviz DOT, and HTML outputs.</p>
+              <p><code>modulate:health</code> boots each module provider in isolation and verifies bindings, routes, migrations, and tests. <code>modulate:graph</code> exports ASCII, Graphviz DOT, and interactive SVG HTML graphs.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-amber">04</span>
-              <h3>GitHub Action, Doctor &amp; VS Code MVP</h3>
+              <h3>GitHub Action, Doctor &amp; VS Code</h3>
               <a href="guides.html#tooling">Tooling →</a>
-              <p>Includes the reusable <code>modulate-lint</code> GitHub Action, third-party package auditing via <code>modulate:doctor</code>, and the VS Code extension MVP in <code>extensions/vscode-modulate/</code>.</p>
+              <p>Includes the reusable <code>modulate-lint</code> GitHub Action, 15-package compatibility auditing via <code>modulate:doctor</code>, and the VS Code extension wired to <code>modulate:check --json</code>.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-petrol">05</span>
@@ -414,16 +414,16 @@ php artisan modulate:check --use-ast</code></pre>
         <div class="roadmap-ledger" data-reveal>
           <div class="roadmap-row" data-roadmap-version="v1.1">
             <div class="roadmap-meta">
-              <span class="roadmap-ver-badge ver-v11">v1.1 · Next Up</span>
+              <span class="roadmap-ver-badge ver-v11">v1.1 · Completed</span>
               <span class="roadmap-theme">DX &amp; IDE Parity</span>
-              <span class="roadmap-status">Target: Immediate patch &amp; minor</span>
+              <span class="roadmap-status">24 of 24 audit fixes shipped</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
-                <li><span class="roadmap-dot">→</span><span>Add <code>modulate:check --json</code> with column numbers and fix suggestions for the VS Code extension.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Ship <code>modulate:publish-stubs</code> and auto-bind generated <code>ServiceInterface</code> in <code>modulate:make</code> stubs.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Wire <code>contracts_folder</code>, <code>controllers_structure</code>, and native Pest test stubs via <code>testing: 'pest'</code>.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Index all 15+ documented packages in <code>modulate:doctor</code> and add Laravel 12 to CI.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped <code>modulate:check --json</code> with column numbers, fix hints, and <code>--ci</code> GitHub Actions annotations.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped <code>modulate:publish-stubs</code>, full <code>Shared/</code> infrastructure scaffold, and auto-bound <code>ServiceInterface</code> stubs.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Wired <code>contracts_folder</code>, <code>controllers_structure</code>, and native Pest test stubs via <code>testing: 'pest'</code>.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Indexed all 15 documented packages in <code>modulate:doctor</code>, upgraded SVG HTML graphs, and added Laravel 12 CI.</span></li>
               </ul>
               <span class="roadmap-cmd">$ php artisan modulate:check --use-ast --json</span>
             </div>
@@ -431,15 +431,15 @@ php artisan modulate:check --use-ast</code></pre>
 
           <div class="roadmap-row" data-roadmap-version="v1.2">
             <div class="roadmap-meta">
-              <span class="roadmap-ver-badge ver-v12">v1.2 · Planned</span>
-              <span class="roadmap-theme">Generators &amp; Visual Graphs</span>
+              <span class="roadmap-ver-badge ver-v12">v1.2 · Next Up</span>
+              <span class="roadmap-theme">Generators &amp; Mermaid / SARIF</span>
               <span class="roadmap-status">Target: Tooling expansion</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
                 <li><span class="roadmap-dot">→</span><span>Scoped generators: <code>make-controller</code>, <code>make-model</code>, <code>make-dto</code>, <code>make-action</code>, <code>make-policy</code>, and <code>make-test</code>.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Interactive SVG graph renderer in <code>modulate:graph --format=html</code> plus <code>--format=mermaid</code>.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Native GitHub Actions PR annotations (<code>::error file=...</code>) and SARIF output for <code>modulate:lint --ci</code>.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Add <code>--format=mermaid</code> to <code>modulate:graph</code> for instant PR and README embedding.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Add SARIF export (<code>--format=sarif</code>) for GitHub Code Scanning alongside existing <code>--ci</code> annotations.</span></li>
               </ul>
               <span class="roadmap-cmd">$ php artisan modulate:make-dto Course CourseData</span>
             </div>

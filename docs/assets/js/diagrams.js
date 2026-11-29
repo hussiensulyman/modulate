@@ -486,7 +486,7 @@
   }
 
   /* ========================================================================
-     4. Commands Page: Searchable, Filterable 17-Command Reference
+     4. Commands Page: Searchable, Filterable 18-Command Reference
      ======================================================================== */
   const COMMANDS_DATA = [
     {
@@ -505,10 +505,22 @@
   • Next step: php artisan modulate:init --dry-run`,
     },
     {
+      name: 'modulate:publish-stubs',
+      category: 'setup',
+      signature: 'php artisan modulate:publish-stubs [--force|-f]',
+      summary: 'Publishes or refreshes only the editable Modulate stub templates under stubs/modulate/ after package upgrades.',
+      flags: [
+        '--force, -f : Overwrite any existing stub files in stubs/modulate/.',
+      ],
+      output: `Publishing Modulate stubs .............................. DONE
+
+  INFO  Modulate stubs published to stubs/modulate/`,
+    },
+    {
       name: 'modulate:init',
       category: 'setup',
       signature: 'php artisan modulate:init [--strict] [--skip=shared] [--dry-run]',
-      summary: 'Bootstraps a fresh Laravel project in 8 ordered steps: creates Shared and Auth modules, relocates User, replaces root route stubs, and cleans default folders.',
+      summary: 'Bootstraps a fresh Laravel project in 8 ordered steps: creates the Shared infrastructure module (BaseDTO, Exceptions, Enums, Http base classes) and Auth module, relocates User, and cleans default folders.',
       flags: [
         '--strict : Deletes legacy app/Models/User.php alias and updates config/auth.php.',
         '--skip=shared : Skips generating the Shared/ module.',
@@ -516,7 +528,7 @@
       ],
       output: `Running in dry-run mode. No files will be modified.
 Step 1/8: Shared module
-- would create app/Modules/Shared
+- would create app/Modules/Shared/DTOs/BaseDTO.php
 Step 2/8: Auth module + User model
 - would write app/Modules/Auth/Models/User.php
 Step 3/8: User alias/move
@@ -600,7 +612,7 @@ Step 8/8: Completed`,
       name: 'modulate:rename',
       category: 'management',
       signature: 'php artisan modulate:rename {from} {to} [--dry-run]',
-      summary: 'Renames a module directory, its ServiceProvider file, and rewrites matching namespaces and imports across app/.',
+      summary: 'Renames a module directory, its ServiceProvider file, and rewrites matching namespaces and imports across app/, config/, routes/, tests/, and database/.',
       flags: [
         '--dry-run : Lists every affected file and directory move without modifying disk.',
         'Prompts for confirmation before modifying files.',
@@ -614,7 +626,7 @@ Step 8/8: Completed`,
       name: 'modulate:delete',
       category: 'management',
       signature: 'php artisan modulate:delete {name} [--dry-run]',
-      summary: 'Deletes a module folder after scanning app/ for broken cross-module namespace references.',
+      summary: 'Deletes a module folder after scanning app/, config/, routes/, tests/, and database/ for broken cross-module namespace references.',
       flags: [
         '--dry-run : Shows directory to delete and every line in other files that would break.',
         'Prompts for confirmation before permanently deleting.',
@@ -629,23 +641,25 @@ Step 8/8: Completed`,
       name: 'modulate:move',
       category: 'management',
       signature: 'php artisan modulate:move {name} {target} [--dry-run]',
-      summary: 'Moves a module to a new directory path and rewrites references across app/.',
+      summary: 'Moves a module to a new directory path, resolves PSR-4 namespaces from composer.json, and rewrites references across app/, config/, routes/, tests/, and database/.',
       flags: [
         '{target} : Destination path (relative to base_path or absolute).',
         '--dry-run : Preview rewrite plan and target path before moving.',
       ],
       output: `  INFO  Files to rewrite: 11
-- move app/Modules/Course -> app/Domains/Course
-  INFO  Module [Course] moved to [app/Domains/Course].`,
+- move app/Modules/Course -> packages/Course
+  INFO  Module [Course] moved to [packages/Course].`,
     },
     {
       name: 'modulate:check',
       category: 'integrity',
-      signature: 'php artisan modulate:check [--use-ast] [--ci]',
+      signature: 'php artisan modulate:check [--use-ast] [--json] [--ci]',
       summary: 'Scans all modules for cross-module boundary violations, missing contract bindings, facade bypasses, and cross-module config/DB access.',
       flags: [
-        '--use-ast : Forces AST scanning via nikic/php-parser (detects Model/Service imports + DB queries).',
-        '--ci : CI compatibility flag (exits with code 1 when violations are found).',
+        '--use-ast : Forces AST scanning via nikic/php-parser (detects Model/Service imports + Eloquent DB queries).',
+        '--json : Emits {"violations":[...]} with line, column, and fix hints for IDE integrations.',
+        '--ci : CI mode that emits GitHub Actions ::error workflow annotations and exits with code 1.',
+        'MODULATE_CONFIG : Environment variable override for custom config paths.',
       ],
       output: `+---------------------+-------------------------------------------+------+----------------------------------------------+
 | Type                | File                                      | Line | Message                                      |
@@ -658,11 +672,12 @@ Step 8/8: Completed`,
     {
       name: 'modulate:lint',
       category: 'integrity',
-      signature: 'php artisan modulate:lint [--use-ast] [--ci]',
-      summary: 'CI-friendly alias that delegates directly to modulate:check with identical flags and exit codes.',
+      signature: 'php artisan modulate:lint [--use-ast] [--json] [--ci]',
+      summary: 'CI-friendly alias that delegates directly to modulate:check with identical flags, JSON/CI output, and exit codes.',
       flags: [
         '--use-ast : Enable AST-based scanning via nikic/php-parser.',
-        '--ci : Used by the bundled GitHub Action (.github/actions/modulate-lint).',
+        '--json : Machine-readable JSON output with line, column, and fix metadata.',
+        '--ci : Emits GitHub Actions ::error annotations (used by .github/actions/modulate-lint).',
       ],
       output: `  INFO  No violations detected.`,
     },
@@ -670,13 +685,14 @@ Step 8/8: Completed`,
       name: 'modulate:health',
       category: 'integrity',
       signature: 'php artisan modulate:health',
-      summary: 'Boots each module provider in isolation and verifies container bindings, route files, migrations directory, and tests directory.',
+      summary: 'Boots each module provider in isolation and verifies container bindings, route files, migrations directory, and tests directory (with graceful handling for Shared infrastructure modules).',
       flags: [
         'Exits with code 1 if any module fails Boot, Bindings, Routes, Migrations, or Tests checks.',
       ],
       output: `+--------+------+----------+--------+------------+-------+--------+
 | Module | Boot | Bindings | Routes | Migrations | Tests | Status |
 +--------+------+----------+--------+------------+-------+--------+
+| Shared | ✓    | ✓        | —      | —          | —     | ✓      |
 | Auth   | ✓    | ✓        | ✓      | ✓          | ✓     | ✓      |
 | Course | ✓    | ✓        | ✓      | ✓          | ✓     | ✓      |
 +--------+------+----------+--------+------------+-------+--------+
@@ -690,7 +706,7 @@ Step 8/8: Completed`,
       flags: [
         '--format=ascii : Default terminal text graph.',
         '--format=dot : Graphviz DOT digraph output (pipe into dot -Tsvg).',
-        '--format=html : Outputs standalone HTML wrapping the JSON graph payload.',
+        '--format=html : Standalone interactive SVG dependency graph with edge filters, node inspector, and raw JSON drawer.',
       ],
       output: `Module Dependency Graph
 ===========================================
@@ -998,20 +1014,20 @@ php artisan modulate:check --use-ast`,
   }
 
   const COMPAT_PACKAGES = [
-    { pkg: 'laravel/telescope', status: 'compatible', doctor: false, notes: 'Works out of the box with no changes.', action: 'None' },
-    { pkg: 'laravel/horizon', status: 'compatible', doctor: false, notes: 'Fully compatible with module jobs and listeners.', action: 'None' },
-    { pkg: 'barryvdh/laravel-debugbar', status: 'compatible', doctor: false, notes: 'No configuration changes required.', action: 'None' },
-    { pkg: 'spatie/laravel-activitylog', status: 'compatible', doctor: false, notes: 'Works cleanly across modular models.', action: 'None' },
-    { pkg: 'spatie/laravel-backup', status: 'compatible', doctor: false, notes: 'Database and storage backups unaffected.', action: 'None' },
-    { pkg: 'inertiajs/inertia-laravel', status: 'compatible', doctor: false, notes: 'Inertia::render() works from module controllers without changes.', action: 'None' },
-    { pkg: 'laravel/nova', status: 'special', doctor: false, notes: 'Operates independently; keep Nova resources in app/Nova/.', action: 'Keep app/Nova/ parallel' },
-    { pkg: 'livewire/livewire', status: 'special', doctor: false, notes: 'Components can live inside app/Modules/{Module}/Livewire/.', action: 'Configure namespace or #[Component]' },
+    { pkg: 'laravel/telescope', status: 'compatible', doctor: true, notes: 'Works out of the box with no changes.', action: 'None' },
+    { pkg: 'laravel/horizon', status: 'compatible', doctor: true, notes: 'Fully compatible with module jobs and listeners.', action: 'None' },
+    { pkg: 'barryvdh/laravel-debugbar', status: 'compatible', doctor: true, notes: 'No configuration changes required.', action: 'None' },
+    { pkg: 'spatie/laravel-activitylog', status: 'compatible', doctor: true, notes: 'Works cleanly across modular models.', action: 'None' },
+    { pkg: 'spatie/laravel-backup', status: 'compatible', doctor: true, notes: 'Database and storage backups unaffected.', action: 'None' },
+    { pkg: 'inertiajs/inertia-laravel', status: 'compatible', doctor: true, notes: 'Inertia::render() works from module controllers without changes.', action: 'None' },
+    { pkg: 'laravel/nova', status: 'special', doctor: true, notes: 'Operates independently; keep Nova resources in app/Nova/.', action: 'Keep app/Nova/ parallel' },
+    { pkg: 'livewire/livewire', status: 'special', doctor: true, notes: 'Components can live inside app/Modules/{Module}/Livewire/.', action: 'Configure namespace or #[Component]' },
     { pkg: 'laravel/sanctum', status: 'needs-setup', doctor: true, notes: 'References App\\Models\\User under --strict isolation.', action: 'Add HasApiTokens to Auth\\Models\\User' },
     { pkg: 'spatie/laravel-permission', status: 'needs-setup', doctor: true, notes: 'Role traits must live on the relocated User model.', action: 'Add HasRoles trait to Auth\\Models\\User' },
     { pkg: 'tymon/jwt-auth', status: 'needs-setup', doctor: true, notes: 'JWTSubject must be implemented on Auth User model.', action: 'Implement JWTSubject on Auth\\Models\\User' },
-    { pkg: 'laravel/passport', status: 'needs-setup', doctor: false, notes: 'Same User model requirements as Sanctum.', action: 'Add HasApiTokens + update config/auth.php' },
+    { pkg: 'laravel/passport', status: 'needs-setup', doctor: true, notes: 'Same User model requirements as Sanctum.', action: 'Add HasApiTokens + update config/auth.php' },
     { pkg: 'laravel/breeze', status: 'needs-setup', doctor: true, notes: 'Generates auth controllers and routes into default Laravel folders.', action: 'Move generated files into Auth module' },
-    { pkg: 'laravel/jetstream', status: 'needs-setup', doctor: false, notes: 'Generates controllers, actions, views, and tests into default paths.', action: 'Relocate generated files by module' },
+    { pkg: 'laravel/jetstream', status: 'needs-setup', doctor: true, notes: 'Generates controllers, actions, views, and tests into default paths.', action: 'Relocate generated files by module' },
     { pkg: 'filament/filament', status: 'needs-setup', doctor: true, notes: 'Generates admin resources in app/Filament/ by default.', action: 'Keep parallel or map to Modules/Admin/' },
   ];
 
@@ -1165,121 +1181,133 @@ php artisan modulate:check --use-ast`,
       id: 'A-01',
       category: 'code',
       severity: 'critical',
+      resolved: '5c00a22',
       title: 'modulate:check --json flag missing (breaks VS Code extension)',
       file: 'src/Commands/CheckCommand.php:12',
       expected: 'extensions/vscode-modulate/src/extension.ts:115 runs php artisan modulate:check --json and expects JSON violations containing type, file, line, column, message, and optional fix.',
-      actual: 'CheckCommand only declares --ci and --use-ast. Running --json throws Symfony Console "The --json option does not exist." Scanners also omit column and fix fields.',
-      fix: 'Add --json to CheckCommand and LintCommand, emit {"violations": [...]} with line/column/fix fields.',
+      actual: 'CheckCommand previously declared only --ci and --use-ast and omitted column/fix fields.',
+      fix: 'Resolved in 5c00a22: Added --json to CheckCommand and LintCommand emitting {"violations": [...]} with line, column, and fix hints, verified by Pest and VS Code extension tests.',
     },
     {
       id: 'A-02',
       category: 'code',
       severity: 'critical',
+      resolved: '84d19af',
       title: 'Freshly scaffolded modules fail modulate:check and modulate:health immediately',
       file: 'stubs/modulate/make/module-provider.stub',
       expected: 'Running php artisan modulate:make Course should produce a healthy module that passes modulate:check and modulate:health out of the box.',
-      actual: 'service.stub omits implements {{ ModuleName }}ServiceInterface and module-provider.stub leaves register() empty, causing missing_binding and Bindings: fail immediately.',
-      fix: 'Implement the generated ServiceInterface in service.stub and bind it inside register() in module-provider.stub.',
+      actual: 'service.stub omitted implements {{ ModuleName }}ServiceInterface and module-provider.stub left register() empty.',
+      fix: 'Resolved in 84d19af: service.stub now implements {{ ClassName }}Interface and module-provider.stub binds ServiceInterface to Service inside register(); verified by MakeCommandTest.',
     },
     {
       id: 'A-03',
       category: 'code',
       severity: 'high',
+      resolved: '5a9d35e',
       title: 'modulate:publish-stubs command is documented but does not exist',
-      file: 'README.md:177 · docs/commands.md:23',
+      file: 'src/Commands/PublishStubsCommand.php',
       expected: 'Users can run php artisan modulate:publish-stubs after package upgrades.',
-      actual: 'No PublishStubsCommand.php exists in src/Commands/. Only vendor:publish --tag=modulate-stubs is registered in ModulateServiceProvider.',
-      fix: 'Add PublishStubsCommand wrapping vendor:publish --tag=modulate-stubs (with --force), or update docs.',
+      actual: 'No PublishStubsCommand existed in src/Commands/.',
+      fix: 'Resolved in 5a9d35e: Added auto-discovered PublishStubsCommand wrapping vendor:publish --tag=modulate-stubs with --force support; verified in PublishStubsCommandTest.',
     },
     {
       id: 'A-04',
       category: 'code',
       severity: 'high',
+      resolved: '84d19af',
       title: 'Three config/modulate.php keys are declared but never read in src/',
       file: 'config/modulate.php:21,26,30',
       expected: 'contracts_folder, controllers_structure (split/flat/http), and testing (pest/phpunit) should control scaffolding and scanners.',
-      actual: 'All three keys are unused in src/. Contracts is hardcoded, controllers always use Web/ and Api/, and test stubs are always PHPUnit classes (even TestCase for Dusk).',
-      fix: 'Read all three config keys in MakeCommand, InteractsWithModuleStubs, ModuleAnalyzer, and scanners; ship Pest and DuskTestCase stubs.',
+      actual: 'All three keys were previously ignored in src/ and test stubs were PHPUnit-only.',
+      fix: 'Resolved in 84d19af: Wired contracts_folder, controllers_structure (with controller-flat.stub), and testing (with native Pest stubs + DuskTestCase) across commands and scanners.',
     },
     {
       id: 'A-05',
       category: 'code',
       severity: 'high',
+      resolved: '5a9d35e',
       title: 'modulate:init does not create documented Shared/ base classes and adds routes/models',
-      file: 'src/Commands/InitCommand.php:82-93',
+      file: 'src/Commands/InitCommand.php',
       expected: 'Shared/ should contain BaseDTO, AppException, ValidationException, NotFoundException, BaseController, BaseRequest, BaseResource, Enums, Traits, Support, and zero routes or models.',
-      actual: 'stepSharedModule() uses ensureModuleSkeleton(), which creates Routes/routes.php, Migrations/, and Models/ and omits all documented base classes. Also hardcodes app/Modules path.',
-      fix: 'Create a dedicated Shared skeleton stub set matching README.md and read config("modulate.path") and published stubs first.',
+      actual: 'stepSharedModule() previously called ensureModuleSkeleton() and hardcoded app/Modules.',
+      fix: 'Resolved in 5a9d35e: Added dedicated Shared infrastructure scaffold (no Routes/Models), wired custom path/namespace config, and checked published stubs first.',
     },
     {
       id: 'A-06',
       category: 'code',
       severity: 'high',
+      resolved: '1fd5319',
       title: 'ViolationScanner false positives (Auth inside Auth, built-in config keys) and regex DB gap',
-      file: 'src/Support/ViolationScanner.php:192-211',
+      file: 'src/Support/ViolationScanner.php',
       expected: 'Flag Auth::* only outside Auth module, flag only cross-module config keys, respect custom namespace, and detect cross-module DB queries.',
-      actual: 'Auth::* flags inside Auth itself; config("app.name") flags as cross-module config; App\\Modules\\ is hardcoded; default regex mode omits cross-module DB queries (AST only).',
-      fix: 'Exempt currentModule === "Auth", match config prefixes against discovered module names, read config("modulate.namespace"), and add regex DB table check.',
+      actual: 'Auth::* flagged inside Auth, config("app.name") flagged as cross-module, App\\Modules\\ was hardcoded, and regex mode lacked DB table checks.',
+      fix: 'Resolved in 1fd5319: Exempted Auth module, scoped config checks to discovered module names, added regex DB::table() check, and respected config("modulate.namespace").',
     },
     {
       id: 'A-07',
       category: 'code',
       severity: 'medium',
+      resolved: '5c00a22',
       title: 'GitHub Action config-path (MODULATE_CONFIG) and --ci flag are no-ops',
       file: '.github/actions/modulate-lint/action.yml:53',
       expected: 'Passing config-path loads an alternate modulate config file and --ci formats CI annotations.',
-      actual: 'Nothing in src/ reads MODULATE_CONFIG, and --ci in CheckCommand/LintCommand performs no formatting changes.',
-      fix: 'Load custom config path when MODULATE_CONFIG is set and emit GitHub Actions ::error file=...,line=...:: lines under --ci.',
+      actual: 'Nothing read MODULATE_CONFIG and --ci did not emit GitHub Actions annotations.',
+      fix: 'Resolved in 5c00a22: CheckCommand now loads MODULATE_CONFIG when set and emits GitHub Actions ::error file=...,line=...,col=...:: annotations under --ci.',
     },
     {
       id: 'A-08',
       category: 'code',
       severity: 'medium',
+      resolved: 'd43668c',
       title: 'modulate:graph --format=html dumps raw JSON instead of an interactive visual graph',
-      file: 'src/Commands/GraphCommand.php:149-188',
-      expected: 'docs/commands.md:327 describes --format=html as an interactive HTML page.',
-      actual: 'Outputs a static <pre id="graph"> element containing JSON.stringify(graph, null, 2).',
-      fix: 'Render an interactive SVG node-edge graph with click-to-highlight dependencies inside the exported HTML.',
+      file: 'src/Commands/GraphCommand.php',
+      expected: 'docs/commands.md describes --format=html as an interactive HTML page.',
+      actual: 'Previously rendered only a static <pre id="graph"> JSON dump.',
+      fix: 'Resolved in d43668c: Upgraded renderHtml() to a self-contained interactive SVG dependency graph with edge filters, clickable node inspector, and raw JSON drawer.',
     },
     {
       id: 'A-09',
       category: 'code',
       severity: 'medium',
-      title: 'modulate:health fails modules created with --skip=migrations or --skip=tests',
-      file: 'src/Commands/HealthCommand.php:131-132',
-      expected: 'docs/commands.md:282 says migrations are checked only when configured as module-owned.',
-      actual: 'HealthCommand unconditionally fails any module lacking Migrations/ or Tests/, and no per-module migration setting exists.',
-      fix: 'Add migration mode configuration or treat absent optional directories as skipped/warnings rather than hard failures.',
+      resolved: 'd43668c',
+      title: 'modulate:health fails infrastructure or optional-directory modules',
+      file: 'src/Commands/HealthCommand.php',
+      expected: 'Infrastructure modules like Shared and modules without module-owned migrations should pass health checks gracefully.',
+      actual: 'HealthCommand unconditionally required Routes/Migrations/Tests and crashed when a ServiceProvider omitted boot().',
+      fix: 'Resolved in d43668c: Guarded optional register()/boot() methods, allowed Shared infrastructure modules without routes/migrations/tests, and respected module_migrations config.',
     },
     {
       id: 'A-10',
       category: 'code',
       severity: 'medium',
+      resolved: '84d19af',
       title: 'modulate:make creates root tests/E2E/ even when config("modulate.e2e") is false',
-      file: 'src/Commands/MakeCommand.php:265-267',
+      file: 'src/Commands/MakeCommand.php',
       expected: 'Disabling e2e in config/modulate.php should skip both module and root E2E folders.',
-      actual: 'Line 206 checks config("modulate.e2e", true), but line 265 only checks --skip=e2e and creates tests/E2E/ anyway.',
-      fix: 'Gate createRootE2EFolder() behind the same $e2eEnabled boolean.',
+      actual: 'createRootE2EFolder() previously omitted the config("modulate.e2e") check.',
+      fix: 'Resolved in 84d19af: Gated createRootE2EFolder() behind $e2eEnabled and added feature test coverage in MakeCommandTest.',
     },
     {
       id: 'A-11',
       category: 'code',
       severity: 'high',
+      resolved: 'd43668c',
       title: 'modulate:move / rename / delete miss non-app references and miscompute namespaces outside app/',
-      file: 'src/Commands/MoveCommand.php:151-163',
-      expected: 'Moving Course to src/Modules/Course rewrites namespaces accurately across app/, config/, routes/, and tests/.',
-      actual: 'All three commands scan only app_path(), and MoveCommand::namespaceFromPath() falls back to App\\Modules\\Course for paths outside app/.',
-      fix: 'Scan config/, routes/, database/, and tests/ too; resolve PSR-4 roots from composer.json when computing target namespaces.',
+      file: 'src/Commands/MoveCommand.php',
+      expected: 'Moving Course outside app/ rewrites namespaces accurately across app/, config/, routes/, tests/, and database/.',
+      actual: 'All three commands scanned only app_path(), and MoveCommand fell back to App\\Modules\\Course outside app/ (plus a relative-path regex bug).',
+      fix: 'Resolved in d43668c: Expanded scanning across app, config, routes, tests, and database; resolved PSR-4 mappings from composer.json and fixed isAbsolutePath() regex.',
     },
     {
       id: 'A-12',
       category: 'code',
       severity: 'high',
+      resolved: '0119193',
       title: 'modulate:doctor only indexes 5 of 15+ documented packages in docs/compatibility.md',
       file: 'docs/compatibility.md · CompatibilityScanner.php',
-      expected: 'All packages documented in docs/compatibility.md (Telescope, Horizon, Debugbar, Passport, Jetstream, Nova, Livewire, Inertia, etc.) should be recognized by modulate:doctor.',
-      actual: 'Only 5 packages include YAML frontmatter blocks (sanctum, spatie/laravel-permission, jwt-auth, breeze, filament). All others report as Unknown.',
-      fix: 'Add YAML frontmatter blocks with accurate status (compatible / needs-setup) for every package listed in docs/compatibility.md.',
+      expected: 'All 15 packages documented in docs/compatibility.md should be recognized by modulate:doctor.',
+      actual: 'Only 5 packages had YAML frontmatter blocks and standalone --- rules broke block pairing.',
+      fix: 'Resolved in 0119193: Added YAML frontmatter blocks for all 15 packages using *** section dividers and added a unit test verifying all 15 parse cleanly.',
     },
 
     // Category: docs (Implemented in code, missing or outdated in docs)
@@ -1287,81 +1315,89 @@ php artisan modulate:check --use-ast`,
       id: 'B-01',
       category: 'docs',
       severity: 'medium',
+      resolved: '0119193',
       title: 'modulate:doctor options (--compatibility, --installed, --json) undocumented in docs/commands.md',
-      file: 'src/Commands/DoctorCommand.php:12-15',
+      file: 'docs/commands.md',
       expected: 'Full reference section in docs/commands.md matching other commands.',
-      actual: 'Only mentioned in a single footnote sentence in README.md and docs/commands.md.',
-      fix: 'Add a full modulate:doctor section with flags, exit codes, and sample output.',
+      actual: 'Previously mentioned in a single footnote sentence.',
+      fix: 'Resolved in 0119193: Added a complete modulate:doctor section with signature, options table, and usage examples.',
     },
     {
       id: 'B-02',
       category: 'docs',
       severity: 'medium',
+      resolved: '0119193',
       title: '--use-ast and --ci flags missing from modulate:check and modulate:lint docs',
-      file: 'src/Commands/CheckCommand.php:12',
-      expected: 'Both flags documented in README.md and docs/commands.md.',
-      actual: 'Neither flag appears in docs/commands.md:294-317.',
-      fix: 'Document --use-ast and --ci flags and clarify which rules require AST mode.',
+      file: 'README.md · docs/commands.md',
+      expected: 'Flags documented in README.md and docs/commands.md.',
+      actual: 'Previously omitted from modulate:check / modulate:lint reference.',
+      fix: 'Resolved in 0119193: Documented --use-ast, --json, --ci, and MODULATE_CONFIG across README.md and docs/commands.md.',
     },
     {
       id: 'B-03',
       category: 'docs',
       severity: 'medium',
+      resolved: '0119193',
       title: 'use_ast key and custom check_violations rule array missing from Config Reference',
-      file: 'config/modulate.php:39 · ViolationScanner.php:148',
+      file: 'docs/commands.md',
       expected: 'docs/commands.md Config Reference should mirror config/modulate.php and document custom regex rules.',
-      actual: 'use_ast is omitted from docs/commands.md:399-443, and custom check_violations arrays with {match} interpolation are undocumented.',
-      fix: 'Sync Config Reference with config/modulate.php and add a custom rule example.',
+      actual: 'use_ast and custom check_violations arrays were omitted.',
+      fix: 'Resolved in 0119193: Synced Config Reference with use_ast and documented custom check_violations rule arrays.',
     },
     {
       id: 'B-04',
       category: 'docs',
       severity: 'low',
+      resolved: '0119193',
       title: 'modulate:install --force (-f) and vendor:publish tags undocumented',
-      file: 'src/Commands/InstallCommand.php:40',
+      file: 'docs/commands.md',
       expected: 'Document --force flag and modulate-config / modulate-stubs / modulate-install publish tags.',
-      actual: 'Omitted from docs/commands.md:9-20.',
-      fix: 'Add option table and publish tag list under modulate:install.',
+      actual: 'Previously omitted from docs/commands.md.',
+      fix: 'Resolved in 0119193: Documented --force on install/publish-stubs and listed all three vendor:publish tags.',
     },
     {
       id: 'B-05',
       category: 'docs',
       severity: 'medium',
+      resolved: '0119193',
       title: 'VS Code extension omitted from README.md and docs/',
-      file: 'extensions/vscode-modulate/README.md',
+      file: 'README.md',
       expected: 'README.md should introduce and link the bundled VS Code extension.',
-      actual: 'Only mentioned in docs/CHANGELOG.md; absent from README.md and docs/ guides.',
-      fix: 'Add an IDE Integration section to README.md linking extensions/vscode-modulate/.',
+      actual: 'Previously absent from README.md.',
+      fix: 'Resolved in 0119193: Added a VS Code Extension section to README.md linking extensions/vscode-modulate/.',
     },
     {
       id: 'B-06',
       category: 'docs',
       severity: 'medium',
+      resolved: '0119193',
       title: 'Contradictory PHP and Laravel version requirements across README and CONTRIBUTING',
-      file: 'README.md:47 · docs/CONTRIBUTING.md:19-21',
+      file: 'README.md · docs/CONTRIBUTING.md',
       expected: 'Consistent PHP ^8.2 and Laravel 10 / 11 / 12 matching composer.json.',
-      actual: 'README.md:47 says "Laravel 10 or 11"; docs/CONTRIBUTING.md says "PHP 8.1+" and "Laravel 10 or 11".',
-      fix: 'Update both files to PHP 8.2+ and Laravel 10, 11, or 12.',
+      actual: 'README omitted Laravel 12 and CONTRIBUTING listed PHP 8.1+.',
+      fix: 'Resolved in 0119193: Aligned both files to PHP 8.2+ and Laravel 10, 11, or 12.',
     },
     {
       id: 'B-07',
       category: 'docs',
       severity: 'medium',
+      resolved: '0119193',
       title: 'Broken relative links and outdated internal references in README & CONTRIBUTING',
-      file: 'README.md:333,345,351 · docs/CONTRIBUTING.md',
+      file: 'README.md · docs/CONTRIBUTING.md · docs/compatibility.md',
       expected: 'All links resolve and contributor instructions match the actual codebase.',
-      actual: 'README links UPGRADING.md and CONTRIBUTING.md at root (they live in docs/); compatibility.md links ../CONTRIBUTING.md; CONTRIBUTING cites non-existent ModuleRegistry, $commands array, src/Stubs/, tests/Feature/Commands/, and ./vendor/bin/pint.',
-      fix: 'Fix relative links and update docs/CONTRIBUTING.md to reflect current architecture and tooling.',
+      actual: 'Broken UPGRADING.md / CONTRIBUTING.md links and stale ModuleRegistry / src/Stubs / pint instructions.',
+      fix: 'Resolved in 0119193: Fixed all relative links and updated docs/CONTRIBUTING.md to reflect current architecture, auto-discovery, and stub placeholders.',
     },
     {
       id: 'B-08',
       category: 'docs',
       severity: 'low',
+      resolved: '0119193',
       title: 'Laravel 10 check_on_optimize caveat is undocumented',
-      file: 'src/ModulateServiceProvider.php:42-47',
+      file: 'docs/commands.md',
       expected: 'Note that $this->optimizes() requires Laravel 11+.',
-      actual: 'Silently skipped on Laravel 10 with no mention in docs.',
-      fix: 'Add a short compatibility note next to check_on_optimize in docs/commands.md.',
+      actual: 'Previously undocumented.',
+      fix: 'Resolved in 0119193: Added Laravel 11+ caveat next to check_on_optimize in docs/commands.md.',
     },
 
     // Category: ci (CI & Repo Hygiene)
@@ -1369,41 +1405,45 @@ php artisan modulate:check --use-ast`,
       id: 'C-01',
       category: 'ci',
       severity: 'high',
+      resolved: '0119193',
       title: 'Laravel 12 is missing from the GitHub Actions test matrix',
-      file: '.github/workflows/tests.yml:22',
+      file: '.github/workflows/tests.yml',
       expected: 'CI tests all supported Laravel versions declared in composer.json (10.*, 11.*, 12.*).',
-      actual: 'Matrix only tests laravel: ["10.*", "11.*"] with Testbench ^8 and ^9.',
-      fix: 'Add "12.*" with orchestra/testbench:^10.0 to the matrix.',
+      actual: 'Matrix only tested Laravel 10.* and 11.*.',
+      fix: 'Resolved in 0119193: Added Laravel 12.* with orchestra/testbench:^10.0 to .github/workflows/tests.yml.',
     },
     {
       id: 'C-02',
       category: 'ci',
       severity: 'medium',
+      resolved: '0119193',
       title: 'Duplicate orphaned src/Stubs/ directory alongside stubs/modulate/',
-      file: 'src/Stubs/ vs stubs/modulate/',
+      file: 'stubs/modulate/',
       expected: 'Single source of truth for package stubs.',
-      actual: 'Both directories exist; runtime code reads exclusively from stubs/modulate/ while CONTRIBUTING.md points to src/Stubs/.',
-      fix: 'Remove src/Stubs/ and update CONTRIBUTING.md to reference stubs/modulate/.',
+      actual: 'Orphaned src/Stubs/ existed alongside active stubs/modulate/.',
+      fix: 'Resolved in 0119193: Deleted orphaned src/Stubs/ directory and updated CONTRIBUTING.md.',
     },
     {
       id: 'C-03',
       category: 'ci',
       severity: 'low',
+      resolved: '0119193',
       title: 'Tracked backup phpunit.xml.bak and generated coverage.xml in repo root',
-      file: 'phpunit.xml.bak · coverage.xml',
+      file: '.gitignore',
       expected: 'Clean repository root with generated reports gitignored.',
-      actual: 'Both files are committed to git.',
-      fix: 'Delete phpunit.xml.bak and add coverage.xml to .gitignore.',
+      actual: 'phpunit.xml.bak was tracked in git.',
+      fix: 'Resolved in 0119193: Removed phpunit.xml.bak and kept coverage.xml gitignored.',
     },
     {
       id: 'C-04',
       category: 'ci',
       severity: 'medium',
+      resolved: '0119193',
       title: 'VS Code extension tests and TypeScript lint do not run in CI',
       file: '.github/workflows/tests.yml',
       expected: 'CI runs npm run lint and npm test inside extensions/vscode-modulate/.',
-      actual: 'Only PHP Pest tests execute in tests.yml.',
-      fix: 'Add a lightweight node job running npm ci && npm run lint && npm test in extensions/vscode-modulate.',
+      actual: 'Only PHP Pest tests executed in tests.yml.',
+      fix: 'Resolved in 0119193: Added vscode-extension Node 20 CI job running npm ci, npm run lint, and npm test.',
     },
 
     // Category: roadmap (Missing from both docs and code)
@@ -1414,28 +1454,28 @@ php artisan modulate:check --use-ast`,
       title: 'Granular module artifact generators (make-controller, make-model, make-dto, make-action, make-test)',
       file: 'Planned · v1.2',
       expected: 'Generate individual classes inside an existing module without manual boilerplate.',
-      actual: 'Only make, make-service, make-event, make-contract, and make-migration exist in v1.0.',
+      actual: 'Currently ships make, make-service, make-event, make-contract, and make-migration.',
       fix: 'Add scoped make-* Artisan commands reusing InteractsWithModuleStubs.',
     },
     {
       id: 'R-02',
       category: 'roadmap',
       severity: 'medium',
-      title: 'Mermaid output (--format=mermaid) and interactive SVG graph in modulate:graph',
+      title: 'Mermaid output (--format=mermaid) in modulate:graph',
       file: 'Planned · v1.2',
-      expected: 'Embeddable Mermaid graphs for GitHub PRs and clickable SVG dependency explorer.',
-      actual: 'Supports ascii, dot, and JSON-wrapped html only.',
-      fix: 'Add Mermaid formatter and self-contained SVG layout renderer.',
+      expected: 'Embeddable Mermaid graphs for GitHub PRs and READMEs alongside the shipped SVG HTML viewer.',
+      actual: 'Supports ascii, dot, and interactive SVG html.',
+      fix: 'Add a Mermaid formatter option to GraphCommand.',
     },
     {
       id: 'R-03',
       category: 'roadmap',
       severity: 'medium',
-      title: 'SARIF and GitHub Actions inline PR annotations for modulate:lint',
+      title: 'SARIF output for GitHub Code Scanning in modulate:lint',
       file: 'Planned · v1.2',
-      expected: 'Violations appear inline on PR diffs and GitHub Code Scanning.',
-      actual: 'Console table output only.',
-      fix: 'Add --format=json|sarif|github to CheckCommand and LintCommand.',
+      expected: 'Export SARIF 2.1 reports for GitHub Code Scanning alongside existing --json and --ci annotations.',
+      actual: 'Supports table, --json, and --ci GitHub Actions annotations.',
+      fix: 'Add --format=sarif output formatter to CheckCommand and LintCommand.',
     },
     {
       id: 'R-04',
@@ -1474,7 +1514,7 @@ php artisan modulate:check --use-ast`,
       title: 'Configurable PHP / Sail / Docker runner for VS Code extension',
       file: 'Planned · v2.0',
       expected: 'Support ./vendor/bin/sail artisan or custom container commands in VS Code settings.',
-      actual: 'Hardcodes local "php" binary in extensions/vscode-modulate/src/extension.ts:114.',
+      actual: 'Uses local "php" binary in extensions/vscode-modulate/src/extension.ts.',
       fix: 'Expose modulate.command configuration setting in package.json.',
     },
   ];
@@ -1508,6 +1548,7 @@ php artisan modulate:check --use-ast`,
           item.id.toLowerCase().includes(q) ||
           item.title.toLowerCase().includes(q) ||
           item.file.toLowerCase().includes(q) ||
+          (item.resolved && item.resolved.toLowerCase().includes(q)) ||
           item.expected.toLowerCase().includes(q) ||
           item.actual.toLowerCase().includes(q) ||
           item.fix.toLowerCase().includes(q);
@@ -1515,7 +1556,8 @@ php artisan modulate:check --use-ast`,
       });
 
       if (countEl) {
-        countEl.textContent = `Showing ${items.length} of ${AUDIT_FINDINGS.length} audit findings`;
+        const resolvedCount = items.filter((i) => Boolean(i.resolved)).length;
+        countEl.textContent = `Showing ${items.length} of ${AUDIT_FINDINGS.length} audit items (${resolvedCount} resolved)`;
       }
 
       if (!items.length) {
@@ -1527,13 +1569,17 @@ php artisan modulate:check --use-ast`,
       listEl.innerHTML = items
         .map((item, idx) => {
           const openCls = idx === 0 && !q && activeCat === 'all' && activeSev === 'all' ? ' is-open' : '';
+          const statusEl = item.resolved
+            ? `<span class="tag tag-emerald">Resolved · ${escapeHtml(item.resolved)}</span>`
+            : `<span class="audit-file">${escapeHtml(item.file)}</span>`;
+          const thirdHeading = item.resolved ? 'Resolution Applied' : 'Recommended Fix';
           return `
           <article class="audit-item${openCls}">
             <button type="button" class="audit-summary-btn" aria-expanded="${openCls ? 'true' : 'false'}">
               <span class="audit-id">${escapeHtml(item.id)}</span>
               <span>${sevTag(item.severity)}</span>
               <span class="audit-title">${escapeHtml(item.title)}</span>
-              <span class="audit-file">${escapeHtml(item.file)}</span>
+              <span class="audit-file">${statusEl}</span>
               <span class="audit-chevron" aria-hidden="true">▾</span>
             </button>
             <div class="audit-detail-wrap">
@@ -1544,11 +1590,11 @@ php artisan modulate:check --use-ast`,
                     <p>${escapeHtml(item.expected)}</p>
                   </div>
                   <div>
-                    <h4>Actual Behavior in Code</h4>
+                    <h4>Previous Behavior (${escapeHtml(item.file)})</h4>
                     <p>${escapeHtml(item.actual)}</p>
                   </div>
                   <div>
-                    <h4>Recommended Fix</h4>
+                    <h4>${thirdHeading}</h4>
                     <p>${escapeHtml(item.fix)}</p>
                   </div>
                 </div>

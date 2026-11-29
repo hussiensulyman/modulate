@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Commands &amp; Config Reference | Modulate</title>
-  <meta name="description" content="Complete searchable reference for all 17 Modulate Artisan commands and config/modulate.php options.">
+  <meta name="description" content="Complete searchable reference for all 18 Modulate Artisan commands and config/modulate.php options.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
@@ -51,7 +51,7 @@
     <section class="page-banner band-petrol">
       <div class="container page-banner-inner hero-stagger">
         <div class="hero-spec-line">Artisan CLI · Verified Against src/Commands/</div>
-        <h1>All 17 Artisan commands</h1>
+        <h1>All 18 Artisan commands</h1>
         <p>Search by command name, flag, or workflow stage and click any command to inspect options and terminal previews.</p>
       </div>
     </section>
@@ -65,7 +65,7 @@
           </div>
 
           <div class="segmented" role="group" aria-label="Filter by category">
-            <button type="button" data-cmd-filter="all" aria-pressed="true">All (17)</button>
+            <button type="button" data-cmd-filter="all" aria-pressed="true">All (18)</button>
             <button type="button" data-cmd-filter="setup" aria-pressed="false">Setup</button>
             <button type="button" data-cmd-filter="scaffolding" aria-pressed="false">Scaffolding</button>
             <button type="button" data-cmd-filter="management" aria-pressed="false">Management</button>
@@ -74,13 +74,13 @@
           </div>
         </div>
 
-        <p id="cmd-count" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-subtle); margin-bottom:0.85rem;">Showing 17 of 17 commands</p>
+        <p id="cmd-count" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-subtle); margin-bottom:0.85rem;">Showing 18 of 18 commands</p>
 
         <div id="commands-list" class="cmd-list" aria-live="polite"></div>
 
         <div class="callout" style="margin-top:1.75rem;">
           <strong>Re-publishing stubs after upgrading</strong>
-          <span>Use Laravel's built-in publish tag: <code>php artisan vendor:publish --tag=modulate-stubs --force</code> (also available: <code>modulate-config</code> and <code>modulate-install</code>).</span>
+          <span>Run <code>php artisan modulate:publish-stubs --force</code> (wraps <code>vendor:publish --tag=modulate-stubs</code>; also available: <code>modulate-config</code> and <code>modulate-install</code>).</span>
         </div>
       </div>
     </section>
@@ -127,7 +127,7 @@
               <tr>
                 <td><code>e2e</code></td>
                 <td><code>true</code></td>
-                <td>Controls whether <code>modulate:make</code> generates module <code>Tests/E2E/</code> stubs by default.</td>
+                <td>Controls whether <code>modulate:make</code> generates module <code>Tests/E2E/</code> stubs and root <code>tests/E2E/</code> by default.</td>
               </tr>
               <tr>
                 <td><code>check_violations</code></td>
@@ -147,17 +147,17 @@
               <tr>
                 <td><code>contracts_folder</code></td>
                 <td><code>'Contracts'</code></td>
-                <td>Declared in config for contract directory naming (tracked in <a href="audit.html">Audit Report A-04</a>).</td>
+                <td>Customizes the contracts directory and namespace across scaffolding, listing, health checks, and violation scanners.</td>
               </tr>
               <tr>
                 <td><code>controllers_structure</code></td>
                 <td><code>'split'</code></td>
-                <td>Declared for <code>'split'</code>, <code>'flat'</code>, or <code>'http'</code> controller layout (tracked in <a href="audit.html">Audit Report A-04</a>).</td>
+                <td>Controls <code>modulate:make</code> controller layout: <code>'split'</code> (<code>Controllers/Web</code> + <code>Api</code>), <code>'flat'</code> (<code>Controllers/</code>), or <code>'http'</code> (<code>Http/Controllers/</code>).</td>
               </tr>
               <tr>
                 <td><code>testing</code></td>
                 <td><code>'pest'</code></td>
-                <td>Declared for <code>'pest'</code> vs <code>'phpunit'</code> stubs (tracked in <a href="audit.html">Audit Report A-04</a>).</td>
+                <td>Selects native Pest (<code>it(...)</code> / <code>expect()</code>) or PHPUnit (<code>TestCase</code>) test stubs during module generation.</td>
               </tr>
             </tbody>
           </table>

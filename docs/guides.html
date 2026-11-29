@@ -266,11 +266,11 @@ jobs:
           </div>
 
           <div style="display:flex; flex-direction:column; gap:1rem;">
-            <h3>VS Code Extension (MVP)</h3>
+            <h3>VS Code Extension</h3>
             <p style="color:var(--ink-muted);">Included in <code>extensions/vscode-modulate/</code>. Triggers on PHP file save and via the <code>Modulate: Run Architecture Check</code> command palette action to display inline diagnostics and suggested fixes.</p>
             <div class="callout">
-              <strong>Scheduled for v1.1 parity</strong>
-              <span>The extension runs <code>php artisan modulate:check --json</code>, which is tracked as item A-01 in the <a href="audit.html">Full Audit Report</a>.</span>
+              <strong>Wired to <code>modulate:check --json</code></strong>
+              <span><code>CheckCommand</code> and <code>LintCommand</code> emit structured JSON violations with <code>line</code>, <code>column</code>, and <code>fix</code> hints (resolved in <a href="audit.html">Audit Report A-01</a>).</span>
             </div>
           </div>
         </div>
