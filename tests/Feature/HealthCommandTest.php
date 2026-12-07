@@ -73,6 +73,8 @@ PHP
 
     public function test_health_passes_for_shared_module_without_routes_or_migrations(): void
     {
+        $this->files->deleteDirectory(app_path('Modules/Course'));
+
         $shared = app_path('Modules/Shared');
         $this->files->ensureDirectoryExists($shared.'/DTOs');
         $this->files->put(

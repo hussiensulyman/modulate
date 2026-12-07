@@ -67,7 +67,7 @@ class HealthCommand extends Command
     {
         $providerClass = $analyzer->moduleProviderClass($module);
         $providerPath = $analyzer->moduleProviderPath($module);
-        $this->loadModuleClassFiles($analyzer->modulePath($module));
+        $this->loadModuleClassFiles($module, $analyzer);
 
         $bootOk = true;
         $bindingOk = true;
@@ -197,20 +197,57 @@ class HealthCommand extends Command
         return $router !== null;
     }
 
-    private function loadModuleClassFiles(string $modulePath): void
+    private function loadModuleClassFiles(string $module, ModuleAnalyzer $analyzer): void
     {
+        $modulePath = $analyzer->modulePath($module);
         if (! is_dir($modulePath)) {
             return;
         }
 
-        $finder = (new Finder())
-            ->files()
-            ->name('*.php')
-            ->in($modulePath)
-            ->exclude(['Routes', 'Migrations', 'Tests']);
+        $prefix = $analyzer->moduleNamespace($module).'\\';
+        $autoloader = static function (string $class) use ($prefix, $modulePath): void {
+            if (! str_starts_with($class, $prefix)) {
+                return;
+            }
 
-        foreach ($finder as $file) {
-            require_once $file->getRealPath() ?: $file->getPathname();
+            $relativePath = str_replace('\\', '/', substr($class, strlen($prefix))).'.php';
+            $candidate = $modulePath.'/'.$relativePath;
+
+            if (is_file($candidate)) {
+                require_once $candidate;
+            }
+        };
+
+        spl_autoload_register($autoloader);
+
+        try {
+            $contractsFolder = $analyzer->contractsFolder();
+            $contractsPath = $modulePath.'/'.$contractsFolder;
+
+            if (is_dir($contractsPath)) {
+                $contractFinder = (new Finder())
+                    ->files()
+                    ->name('*.php')
+                    ->in($contractsPath)
+                    ->sortByName();
+
+                foreach ($contractFinder as $file) {
+                    require_once $file->getRealPath() ?: $file->getPathname();
+                }
+            }
+
+            $finder = (new Finder())
+                ->files()
+                ->name('*.php')
+                ->in($modulePath)
+                ->exclude(['Routes', 'Migrations', 'Tests', $contractsFolder])
+                ->sortByName();
+
+            foreach ($finder as $file) {
+                require_once $file->getRealPath() ?: $file->getPathname();
+            }
+        } finally {
+            spl_autoload_unregister($autoloader);
         }
     }
 }

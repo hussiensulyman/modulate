@@ -52,9 +52,11 @@ jobs:
       - name: Set Laravel/Testbench constraints
         run: |
           if [ "${{ matrix.laravel }}" = "10.*" ]; then
+            composer config policy.advisories.block false
             composer require --no-update "illuminate/support:10.*"
             composer require --dev --no-update "orchestra/testbench:^8.0"
           elif [ "${{ matrix.laravel }}" = "11.*" ]; then
+            composer config policy.advisories.block false
             composer require --no-update "illuminate/support:11.*"
             composer require --dev --no-update "orchestra/testbench:^9.0"
           else
@@ -83,7 +85,7 @@ jobs:
           fail_ci_if_error: false
 
   vscode-extension:
-    name: VS Code Extension (Node 20)
+    name: VS Code Extension (Node 22)
     runs-on: ubuntu-latest
 
     steps:
@@ -93,7 +95,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: extensions/vscode-modulate/package-lock.json
 
