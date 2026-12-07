@@ -1040,7 +1040,7 @@ php artisan modulate:check --use-ast`,
       ],
       filename: '.github/workflows/modulate.yml',
       code: `- name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.0.0
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.2.0
   with:
     working-directory: ./
     fail-on-violations: 'true'`,
@@ -1785,20 +1785,20 @@ php artisan modulate:check --use-ast`,
      8. Releases Page: Upgrade Path Switcher & Filterable Changelog Timeline
      ======================================================================== */
   const UPGRADE_PATHS = {
-    'v10-to-v11': {
+    'v11-to-v12': {
       badge: 'Zero breaking changes',
-      title: 'Upgrading from v1.0.x to v1.1 (Unreleased)',
-      desc: 'All 24 v1.1 audit fixes are fully backward compatible. Existing config/modulate.php files keep working unchanged; refresh stubs to gain auto-bound ServiceProviders and native Pest test templates.',
+      title: 'Upgrading from v1.1.x to v1.2.0',
+      desc: 'Full Laravel 12 support across PHP 8.2, 8.3, and 8.4 alongside all 27 Artisan commands, Mermaid/SARIF exports, and governance controls. Existing config/modulate.php files remain backward compatible.',
       bullets: [
-        'No config key renames or removals. Existing contracts_folder, controllers_structure, and testing keys now take effect automatically.',
-        'Run modulate:publish-stubs --force if you want the updated auto-binding module-provider.stub and Pest stubs.',
-        'Run modulate:check --use-ast and modulate:doctor to benefit from reduced false positives and 15-package indexing.',
+        'Optionally add allowed_dependencies => [] to config/modulate.php to enforce per-module allowlist rules.',
+        'Run modulate:check --generate-baseline if an existing app has legacy circular contract dependencies you want to resolve incrementally.',
+        'Run modulate:publish-stubs --force if you want to refresh published stubs in stubs/modulate/.',
       ],
-      filename: 'Upgrade to v1.1',
+      filename: 'Upgrade to v1.2.0',
       code: `composer update hussiensulyman/modulate
 php artisan modulate:publish-stubs --force
-php artisan modulate:check --use-ast
-php artisan modulate:doctor`,
+php artisan modulate:check --use-ast --generate-baseline
+php artisan modulate:graph --format=mermaid`,
     },
     'v03-to-v10': {
       badge: 'Stable API freeze',
@@ -1807,7 +1807,7 @@ php artisan modulate:doctor`,
       bullets: [
         'No config key renames or removals were introduced in config/modulate.php.',
         'Update your Composer constraint to hussiensulyman/modulate:^1.0.',
-        'Verify your CI GitHub Action pin uses @v1.0.0 and run your test suite.',
+        'Verify your CI GitHub Action pin uses @v1.2.0 and run your test suite.',
       ],
       filename: 'Upgrade to v1.0.0',
       code: `composer require hussiensulyman/modulate:^1.0
@@ -1846,19 +1846,29 @@ php artisan modulate:check`,
       btn.addEventListener('click', () => render(btn.getAttribute('data-upgrade-path')));
     });
 
-    render('v10-to-v11');
+    render('v11-to-v12');
   }
 
   const RELEASES_DATA = [
     {
-      version: 'Unreleased (v1.1 / v1.2)',
-      date: 'Next release',
-      badge: { label: 'Ready on main', cls: 'tag-cobalt' },
+      version: 'v1.2.0',
+      date: '2026-12-07',
+      badge: { label: 'Latest', cls: 'tag-emerald' },
       entries: [
+        { type: 'feat', text: 'Full Laravel 12 support verified in CI (PHP 8.2 / 8.3 / 8.4 x Laravel 10 / 11 / 12 + VS Code Extension).' },
         { type: 'feat', text: 'Added 9 granular module artifact generators: make-controller, make-model, make-dto, make-action, make-request, make-resource, make-policy, make-enum, and make-test.' },
         { type: 'feat', text: 'Added --format=mermaid output to modulate:graph and --format=sarif (SARIF 2.1.0) output to modulate:check and modulate:lint.' },
         { type: 'feat', text: 'Added circular dependency detection, declarative allowed_dependencies module policies, and violation baselines (--generate-baseline, --baseline, --no-baseline).' },
         { type: 'feat', text: 'Added configurable modulate.command and modulate.useAst runner settings to the VS Code extension for Sail, Docker Compose, and custom PHP binaries.' },
+        { type: 'fix', text: 'Deterministic contract loading and temporary PSR-4 autoloading in modulate:health.' },
+        { type: 'docs', text: 'Validated with 76 Pest tests (438 assertions) and 6 VS Code extension tests.' },
+      ],
+    },
+    {
+      version: 'v1.1.0',
+      date: '2026-11-30',
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
+      entries: [
         { type: 'feat', text: 'Added modulate:publish-stubs command with --force flag to refresh stub templates after upgrades.' },
         { type: 'feat', text: 'Added --json output (with line, column, and fix hints), --ci GitHub Actions annotations, and MODULATE_CONFIG override to modulate:check and modulate:lint.' },
         { type: 'feat', text: 'Upgraded modulate:graph --format=html to a self-contained interactive SVG dependency graph with edge filtering and a module inspector.' },
@@ -1866,7 +1876,7 @@ php artisan modulate:check`,
         { type: 'fix', text: 'Auto-bound ServiceInterface in modulate:make stubs and wired contracts_folder, controllers_structure, testing (native Pest + Dusk stubs), and e2e config options.' },
         { type: 'fix', text: 'Eliminated ViolationScanner false positives (Auth self-exemption, module-scoped config checks), added regex DB::table() detection, and honored custom namespaces.' },
         { type: 'fix', text: 'Guarded optional register()/boot() hooks in modulate:health, expanded rename/move/delete reference scanning, and resolved composer.json PSR-4 namespaces in modulate:move.' },
-        { type: 'docs', text: 'Indexed all 15 documented packages in docs/compatibility.md for modulate:doctor, fixed broken links, and launched the interactive GitHub Pages documentation site.' },
+        { type: 'docs', text: 'Indexed all 15 documented packages in docs/compatibility.md for modulate:doctor, fixed broken links, and launched the 7-page GitHub Pages site.' },
         { type: 'docs', text: 'Added Laravel 12 (orchestra/testbench ^10.0) and VS Code extension lint/test jobs to .github/workflows/tests.yml.' },
       ],
     },

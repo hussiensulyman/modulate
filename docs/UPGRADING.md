@@ -6,6 +6,27 @@ Modulate follows [Semantic Versioning](https://semver.org). Breaking changes onl
 
 ---
 
+## v1.1.x → v1.2.0
+
+No breaking API or config changes. Full Laravel 12 support is verified across PHP 8.2, 8.3, and 8.4 alongside all 27 Artisan commands.
+
+Migration notes:
+- Existing `config/modulate.php` files remain valid; you can optionally add `'allowed_dependencies' => []` to enforce per-module allowlist policies.
+- Run `php artisan modulate:publish-stubs --force` if you want to refresh published stubs.
+- `modulate:check` now detects circular contract dependencies (`circular_dependency`). If an existing project has legacy cycles you want to address incrementally, freeze them with `php artisan modulate:check --generate-baseline` (`modulate-baseline.json`).
+
+---
+
+## v1.0.x → v1.1.0
+
+No breaking changes. All existing `contracts_folder`, `controllers_structure`, and `testing` keys in `config/modulate.php` now take effect automatically.
+
+Migration notes:
+- Run `php artisan modulate:publish-stubs --force` if you want the updated auto-binding `module-provider.stub` and native Pest test stubs.
+- Run `php artisan modulate:doctor` to verify third-party package notes across all 15 indexed packages.
+
+---
+
 ## Unreleased → v1.0.0
 
 Initial release. No upgrade needed.

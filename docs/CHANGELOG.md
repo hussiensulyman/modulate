@@ -9,10 +9,22 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-- feat: add 9 granular module generators (`make-controller`, `make-model`, `make-dto`, `make-action`, `make-request`, `make-resource`, `make-policy`, `make-enum`, `make-test`)
+---
+
+## [1.2.0] — 2026-12-07
+
+- feat: full Laravel 12 support verified in CI (`PHP 8.2 / 8.3 / 8.4` × `Laravel 10 / 11 / 12` + `VS Code Extension (Node 22)`)
+- feat: add 9 granular module artifact generators (`make-controller`, `make-model`, `make-dto`, `make-action`, `make-request`, `make-resource`, `make-policy`, `make-enum`, `make-test`)
 - feat: add `--format=mermaid` output to `modulate:graph` and `--format=sarif` (SARIF 2.1.0) output to `modulate:check` and `modulate:lint`
 - feat: add circular dependency detection across modules, declarative `allowed_dependencies` policy matrix in `config/modulate.php`, and violation baseline support (`--generate-baseline`, `--baseline`, `--no-baseline`)
-- feat: add configurable `modulate.command` and `modulate.useAst` runner settings to the VS Code extension for Laravel Sail, Docker Compose, and custom PHP binaries
+- feat: add configurable `modulate.command` and `modulate.useAst` runner settings to `extensions/vscode-modulate` for Laravel Sail, Docker Compose, and custom PHP binaries
+- fix: deterministic contract loading and temporary PSR-4 autoloading in `modulate:health`
+- quality: validated with 76 Pest tests (438 assertions) and 6 VS Code extension tests
+
+---
+
+## [1.1.0] — 2026-11-30
+
 - feat: add `modulate:publish-stubs` command with `--force` support
 - feat: add `--json` output (with `column` and `fix` hints), `--ci` GitHub Actions annotations, and `MODULATE_CONFIG` override to `modulate:check` and `modulate:lint`
 - feat: upgrade `modulate:graph --format=html` to a self-contained interactive SVG dependency graph
@@ -20,7 +32,7 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - fix: auto-bind `ServiceInterface` in `modulate:make` stubs and wire `contracts_folder`, `controllers_structure`, `testing` (native Pest + Dusk stubs), and `e2e` config options
 - fix: eliminate `ViolationScanner` false positives (`Auth` self-exemption, module-scoped `config()` checks), add regex `DB::table()` detection, and honor custom namespaces
 - fix: guard optional `register()`/`boot()` hooks and `Shared` handling in `modulate:health`, expand `rename`/`move`/`delete` scanning across `app`, `config`, `routes`, `tests`, and `database`, and resolve `composer.json` PSR-4 mappings in `modulate:move`
-- docs: index all 15 documented packages in `docs/compatibility.md` for `modulate:doctor`, fix broken documentation links, and publish interactive GitHub Pages documentation
+- docs: index all 15 documented packages in `docs/compatibility.md` for `modulate:doctor`, fix broken documentation links, and publish 7-page interactive GitHub Pages documentation
 - ci: add Laravel 12 (`orchestra/testbench:^10.0`) and VS Code extension lint/test jobs to GitHub Actions
 
 ---
