@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
 use Modulate\Support\ModuleAnalyzer;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 class ArchitectureGovernanceTest extends TestCase
@@ -39,8 +40,7 @@ class ArchitectureGovernanceTest extends TestCase
             ->expectsOutputToContain('circular_dependency')
             ->assertExitCode(1);
 
-        $exit = Artisan::call('modulate:check', ['--json' => true]);
-        $decoded = json_decode(trim(Artisan::output()), true);
+        [$exit, $decoded] = $this->callJsonCommand('modulate:check');
         $this->assertSame(1, $exit);
         $this->assertSame('circular_dependency', $decoded['violations'][0]['type']);
         $this->assertStringContainsString('Alpha -> Beta -> Alpha', $decoded['violations'][0]['message']);
@@ -77,8 +77,7 @@ class ArchitectureGovernanceTest extends TestCase
             ->expectsOutputToContain('disallowed_dependency')
             ->assertExitCode(1);
 
-        $exit = Artisan::call('modulate:check', ['--json' => true]);
-        $decoded = json_decode(trim(Artisan::output()), true);
+        [$exit, $decoded] = $this->callJsonCommand('modulate:check');
         $this->assertSame(1, $exit);
         $this->assertSame('disallowed_dependency', $decoded['violations'][0]['type']);
         $this->assertStringContainsString('Module [Billing] is not allowed to depend on [Auth]', $decoded['violations'][0]['message']);
@@ -130,8 +129,7 @@ class ExtraService
 PHP
         );
 
-        $exit = Artisan::call('modulate:lint', ['--json' => true]);
-        $decoded = json_decode(trim(Artisan::output()), true);
+        [$exit, $decoded] = $this->callJsonCommand('modulate:lint');
 
         $this->assertSame(1, $exit);
         $this->assertCount(1, $decoded['violations']);
@@ -179,6 +177,20 @@ PHP
 
         $this->files->put(app_path('Modules/Course/Models/Course.php'), "<?php\nnamespace App\\Modules\\Course\\Models;\nclass Course {}\n");
         $this->files->put(app_path('Modules/Billing/Services/LegacyService.php'), "<?php\nnamespace App\\Modules\\Billing\\Services;\nuse App\\Modules\\Course\\Models\\Course;\nclass LegacyService {}\n");
+    }
+
+    /**
+     * @return array{0: int, 1: array<string, mixed>}
+     */
+    private function callJsonCommand(string $command): array
+    {
+        $buffer = new BufferedOutput();
+        $exit = Artisan::call($command, ['--json' => true], $buffer);
+        $decoded = json_decode(trim($buffer->fetch()), true);
+
+        $this->assertIsArray($decoded);
+
+        return [$exit, $decoded];
     }
 
     private function cleanup(): void
