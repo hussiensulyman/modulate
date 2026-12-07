@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use Illuminate\Console\OutputStyle;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
 use Modulate\Support\ModuleAnalyzer;
@@ -184,6 +185,9 @@ PHP
      */
     private function callJsonCommand(string $command): array
     {
+        // Laravel 10's PendingCommand leaves OutputStyle bound to its mock after $this->artisan().
+        $this->app->offsetUnset(OutputStyle::class);
+
         $buffer = new BufferedOutput();
         $exit = Artisan::call($command, ['--json' => true], $buffer);
         $decoded = json_decode(trim($buffer->fetch()), true);
