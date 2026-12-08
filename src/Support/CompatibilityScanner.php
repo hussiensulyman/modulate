@@ -190,8 +190,8 @@ class CompatibilityScanner
     {
         return match ($this->normalizeStatus($status)) {
             'compatible' => '<fg=green>✓ Compatible</>',
-            'needs-setup' => '<fg=yellow>⚠ Needs Setup</>',
-            default => '<fg=red>❓ Unknown</>',
+            'needs-setup' => '<fg=yellow>! Needs Setup</>',
+            default => '<fg=red>? Unknown</>',
         };
     }
 }

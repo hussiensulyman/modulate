@@ -52,7 +52,7 @@ class DoctorCommandTest extends TestCase
         $this->assertSame(0, $exitCode);
         $this->assertStringContainsString('laravel/sanctum', $buffered);
         $this->assertStringContainsString("\e[33m", $buffered);
-        $this->assertStringContainsString('⚠ Needs Setup', $buffered);
+        $this->assertStringContainsString('! Needs Setup', $buffered);
     }
 
     public function test_doctor_outputs_json_when_json_flag_is_set(): void

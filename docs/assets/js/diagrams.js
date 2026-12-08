@@ -853,8 +853,8 @@ Contracts this module depends on (need HTTP clients):
       output: `+---------------------------+---------------+---------------------------------------------------+
 | Package                   | Status        | Action                                            |
 +---------------------------+---------------+---------------------------------------------------+
-| laravel/sanctum           | ⚠ Needs Setup | Add HasApiTokens to User model in Auth module     |
-| spatie/laravel-permission | ⚠ Needs Setup | Add HasRoles trait to Auth module User model      |
+| laravel/sanctum           | ! Needs Setup | Add HasApiTokens to User model in Auth module     |
+| spatie/laravel-permission | ! Needs Setup | Add HasRoles trait to Auth module User model      |
 +---------------------------+---------------+---------------------------------------------------+`,
     },
   ];

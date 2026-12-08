@@ -269,10 +269,10 @@ Use `php artisan modulate:doctor` to scan installed packages against known compa
 ### 1. Modules never touch each other's internals
 
 ```php
-// ❌ Never — direct cross-module model access
+// Avoid: direct cross-module model access
 $course = \App\Modules\Course\Models\Course::find($id);
 
-// ✅ Always — through a published contract
+// Good: depend on a published contract
 $course = app(CourseRepositoryInterface::class)->find($id);
 ```
 

@@ -192,7 +192,7 @@ class SubscriptionService
     public function activate(int $userId): void
     {
         // ...
-        $this->courseService->unlockAllFor($userId); // ❌ direct coupling
+        $this->courseService->unlockAllFor($userId); // Avoid: direct coupling
     }
 }
 
@@ -202,7 +202,7 @@ class SubscriptionService
     public function activate(int $userId): void
     {
         // ...
-        event(new SubscriptionActivated($userId)); // ✅ decoupled
+        event(new SubscriptionActivated($userId)); // Good: decoupled
     }
 }
 
