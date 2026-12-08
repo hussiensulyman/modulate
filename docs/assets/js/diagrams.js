@@ -1040,7 +1040,7 @@ php artisan modulate:check --use-ast`,
       ],
       filename: '.github/workflows/modulate.yml',
       code: `- name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.2.0
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.2.1
   with:
     working-directory: ./
     fail-on-violations: 'true'`,
@@ -1787,14 +1787,14 @@ php artisan modulate:check --use-ast`,
   const UPGRADE_PATHS = {
     'v11-to-v12': {
       badge: 'Zero breaking changes',
-      title: 'Upgrading from v1.1.x to v1.2.0',
+      title: 'Upgrading from v1.1.x to v1.2.x',
       desc: 'Full Laravel 12 support across PHP 8.2, 8.3, and 8.4 alongside all 27 Artisan commands, Mermaid/SARIF exports, and governance controls. Existing config/modulate.php files remain backward compatible.',
       bullets: [
         'Optionally add allowed_dependencies => [] to config/modulate.php to enforce per-module allowlist rules.',
         'Run modulate:check --generate-baseline if an existing app has legacy circular contract dependencies you want to resolve incrementally.',
         'Run modulate:publish-stubs --force if you want to refresh published stubs in stubs/modulate/.',
       ],
-      filename: 'Upgrade to v1.2.0',
+      filename: 'Upgrade to v1.2.x',
       code: `composer update hussiensulyman/modulate
 php artisan modulate:publish-stubs --force
 php artisan modulate:check --use-ast --generate-baseline
@@ -1807,7 +1807,7 @@ php artisan modulate:graph --format=mermaid`,
       bullets: [
         'No config key renames or removals were introduced in config/modulate.php.',
         'Update your Composer constraint to hussiensulyman/modulate:^1.0.',
-        'Verify your CI GitHub Action pin uses @v1.2.0 and run your test suite.',
+        'Verify your CI GitHub Action pin uses @v1.2.1 and run your test suite.',
       ],
       filename: 'Upgrade to v1.0.0',
       code: `composer require hussiensulyman/modulate:^1.0
@@ -1851,9 +1851,20 @@ php artisan modulate:check`,
 
   const RELEASES_DATA = [
     {
+      version: 'v1.2.1',
+      date: '2026-12-08',
+      badge: { label: 'Latest', cls: 'tag-emerald' },
+      entries: [
+        { type: 'chore', text: 'Enriched composer.json and extensions/vscode-modulate/package.json metadata for Packagist and VS Code Marketplace indexing.' },
+        { type: 'docs', text: 'Added PHPStan level 6 static analysis, Laravel Pint code formatting, and a dedicated Code Quality job to GitHub Actions alongside Actions v6.' },
+        { type: 'fix', text: 'Removed emoji markers from CLI status output and markdown/HTML documentation for cleaner terminal and CI logs.' },
+        { type: 'docs', text: 'Aligned roadmap milestones on docs/index.html so backward-compatible governance features appear under v1.2 and reserve v2.0 for breaking changes.' },
+      ],
+    },
+    {
       version: 'v1.2.0',
       date: '2026-12-07',
-      badge: { label: 'Latest', cls: 'tag-emerald' },
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
         { type: 'feat', text: 'Full Laravel 12 support verified in CI (PHP 8.2 / 8.3 / 8.4 x Laravel 10 / 11 / 12 + VS Code Extension).' },
         { type: 'feat', text: 'Added 9 granular module artifact generators: make-controller, make-model, make-dto, make-action, make-request, make-resource, make-policy, make-enum, and make-test.' },

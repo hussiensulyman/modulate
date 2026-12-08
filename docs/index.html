@@ -25,7 +25,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.2.0</span>
+        <span class="brand-version">v1.2.1</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -434,33 +434,34 @@ php artisan modulate:check --use-ast</code></pre>
           <div class="roadmap-row" data-roadmap-version="v1.2">
             <div class="roadmap-meta">
               <span class="roadmap-ver-badge ver-v12">v1.2 · Completed</span>
-              <span class="roadmap-theme">Generators, Mermaid &amp; SARIF</span>
-              <span class="roadmap-status">Shipped on main (76 Pest tests)</span>
+              <span class="roadmap-theme">Laravel 12, Generators &amp; Governance</span>
+              <span class="roadmap-status">Shipped in v1.2.0 / v1.2.1 (zero breaking changes)</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
-                <li><span class="roadmap-dot">✓</span><span>Shipped 9 scoped generators: <code>make-controller</code>, <code>make-model</code>, <code>make-dto</code>, <code>make-action</code>, <code>make-request</code>, <code>make-resource</code>, <code>make-policy</code>, <code>make-enum</code>, and <code>make-test</code>.</span></li>
-                <li><span class="roadmap-dot">✓</span><span>Shipped <code>--format=mermaid</code> in <code>modulate:graph</code> alongside interactive SVG HTML output.</span></li>
-                <li><span class="roadmap-dot">✓</span><span>Shipped SARIF 2.1 export (<code>--format=sarif</code>) for GitHub Code Scanning alongside <code>--ci</code> annotations.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped 9 scoped generators (<code>make-controller</code>, <code>make-model</code>, <code>make-dto</code>, <code>make-action</code>, <code>make-request</code>, <code>make-resource</code>, <code>make-policy</code>, <code>make-enum</code>, <code>make-test</code>) and full Laravel 12 CI support.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped <code>--format=mermaid</code> in <code>modulate:graph</code> and SARIF 2.1.0 (<code>--format=sarif</code>) in <code>modulate:check</code> and <code>modulate:lint</code>.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped DFS circular dependency detection, declarative <code>allowed_dependencies</code> module policies, and line-agnostic <code>modulate-baseline.json</code> baselines.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped configurable <code>modulate.command</code> and <code>modulate.useAst</code> VS Code extension settings plus PHPStan level 6 and Laravel Pint quality gates.</span></li>
               </ul>
-              <span class="roadmap-cmd">$ php artisan modulate:make-dto Course CourseData</span>
+              <span class="roadmap-cmd">$ php artisan modulate:check --use-ast --generate-baseline</span>
             </div>
           </div>
 
           <div class="roadmap-row" data-roadmap-version="v2.0">
             <div class="roadmap-meta">
-              <span class="roadmap-ver-badge ver-v20">v2.0 · Completed</span>
-              <span class="roadmap-theme">Architecture Governance</span>
-              <span class="roadmap-status">Shipped on main (31 / 31 items done)</span>
+              <span class="roadmap-ver-badge ver-v20">v2.0 · Planned</span>
+              <span class="roadmap-theme">Next Major (Breaking)</span>
+              <span class="roadmap-status">Reserved for breaking architecture upgrades</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
-                <li><span class="roadmap-dot">✓</span><span>Shipped DFS circular dependency detection across module contracts in <code>modulate:check</code> and <code>modulate:graph</code>.</span></li>
-                <li><span class="roadmap-dot">✓</span><span>Shipped declarative <code>allowed_dependencies</code> policy matrix per module in <code>config/modulate.php</code>.</span></li>
-                <li><span class="roadmap-dot">✓</span><span>Shipped legacy adoption baselines (<code>modulate-baseline.json</code>) via <code>--generate-baseline</code>, <code>--baseline=</code>, and <code>--no-baseline</code>.</span></li>
-                <li><span class="roadmap-dot">✓</span><span>Shipped configurable <code>modulate.command</code> and <code>modulate.useAst</code> settings for Sail and Docker in the VS Code extension.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Intra-module layer enforcement (such as blocking Controllers from importing Models directly when Actions or Repositories are required).</span></li>
+                <li><span class="roadmap-dot">→</span><span>Persistent AST file-hash cache for sub-second incremental scans on large enterprise monoliths.</span></li>
+                <li><span class="roadmap-dot">→</span><span>VS Code Quick Fix <code>CodeActionProvider</code> applying suggested Contract interface refactors inline.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Raising minimum PHP and Laravel constraints once Laravel 10 and 11 reach end-of-life.</span></li>
               </ul>
-              <span class="roadmap-cmd">$ php artisan modulate:check --generate-baseline</span>
+              <span class="roadmap-cmd">$ php artisan modulate:check --use-ast</span>
             </div>
           </div>
         </div>
@@ -471,7 +472,7 @@ php artisan modulate:check --use-ast</code></pre>
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.2.0</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.2.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

@@ -11,6 +11,15 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.2.1] — 2026-12-08
+
+- chore: enrich `composer.json` and `extensions/vscode-modulate/package.json` metadata for Packagist and VS Code Marketplace
+- quality: add PHPStan level 6 static analysis (`phpstan.neon.dist`), Laravel Pint (`pint.json`), and a dedicated `Code Quality` GitHub Actions job on Actions v6
+- fix: remove emoji markers from `CompatibilityScanner` CLI status output and documentation for clean terminal logs
+- docs: align roadmap milestones in `docs/index.html` and sync documentation badges to `v1.2.1`
+
+---
+
 ## [1.2.0] — 2026-12-07
 
 - feat: full Laravel 12 support verified in CI (`PHP 8.2 / 8.3 / 8.4` × `Laravel 10 / 11 / 12` + `VS Code Extension (Node 22)`)
