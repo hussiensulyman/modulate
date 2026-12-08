@@ -2463,6 +2463,15 @@ main {
   .tree-body {
     padding: 0.95rem 1rem;
     font-size: 0.78rem;
+    overflow-x: visible;
+  }
+
+  .code-window pre,
+  .code-window pre code,
+  .tree-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   .install-bar {
