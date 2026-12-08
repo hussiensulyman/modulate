@@ -37,17 +37,46 @@
     const nav = document.getElementById('site-nav');
     if (!toggle || !nav) return;
 
-    toggle.addEventListener('click', () => {
-      const isOpen = nav.classList.toggle('is-open');
-      toggle.setAttribute('aria-expanded', String(isOpen));
+    function setOpen(open) {
+      nav.classList.toggle('is-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.textContent = open ? 'Close' : 'Menu';
+    }
+
+    toggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setOpen(!nav.classList.contains('is-open'));
     });
 
     nav.addEventListener('click', (event) => {
       if (event.target.closest('a')) {
-        nav.classList.remove('is-open');
-        toggle.setAttribute('aria-expanded', 'false');
+        setOpen(false);
       }
     });
+
+    document.addEventListener('click', (event) => {
+      if (!nav.classList.contains('is-open')) return;
+      if (!event.target.closest('.site-header')) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && nav.classList.contains('is-open')) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+
+    const desktopMq = window.matchMedia('(min-width: 961px)');
+    const handleDesktopChange = (e) => {
+      if (e.matches && nav.classList.contains('is-open')) {
+        setOpen(false);
+      }
+    };
+    if (typeof desktopMq.addEventListener === 'function') {
+      desktopMq.addEventListener('change', handleDesktopChange);
+    }
   }
 
   function initScrollChrome() {
