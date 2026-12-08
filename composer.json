@@ -1,8 +1,30 @@
 {
   "name": "hussiensulyman/modulate",
   "description": "A modular monolith architecture toolkit for Laravel.",
+  "keywords": [
+    "laravel",
+    "modular-monolith",
+    "modules",
+    "architecture",
+    "static-analysis",
+    "ddd",
+    "linter",
+    "sarif"
+  ],
+  "homepage": "https://hussiensulyman.github.io/modulate/",
   "type": "library",
   "license": "MIT",
+  "authors": [
+    {
+      "name": "Hussien Sulyman",
+      "homepage": "https://github.com/hussiensulyman"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/hussiensulyman/modulate/issues",
+    "source": "https://github.com/hussiensulyman/modulate",
+    "docs": "https://hussiensulyman.github.io/modulate/"
+  },
   "require": {
     "php": "^8.2",
     "illuminate/support": "^10.0|^11.0|^12.0",

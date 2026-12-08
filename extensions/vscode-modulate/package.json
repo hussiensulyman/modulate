@@ -5,6 +5,22 @@
   "version": "0.1.0",
   "publisher": "hussiensulyman",
   "license": "MIT",
+  "homepage": "https://hussiensulyman.github.io/modulate/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hussiensulyman/modulate.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hussiensulyman/modulate/issues"
+  },
+  "keywords": [
+    "laravel",
+    "modular-monolith",
+    "modulate",
+    "architecture",
+    "linter",
+    "php"
+  ],
   "engines": {
     "vscode": "^1.80.0"
   },
