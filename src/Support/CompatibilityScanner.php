@@ -25,7 +25,7 @@ class CompatibilityScanner
 
         foreach ($this->extractFrontmatterBlocks($markdown) as $block) {
             $parsed = $this->parseSimpleYamlBlock($block);
-            if (! isset($parsed['package']) || ! is_string($parsed['package'])) {
+            if (! isset($parsed['package'])) {
                 continue;
             }
 
@@ -36,15 +36,9 @@ class CompatibilityScanner
 
             $entries[$package] = [
                 'package' => $package,
-                'status' => $this->normalizeStatus(isset($parsed['status']) && is_string($parsed['status'])
-                    ? $parsed['status']
-                    : 'unknown'),
-                'notes' => isset($parsed['notes']) && is_string($parsed['notes'])
-                    ? trim($parsed['notes'])
-                    : 'No additional notes.',
-                'action' => isset($parsed['action']) && is_string($parsed['action'])
-                    ? trim($parsed['action'])
-                    : '-',
+                'status' => $this->normalizeStatus($parsed['status'] ?? 'unknown'),
+                'notes' => isset($parsed['notes']) ? trim($parsed['notes']) : 'No additional notes.',
+                'action' => isset($parsed['action']) ? trim($parsed['action']) : '-',
             ];
         }
 
@@ -52,16 +46,15 @@ class CompatibilityScanner
     }
 
     /**
-     * @param array<int, string> $installed
-     * @param array<string, array{package: string, status: string, notes: string, action: string}> $compatibility
-     *
+     * @param  array<int, string>  $installed
+     * @param  array<string, array{package: string, status: string, notes: string, action: string}>  $compatibility
      * @return array<int, array{package: string, status: string, notes: string, action: string}>
      */
     public function checkInstalledPackages(array $installed, array $compatibility): array
     {
         $results = [];
-        $installed = array_values(array_unique(array_map(static function (mixed $package): string {
-            return strtolower(is_string($package) ? trim($package) : '');
+        $installed = array_values(array_unique(array_map(static function (string $package): string {
+            return strtolower(trim($package));
         }, $installed)));
 
         foreach ($installed as $package) {
@@ -95,7 +88,7 @@ class CompatibilityScanner
     }
 
     /**
-     * @param array<int, array{package: string, status: string, notes: string, action: string}> $results
+     * @param  array<int, array{package: string, status: string, notes: string, action: string}>  $results
      */
     public function renderTable(array $results): void
     {
@@ -142,7 +135,7 @@ class CompatibilityScanner
 
             if ($end < $count) {
                 $blockLines = array_slice($lines, $index + 1, $end - $index - 1);
-                $blocks[] = implode(PHP_EOL, array_map(static fn (mixed $line): string => is_string($line) ? $line : '', $blockLines));
+                $blocks[] = implode(PHP_EOL, $blockLines);
                 $index = $end + 1;
 
                 continue;
@@ -163,10 +156,6 @@ class CompatibilityScanner
         $lines = preg_split('/\R/', $block) ?: [];
 
         foreach ($lines as $line) {
-            if (! is_string($line)) {
-                continue;
-            }
-
             $line = trim($line);
             if ($line === '' || str_starts_with($line, '#')) {
                 continue;

@@ -16,7 +16,7 @@ class ViolationScannerTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->cleanupFixtures();
     }
 
@@ -32,7 +32,7 @@ class ViolationScannerTest extends TestCase
         config()->set('modulate.check_violations', true);
         $this->seedViolationFixtures();
 
-        $violations = (new ViolationScanner())->scan();
+        $violations = (new ViolationScanner)->scan();
         $types = array_column($violations, 'type');
 
         $this->assertContains('cross_module_import', $types);
@@ -69,7 +69,7 @@ class UnsafeService
 PHP
         );
 
-        $violations = (new ViolationScanner())->scan();
+        $violations = (new ViolationScanner)->scan();
 
         $this->assertNotEmpty($violations);
         $this->assertSame('forbidden_call', $violations[0]['type']);
@@ -79,7 +79,7 @@ PHP
     {
         config()->set('modulate.check_violations', false);
 
-        $this->assertSame([], (new ViolationScanner())->scan());
+        $this->assertSame([], (new ViolationScanner)->scan());
     }
 
     public function test_it_exempts_auth_facade_inside_auth_and_ignores_laravel_builtin_config_keys(): void
@@ -140,7 +140,7 @@ PHP
 
         // Regex mode
         config()->set('modulate.use_ast', false);
-        $regexViolations = (new ViolationScanner())->scan();
+        $regexViolations = (new ViolationScanner)->scan();
         $regexTypes = array_column($regexViolations, 'type');
 
         $this->assertNotContains('facade_bypass', $regexTypes);
@@ -150,7 +150,7 @@ PHP
 
         // AST mode
         config()->set('modulate.use_ast', true);
-        $astViolations = (new ViolationScanner())->scan();
+        $astViolations = (new ViolationScanner)->scan();
         $astTypes = array_column($astViolations, 'type');
 
         $this->assertNotContains('facade_bypass', $astTypes);
@@ -189,12 +189,12 @@ PHP
 
         try {
             config()->set('modulate.use_ast', false);
-            $regexViolations = (new ViolationScanner())->scan();
+            $regexViolations = (new ViolationScanner)->scan();
             $this->assertCount(1, $regexViolations);
             $this->assertSame('cross_module_import', $regexViolations[0]['type']);
 
             config()->set('modulate.use_ast', true);
-            $astViolations = (new ViolationScanner())->scan();
+            $astViolations = (new ViolationScanner)->scan();
             $this->assertCount(1, $astViolations);
             $this->assertSame('direct_model_import', $astViolations[0]['type']);
         } finally {

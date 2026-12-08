@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modulate\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Foundation\Application;
 use Symfony\Component\Finder\Finder;
 
 class ListCommand extends Command
@@ -26,7 +27,7 @@ class ListCommand extends Command
         $baseNamespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
         $configuredProviders = (array) config('modulate.providers', []);
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->directories()
             ->depth('== 0')
             ->in($modulesRoot)
@@ -47,7 +48,11 @@ class ListCommand extends Command
                 $status = 'Provider missing';
             } elseif (in_array($providerClass, $configuredProviders, true)) {
                 $status = 'Configured';
-            } elseif (class_exists($providerClass) && $this->laravel->providerIsLoaded($providerClass)) {
+            } elseif (
+                $this->laravel instanceof Application
+                && class_exists($providerClass)
+                && $this->laravel->providerIsLoaded($providerClass)
+            ) {
                 $status = 'Loaded';
             }
 
@@ -72,7 +77,7 @@ class ListCommand extends Command
             return [];
         }
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->name('*Interface.php')
             ->in($contractsPath)

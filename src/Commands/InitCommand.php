@@ -30,7 +30,7 @@ class InitCommand extends Command
     public function __construct()
     {
         parent::__construct();
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
     }
 
     public function handle(): int
@@ -182,7 +182,7 @@ PHP;
 
             $items = array_values(array_diff(scandir($path) ?: [], ['.', '..']));
             if ($items === []) {
-                $this->write($path.'/.gitkeep', "");
+                $this->write($path.'/.gitkeep', '');
                 $this->write($path.'/README.md', "This folder is intentionally kept for framework compatibility.\n");
             }
         }

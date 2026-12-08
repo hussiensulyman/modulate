@@ -15,7 +15,7 @@ class ManagementCommandsTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->cleanupFixtures();
         $this->seedFixtures();
     }

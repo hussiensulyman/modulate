@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 class CheckCommandAstTest extends TestCase
@@ -15,7 +16,7 @@ class CheckCommandAstTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->cleanupFixtures();
     }
 
@@ -63,12 +64,12 @@ class CheckCommandAstTest extends TestCase
         config()->set('modulate.use_ast', true);
         $this->seedAstOnlyViolationFixtures();
 
-        $exitCode = \Illuminate\Support\Facades\Artisan::call('modulate:check', [
+        $exitCode = Artisan::call('modulate:check', [
             '--use-ast' => true,
             '--json' => true,
         ]);
 
-        $output = trim(\Illuminate\Support\Facades\Artisan::output());
+        $output = trim(Artisan::output());
         $decoded = json_decode($output, true);
 
         $this->assertSame(1, $exitCode);
@@ -85,8 +86,8 @@ class CheckCommandAstTest extends TestCase
     {
         config()->set('modulate.check_violations', true);
 
-        $exitCode = \Illuminate\Support\Facades\Artisan::call('modulate:check', ['--json' => true]);
-        $decoded = json_decode(trim(\Illuminate\Support\Facades\Artisan::output()), true);
+        $exitCode = Artisan::call('modulate:check', ['--json' => true]);
+        $decoded = json_decode(trim(Artisan::output()), true);
 
         $this->assertSame(0, $exitCode);
         $this->assertSame(['violations' => []], $decoded);
@@ -98,12 +99,12 @@ class CheckCommandAstTest extends TestCase
         config()->set('modulate.use_ast', true);
         $this->seedAstOnlyViolationFixtures();
 
-        $exitCode = \Illuminate\Support\Facades\Artisan::call('modulate:lint', [
+        $exitCode = Artisan::call('modulate:lint', [
             '--use-ast' => true,
             '--format' => 'sarif',
         ]);
 
-        $decoded = json_decode(trim(\Illuminate\Support\Facades\Artisan::output()), true);
+        $decoded = json_decode(trim(Artisan::output()), true);
 
         $this->assertSame(1, $exitCode);
         $this->assertIsArray($decoded);

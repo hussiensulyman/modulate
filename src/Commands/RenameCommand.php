@@ -67,7 +67,7 @@ class RenameCommand extends Command
 
         $this->applyRewrites($filesToRewrite, $replacementMap);
 
-        $filesystem = new Filesystem();
+        $filesystem = new Filesystem;
         if (! $filesystem->moveDirectory($sourcePath, $targetPath)) {
             $this->components->error('Unable to move renamed module directory.');
 
@@ -107,7 +107,7 @@ class RenameCommand extends Command
             return [[], $replacements];
         }
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->name('*.php')
             ->in($searchRoots);
@@ -144,12 +144,12 @@ class RenameCommand extends Command
     }
 
     /**
-     * @param array<int, string> $files
-     * @param array<string, string> $replacementMap
+     * @param  array<int, string>  $files
+     * @param  array<string, string>  $replacementMap
      */
     private function applyRewrites(array $files, array $replacementMap): void
     {
-        $filesystem = new Filesystem();
+        $filesystem = new Filesystem;
 
         foreach ($files as $path) {
             $content = (string) $filesystem->get($path);

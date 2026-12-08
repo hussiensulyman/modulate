@@ -1,0 +1,9 @@
+parameters:
+    level: 6
+    paths:
+        - src
+    reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        # optimizes() was introduced in Laravel 11; runtime check preserves Laravel 10 compatibility.
+        - identifier: function.alreadyNarrowedType
+          path: src/ModulateServiceProvider.php

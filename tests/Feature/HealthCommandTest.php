@@ -15,7 +15,7 @@ class HealthCommandTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->files->deleteDirectory(app_path('Modules'));
 
         $this->seedHealthyModule();

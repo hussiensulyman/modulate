@@ -19,7 +19,7 @@ class ModuleAnalyzer
             return [];
         }
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->directories()
             ->depth('== 0')
             ->in($modulesRoot)
@@ -76,7 +76,7 @@ class ModuleAnalyzer
             return [];
         }
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->name('*Interface.php')
             ->in($contractsPath)
@@ -203,11 +203,11 @@ class ModuleAnalyzer
     }
 
     /**
-     * @param array<int, string> $path
-     * @param array<string, bool> $visitedOnPath
-     * @param array<string, array<int, string>> $adjacency
-     * @param array<int, array<int, string>> $cycles
-     * @param array<string, bool> $seenCycles
+     * @param  array<int, string>  $path
+     * @param  array<string, bool>  $visitedOnPath
+     * @param  array<string, array<int, string>>  $adjacency
+     * @param  array<int, array<int, string>>  $cycles
+     * @param  array<string, bool>  $seenCycles
      */
     private function dfsCycles(
         string $start,
@@ -245,8 +245,7 @@ class ModuleAnalyzer
     /**
      * Rotate cycle so lexicographically smallest module appears first and close the loop.
      *
-     * @param array<int, string> $nodes
-     *
+     * @param  array<int, string>  $nodes
      * @return array<int, string>
      */
     private function canonicalizeCycle(array $nodes): array
@@ -276,7 +275,7 @@ class ModuleAnalyzer
             return [];
         }
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->name('*Interface.php')
             ->in($contractsPath)
@@ -320,7 +319,7 @@ class ModuleAnalyzer
             return [];
         }
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->name('*.php')
             ->in($migrationsPath)
@@ -397,7 +396,7 @@ class ModuleAnalyzer
             return [];
         }
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->name('*.php')
             ->in($path);
@@ -454,7 +453,7 @@ class ModuleAnalyzer
     }
 
     /**
-     * @param array<string, string> $imports
+     * @param  array<string, string>  $imports
      */
     private function resolveClassName(string $className, string $namespace, array $imports): string
     {

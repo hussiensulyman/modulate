@@ -18,7 +18,7 @@ class ExtractCommand extends Command
     public function handle(): int
     {
         $module = Str::studly((string) $this->argument('name'));
-        $analyzer = new ModuleAnalyzer();
+        $analyzer = new ModuleAnalyzer;
         $modulePath = $analyzer->modulePath($module);
 
         if (! is_dir($modulePath)) {
@@ -44,6 +44,7 @@ class ExtractCommand extends Command
             foreach ($contracts as $interface => $methods) {
                 if ($methods === []) {
                     $this->line(sprintf('  [ ] %s (add explicit method signatures)', $interface));
+
                     continue;
                 }
 

@@ -31,7 +31,7 @@ action: "-"
 ---
 MD;
 
-        $scanner = new CompatibilityScanner();
+        $scanner = new CompatibilityScanner;
         $parsed = $scanner->parseCompatibilityList($markdown);
 
         $this->assertArrayHasKey('laravel/sanctum', $parsed);
@@ -50,7 +50,7 @@ MD;
     {
         $markdown = "# Compatibility\n\n---\n\n## Section title\n\n---\n";
 
-        $scanner = new CompatibilityScanner();
+        $scanner = new CompatibilityScanner;
         $parsed = $scanner->parseCompatibilityList($markdown);
 
         $this->assertEmpty($parsed);
@@ -58,7 +58,7 @@ MD;
 
     public function test_check_installed_packages_maps_known_and_unknown_statuses(): void
     {
-        $scanner = new CompatibilityScanner();
+        $scanner = new CompatibilityScanner;
 
         $compatibility = [
             'laravel/sanctum' => [
@@ -85,7 +85,7 @@ MD;
 
     public function test_check_installed_packages_returns_ok_for_compatible_status(): void
     {
-        $scanner = new CompatibilityScanner();
+        $scanner = new CompatibilityScanner;
 
         $compatibility = [
             'laravel/horizon' => [
@@ -104,7 +104,7 @@ MD;
 
     public function test_check_installed_packages_returns_sorted_results(): void
     {
-        $scanner = new CompatibilityScanner();
+        $scanner = new CompatibilityScanner;
 
         $results = $scanner->checkInstalledPackages(
             ['vendor/z-package', 'vendor/a-package', 'vendor/m-package'],
@@ -117,7 +117,7 @@ MD;
 
     public function test_bundled_compatibility_markdown_indexes_all_fifteen_packages(): void
     {
-        $scanner = new CompatibilityScanner();
+        $scanner = new CompatibilityScanner;
         $markdown = (string) file_get_contents(dirname(__DIR__, 2).'/docs/compatibility.md');
         $parsed = $scanner->parseCompatibilityList($markdown);
 

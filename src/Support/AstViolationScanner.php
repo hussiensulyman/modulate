@@ -20,7 +20,7 @@ use Symfony\Component\Finder\Finder;
 class AstViolationScanner
 {
     /**
-     * @var array<int, array{type: string, file: string, line: int, message: string}>
+     * @var array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
      */
     private array $violations = [];
 
@@ -40,7 +40,7 @@ class AstViolationScanner
     private array $warnings = [];
 
     /**
-     * @return array<int, array{type: string, file: string, line: int, message: string}>
+     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
      */
     public function scan(string $modulesRoot): array
     {
@@ -58,10 +58,10 @@ class AstViolationScanner
         }
 
         $moduleNames = $this->discoverModuleNames($modulesRoot);
-        $parser = (new ParserFactory())->createForHostVersion();
-        $finder = new NodeFinder();
+        $parser = (new ParserFactory)->createForHostVersion();
+        $finder = new NodeFinder;
 
-        $files = (new Finder())
+        $files = (new Finder)
             ->files()
             ->name('*.php')
             ->in($modulesRoot);
@@ -88,7 +88,7 @@ class AstViolationScanner
             }
 
             try {
-                $traverser = new NodeTraverser(new NameResolver());
+                $traverser = new NodeTraverser(new NameResolver);
                 $resolvedAst = $traverser->traverse($ast);
             } catch (\Throwable $error) {
                 $this->recordFailure($path, sprintf('Name resolution failed: %s', $error->getMessage()));
@@ -122,7 +122,7 @@ class AstViolationScanner
     }
 
     /**
-     * @param array<int, Node> $ast
+     * @param  array<int, Node>  $ast
      */
     private function scanUseStatements(NodeFinder $finder, array $ast, string $path, string $currentModule): void
     {
@@ -137,7 +137,7 @@ class AstViolationScanner
                 $this->registerCrossModuleReference(
                     $this->normalizeName((string) $use->name),
                     $path,
-                    $use->getStartLine() ?: $useStatement->getStartLine(),
+                    $use->getStartLine() > 0 ? $use->getStartLine() : $useStatement->getStartLine(),
                     $currentModule
                 );
             }
@@ -160,7 +160,7 @@ class AstViolationScanner
                 $this->registerCrossModuleReference(
                     $this->normalizeName((string) $name),
                     $path,
-                    $use->getStartLine() ?: $groupUse->getStartLine(),
+                    $use->getStartLine() > 0 ? $use->getStartLine() : $groupUse->getStartLine(),
                     $currentModule
                 );
             }
@@ -168,7 +168,7 @@ class AstViolationScanner
     }
 
     /**
-     * @param array<int, Node> $ast
+     * @param  array<int, Node>  $ast
      */
     private function scanClassReferences(NodeFinder $finder, array $ast, string $path, string $currentModule): void
     {
@@ -188,8 +188,8 @@ class AstViolationScanner
     }
 
     /**
-     * @param array<int, Node> $ast
-     * @param array<int, string> $moduleNames
+     * @param  array<int, Node>  $ast
+     * @param  array<int, string>  $moduleNames
      */
     private function scanStaticCalls(NodeFinder $finder, array $ast, string $path, string $currentModule, array $moduleNames): void
     {
@@ -243,8 +243,8 @@ class AstViolationScanner
     }
 
     /**
-     * @param array<int, Node> $ast
-     * @param array<int, string> $moduleNames
+     * @param  array<int, Node>  $ast
+     * @param  array<int, string>  $moduleNames
      */
     private function scanFunctionCalls(NodeFinder $finder, array $ast, string $path, string $currentModule, array $moduleNames): void
     {
@@ -357,14 +357,14 @@ class AstViolationScanner
         }
 
         $contractsFolder = trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
-        if (($segments[1] ?? '') === $contractsFolder) {
+        if ($segments[1] === $contractsFolder) {
             return null;
         }
 
         $kind = 'other';
-        if (($segments[1] ?? '') === 'Models') {
+        if ($segments[1] === 'Models') {
             $kind = 'model';
-        } elseif (($segments[1] ?? '') === 'Services') {
+        } elseif ($segments[1] === 'Services') {
             $kind = 'service';
         }
 
@@ -419,7 +419,7 @@ class AstViolationScanner
      */
     private function discoverModuleNames(string $modulesRoot): array
     {
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->directories()
             ->depth('== 0')
             ->in($modulesRoot);
@@ -437,7 +437,7 @@ class AstViolationScanner
         $relative = ltrim(str_replace($modulesRoot, '', $path), DIRECTORY_SEPARATOR);
         $segments = explode(DIRECTORY_SEPARATOR, $relative);
 
-        return $segments[0] ?? '';
+        return $segments[0];
     }
 
     private function normalizeName(string $name): string
@@ -508,7 +508,7 @@ class AstViolationScanner
     }
 
     /**
-     * @param array<int, string> $moduleNames
+     * @param  array<int, string>  $moduleNames
      */
     private function moduleFromTableName(string $table, array $moduleNames): ?string
     {
@@ -529,7 +529,7 @@ class AstViolationScanner
     }
 
     /**
-     * @param array<int, string> $moduleNames
+     * @param  array<int, string>  $moduleNames
      */
     private function moduleFromConfigPrefix(string $prefix, array $moduleNames): ?string
     {

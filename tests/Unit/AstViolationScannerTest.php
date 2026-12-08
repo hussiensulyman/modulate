@@ -17,7 +17,7 @@ class AstViolationScannerTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->cleanupFixtures();
     }
 
@@ -35,13 +35,13 @@ class AstViolationScannerTest extends TestCase
 
         $this->seedAstOnlyViolationFixtures();
 
-        $regexViolations = (new ViolationScanner())->scan();
+        $regexViolations = (new ViolationScanner)->scan();
         $regexTypes = array_column($regexViolations, 'type');
 
         $this->assertNotContains('direct_model_import', $regexTypes);
         $this->assertNotContains('cross_module_db_query', $regexTypes);
 
-        $astViolations = (new AstViolationScanner())->scan(app_path('Modules'));
+        $astViolations = (new AstViolationScanner)->scan(app_path('Modules'));
         $astTypes = array_column($astViolations, 'type');
 
         $this->assertContains('direct_model_import', $astTypes);

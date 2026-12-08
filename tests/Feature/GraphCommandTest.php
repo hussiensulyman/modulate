@@ -15,7 +15,7 @@ class GraphCommandTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->files->deleteDirectory(app_path('Modules'));
 
         $this->seedGraphFixtures();

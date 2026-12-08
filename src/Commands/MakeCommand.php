@@ -338,6 +338,6 @@ class MakeCommand extends Command
                 'ClassName' => '',
             ]
         );
-        $this->files()->put($path.'/.gitkeep', "");
+        $this->files()->put($path.'/.gitkeep', '');
     }
 }

@@ -14,7 +14,7 @@ trait InteractsWithModuleStubs
 
     protected function files(): Filesystem
     {
-        return $this->files ??= new Filesystem();
+        return $this->files ??= new Filesystem;
     }
 
     protected function moduleName(string $value): string
@@ -54,7 +54,7 @@ trait InteractsWithModuleStubs
     }
 
     /**
-     * @param array<string, string> $replacements
+     * @param  array<string, string>  $replacements
      */
     protected function writeFromStub(string $stubRelativePath, string $targetPath, array $replacements): void
     {

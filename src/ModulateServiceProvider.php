@@ -66,7 +66,7 @@ class ModulateServiceProvider extends ServiceProvider
 
         $baseNamespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->depth('== 1')
             ->name('*ServiceProvider.php')
@@ -88,7 +88,7 @@ class ModulateServiceProvider extends ServiceProvider
             return;
         }
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->name('*Command.php')
             ->in($commandsPath);

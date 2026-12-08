@@ -15,7 +15,7 @@ class MakeArtifactCommandsTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->files->deleteDirectory(app_path('Modules'));
         $this->files->deleteDirectory(base_path('tests/E2E'));
         $this->artisan('modulate:make', ['name' => 'Course'])->assertExitCode(0);

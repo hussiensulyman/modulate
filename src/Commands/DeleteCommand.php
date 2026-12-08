@@ -65,7 +65,7 @@ class DeleteCommand extends Command
             return self::FAILURE;
         }
 
-        (new Filesystem())->deleteDirectory($path);
+        (new Filesystem)->deleteDirectory($path);
         $this->components->info(sprintf('Module [%s] deleted.', $module));
 
         return self::SUCCESS;
@@ -85,7 +85,7 @@ class DeleteCommand extends Command
             return [];
         }
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->name('*.php')
             ->in($searchRoots);

@@ -17,7 +17,7 @@ class GraphCommand extends Command
     public function handle(): int
     {
         $format = strtolower((string) $this->option('format'));
-        $analyzer = new ModuleAnalyzer();
+        $analyzer = new ModuleAnalyzer;
         $modules = $analyzer->discoverModules();
 
         if ($modules === []) {
@@ -46,8 +46,8 @@ class GraphCommand extends Command
     }
 
     /**
-     * @param array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}> $graph
-     * @param array<int, array<int, string>> $cycles
+     * @param  array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}>  $graph
+     * @param  array<int, array<int, string>>  $cycles
      */
     private function renderAscii(array $graph, array $cycles = []): int
     {
@@ -102,8 +102,8 @@ class GraphCommand extends Command
     }
 
     /**
-     * @param array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}> $graph
-     * @param array<int, array<int, string>> $cycles
+     * @param  array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}>  $graph
+     * @param  array<int, array<int, string>>  $cycles
      */
     private function renderDot(array $graph, array $cycles = []): int
     {
@@ -160,7 +160,7 @@ class GraphCommand extends Command
     }
 
     /**
-     * @param array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}> $graph
+     * @param  array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}>  $graph
      */
     private function renderHtml(array $graph): int
     {
@@ -381,8 +381,8 @@ HTML;
     }
 
     /**
-     * @param array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}> $graph
-     * @param array<int, array<int, string>> $cycles
+     * @param  array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}>  $graph
+     * @param  array<int, array<int, string>>  $cycles
      */
     private function renderMermaid(array $graph, array $cycles = []): int
     {

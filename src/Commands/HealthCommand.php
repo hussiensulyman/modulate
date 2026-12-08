@@ -17,7 +17,7 @@ class HealthCommand extends Command
 
     public function handle(): int
     {
-        $analyzer = new ModuleAnalyzer();
+        $analyzer = new ModuleAnalyzer;
         $modules = $analyzer->discoverModules();
 
         if ($modules === []) {
@@ -102,8 +102,8 @@ class HealthCommand extends Command
                 $fqcn = $analyzer->moduleNamespace($module).'\\'.$contractsFolder.'\\'.$contract;
 
                 if (
-                    ! str_contains($providerContent ?? '', $contract.'::class')
-                    && ! str_contains($providerContent ?? '', '\\'.$contractsFolder.'\\'.$contract)
+                    ! str_contains($providerContent, $contract.'::class')
+                    && ! str_contains($providerContent, '\\'.$contractsFolder.'\\'.$contract)
                 ) {
                     $bindingOk = false;
                     break;
@@ -180,7 +180,7 @@ class HealthCommand extends Command
     }
 
     /**
-     * @param array<int, string> $routeFiles
+     * @param  array<int, string>  $routeFiles
      */
     private function routesLoadSafely(array $routeFiles): bool
     {
@@ -225,7 +225,7 @@ class HealthCommand extends Command
             $contractsPath = $modulePath.'/'.$contractsFolder;
 
             if (is_dir($contractsPath)) {
-                $contractFinder = (new Finder())
+                $contractFinder = (new Finder)
                     ->files()
                     ->name('*.php')
                     ->in($contractsPath)
@@ -236,7 +236,7 @@ class HealthCommand extends Command
                 }
             }
 
-            $finder = (new Finder())
+            $finder = (new Finder)
                 ->files()
                 ->name('*.php')
                 ->in($modulePath)

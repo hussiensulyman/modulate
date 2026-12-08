@@ -9,14 +9,12 @@ use Symfony\Component\Finder\Finder;
 
 class StubPublisher
 {
-    public function __construct(private readonly Filesystem $files = new Filesystem())
-    {
-    }
+    public function __construct(private readonly Filesystem $files = new Filesystem) {}
 
     /**
      * Publish package stubs into the application's stubs/modulate directory.
      *
-     * @param array<string, string> $replacements
+     * @param  array<string, string>  $replacements
      */
     public function publishPackageStubs(array $replacements = [], ?string $destination = null): void
     {
@@ -29,7 +27,7 @@ class StubPublisher
     /**
      * Publish a source stub directory to a destination directory with replacement tokens.
      *
-     * @param array<string, string> $replacements
+     * @param  array<string, string>  $replacements
      */
     public function publishDirectory(string $source, string $destination, array $replacements = []): void
     {
@@ -39,7 +37,7 @@ class StubPublisher
 
         $this->files->ensureDirectoryExists($destination);
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->in($source);
 
@@ -57,7 +55,7 @@ class StubPublisher
     /**
      * Replace known placeholders in a stub content string.
      *
-     * @param array<string, string> $replacements
+     * @param  array<string, string>  $replacements
      */
     public static function replacePlaceholders(string $content, array $replacements): string
     {

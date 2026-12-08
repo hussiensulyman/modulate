@@ -21,7 +21,7 @@ class InitCommandTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
 
         $this->backupFile(base_path('routes/web.php'));
         $this->backupFile(base_path('routes/api.php'));
@@ -57,6 +57,7 @@ class InitCommandTest extends TestCase
         foreach ($this->backups as $path => $content) {
             if ($content === null) {
                 @unlink($path);
+
                 continue;
             }
 
@@ -178,7 +179,7 @@ class InitCommandTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $options
+     * @param  array<string, mixed>  $options
      */
     private function runInit(array $options = []): int
     {

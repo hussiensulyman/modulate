@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modulate\Commands;
 
+use Composer\InstalledVersions;
 use Illuminate\Console\Command;
 use Modulate\Support\CompatibilityScanner;
 
@@ -70,7 +71,7 @@ class DoctorCommand extends Command
         $override = $this->option('installed');
 
         if (! is_string($override) && ! is_array($override)) {
-            $rawOption = $this->input?->getParameterOption('--installed', null, true);
+            $rawOption = $this->input->getParameterOption('--installed', null, true);
             if (is_string($rawOption) || is_array($rawOption)) {
                 $override = $rawOption;
             }
@@ -91,9 +92,9 @@ class DoctorCommand extends Command
             ))));
         }
 
-        if (class_exists(\Composer\InstalledVersions::class)) {
+        if (class_exists(InstalledVersions::class)) {
             /** @var array<int, string> $packages */
-            $packages = \Composer\InstalledVersions::getInstalledPackages();
+            $packages = InstalledVersions::getInstalledPackages();
 
             return array_values(array_unique(array_map('strtolower', $packages)));
         }

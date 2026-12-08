@@ -24,7 +24,7 @@ class InstallCommand extends Command
         });
 
         $this->components->info('Modulate successfully installed!');
-            $this->line('');
+        $this->line('');
         $this->components->bulletList([
             'Config published to: <info>config/modulate.php</info>',
             'Stubs published to: <info>stubs/modulate/</info>',
@@ -34,6 +34,9 @@ class InstallCommand extends Command
         return 0;
     }
 
+    /**
+     * @return array<int, array{0: string, 1: string|null, 2: int, 3: string}>
+     */
     protected function getOptions(): array
     {
         return [

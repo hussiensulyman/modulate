@@ -19,7 +19,7 @@ class DoctorCommandTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->fixturePath = base_path('tests/Fixtures/compatibility-doctor-test.md');
         $this->files->ensureDirectoryExists(base_path('tests/Fixtures'));
 

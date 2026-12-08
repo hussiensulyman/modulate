@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Modulate\ModulateServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
@@ -72,7 +73,7 @@ class TestCase extends Orchestra
         return parent::artisan($command, $parameters);
     }
 
-    public function be(\Illuminate\Contracts\Auth\Authenticatable $user, $driver = null)
+    public function be(Authenticatable $user, $driver = null)
     {
         return parent::be($user, $driver);
     }

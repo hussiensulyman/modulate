@@ -39,7 +39,7 @@ class StubPublisherTest extends TestCase
             "Class: {{ ClassName }}\nModule: {{ ModuleName }}\nNamespace: {{ ModuleNamespace }}"
         );
 
-        $publisher = new StubPublisher();
+        $publisher = new StubPublisher;
         $publisher->publishDirectory($source, $destination, [
             'ModuleName' => 'Billing',
             'ModuleNameLower' => 'billing',

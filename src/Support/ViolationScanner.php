@@ -53,8 +53,7 @@ class ViolationScanner
     }
 
     /**
-     * @param array<int, array{type: string, pattern: string, message: string}> $patterns
-     *
+     * @param  array<int, array{type: string, pattern: string, message: string}>  $patterns
      * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>|null
      */
     protected function scanWithAst(string $modulesRoot, array $patterns): ?array
@@ -93,13 +92,12 @@ class ViolationScanner
 
     protected function createAstScanner(): AstViolationScanner
     {
-        return new AstViolationScanner();
+        return new AstViolationScanner;
     }
 
     /**
-     * @param array<int, array{type: string, pattern: string, message: string}> $patterns
-     * @param array<int, string> $onlyFiles
-     *
+     * @param  array<int, array{type: string, pattern: string, message: string}>  $patterns
+     * @param  array<int, string>  $onlyFiles
      * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
      */
     private function scanWithRegex(string $modulesRoot, array $patterns, array $onlyFiles = []): array
@@ -108,7 +106,7 @@ class ViolationScanner
         $restrictTo = $this->buildPathIndex($onlyFiles);
         $moduleNames = $this->discoverModuleNames($modulesRoot);
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->name('*.php')
             ->in($modulesRoot);
@@ -151,8 +149,6 @@ class ViolationScanner
     }
 
     /**
-     * @param mixed $configuration
-     *
      * @return array<int, array{type: string, pattern: string, message: string}>
      */
     private function resolvePatterns(mixed $configuration): array
@@ -238,7 +234,7 @@ class ViolationScanner
     }
 
     /**
-     * @param array<int, string> $moduleNames
+     * @param  array<int, string>  $moduleNames
      */
     private function shouldSkipMatch(string $type, string $currentModule, string $match, array $moduleNames): bool
     {
@@ -276,7 +272,7 @@ class ViolationScanner
     }
 
     /**
-     * @param array<int, string> $moduleNames
+     * @param  array<int, string>  $moduleNames
      */
     private function shouldSkipCrossModuleConfig(string $currentModule, string $match, array $moduleNames): bool
     {
@@ -295,7 +291,7 @@ class ViolationScanner
     }
 
     /**
-     * @param array<int, string> $moduleNames
+     * @param  array<int, string>  $moduleNames
      */
     private function shouldSkipCrossModuleDbQuery(string $currentModule, string $match, array $moduleNames): bool
     {
@@ -315,7 +311,7 @@ class ViolationScanner
     }
 
     /**
-     * @param array<int, string> $moduleNames
+     * @param  array<int, string>  $moduleNames
      */
     private function moduleFromConfigPrefix(string $prefix, array $moduleNames): ?string
     {
@@ -332,7 +328,7 @@ class ViolationScanner
     }
 
     /**
-     * @param array<int, string> $moduleNames
+     * @param  array<int, string>  $moduleNames
      */
     private function moduleFromTableName(string $table, array $moduleNames): ?string
     {
@@ -357,7 +353,7 @@ class ViolationScanner
      */
     private function discoverModuleNames(string $modulesRoot): array
     {
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->directories()
             ->depth('== 0')
             ->in($modulesRoot);
@@ -392,7 +388,7 @@ class ViolationScanner
         $relative = ltrim(str_replace($modulesRoot, '', $path), DIRECTORY_SEPARATOR);
         $segments = explode(DIRECTORY_SEPARATOR, $relative);
 
-        return $segments[0] ?? '';
+        return $segments[0];
     }
 
     private function lineNumberForOffset(string $content, int $offset): int
@@ -425,8 +421,7 @@ class ViolationScanner
     }
 
     /**
-     * @param array<int, string> $paths
-     *
+     * @param  array<int, string>  $paths
      * @return array<string, true>
      */
     private function buildPathIndex(array $paths): array
@@ -455,7 +450,7 @@ class ViolationScanner
         $violations = [];
         $contractsFolder = $this->contractsFolder();
 
-        $moduleFinder = (new Finder())
+        $moduleFinder = (new Finder)
             ->directories()
             ->depth('== 0')
             ->in($modulesRoot);
@@ -471,7 +466,7 @@ class ViolationScanner
 
             $providerContent = (string) file_get_contents($providerPath);
 
-            $contractFinder = (new Finder())
+            $contractFinder = (new Finder)
                 ->files()
                 ->name('*Interface.php')
                 ->in($contractsDir);
@@ -515,7 +510,7 @@ class ViolationScanner
      */
     private function findCircularDependencies(): array
     {
-        $analyzer = new ModuleAnalyzer();
+        $analyzer = new ModuleAnalyzer;
         $cycles = $analyzer->detectCircularDependencies();
         $violations = [];
 
@@ -563,7 +558,7 @@ class ViolationScanner
             return [];
         }
 
-        $analyzer = new ModuleAnalyzer();
+        $analyzer = new ModuleAnalyzer;
         $violations = [];
 
         foreach ($analyzer->discoverModules() as $module) {

@@ -75,7 +75,7 @@ class MoveCommand extends Command
 
         $this->applyRewrites($rewriteFiles, $replacements);
 
-        $filesystem = new Filesystem();
+        $filesystem = new Filesystem;
         $filesystem->ensureDirectoryExists(dirname($targetPath));
 
         if (! $filesystem->moveDirectory($sourcePath, $targetPath)) {
@@ -90,8 +90,7 @@ class MoveCommand extends Command
     }
 
     /**
-     * @param array<string, string> $replacements
-     *
+     * @param  array<string, string>  $replacements
      * @return array<int, string>
      */
     private function filesNeedingRewrite(array $replacements): array
@@ -103,7 +102,7 @@ class MoveCommand extends Command
             return [];
         }
 
-        $finder = (new Finder())
+        $finder = (new Finder)
             ->files()
             ->name('*.php')
             ->in($searchRoots);
@@ -140,12 +139,12 @@ class MoveCommand extends Command
     }
 
     /**
-     * @param array<int, string> $files
-     * @param array<string, string> $replacements
+     * @param  array<int, string>  $files
+     * @param  array<string, string>  $replacements
      */
     private function applyRewrites(array $files, array $replacements): void
     {
-        $filesystem = new Filesystem();
+        $filesystem = new Filesystem;
 
         foreach ($files as $path) {
             $content = (string) $filesystem->get($path);

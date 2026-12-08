@@ -15,7 +15,7 @@ class MakeSubCommandsTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->files->deleteDirectory(app_path('Modules/Course'));
         $this->files->deleteDirectory(base_path('tests/E2E'));
 

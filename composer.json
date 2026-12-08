@@ -32,8 +32,10 @@
     "symfony/finder": "^6.0|^7.0"
   },
   "require-dev": {
+    "laravel/pint": "^1.18",
     "orchestra/testbench": "^8.0|^9.0|^10.0",
-    "pestphp/pest": "^2.0|^3.0"
+    "pestphp/pest": "^2.0|^3.0",
+    "phpstan/phpstan": "^2.0"
   },
   "autoload": {
     "psr-4": {
@@ -55,6 +57,9 @@
     }
   },
   "scripts": {
+    "analyse": "phpstan analyse --memory-limit=512M",
+    "format": "pint",
+    "format:check": "pint --test",
     "test": "pest",
     "coverage:check": "php -r \"if (!extension_loaded('xdebug') && !extension_loaded('pcov')) {fwrite(STDERR, 'No code coverage driver loaded. Install/enable Xdebug or PCOV.'.PHP_EOL); exit(1);} echo 'Coverage driver available.'.PHP_EOL;\"",
     "test:ci": "pest --coverage-clover=coverage.xml",

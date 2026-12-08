@@ -15,7 +15,7 @@ class MakeCommandTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->cleanupModules();
         $this->files->deleteDirectory(base_path('tests/E2E'));
     }

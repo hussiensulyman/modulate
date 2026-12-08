@@ -59,7 +59,7 @@ class CheckCommand extends Command
             return self::SUCCESS;
         }
 
-        $violations = (new ViolationScanner())->scan();
+        $violations = (new ViolationScanner)->scan();
 
         $normalized = array_map(static function (array $violation): array {
             $relativeFile = str_replace(base_path().'/', '', str_replace('\\', '/', $violation['file']));
@@ -68,13 +68,13 @@ class CheckCommand extends Command
                 'type' => $violation['type'],
                 'file' => $relativeFile,
                 'line' => (int) $violation['line'],
-                'column' => (int) ($violation['column'] ?? 1),
+                'column' => (int) $violation['column'],
                 'message' => $violation['message'],
-                'fix' => $violation['fix'] ?? null,
+                'fix' => $violation['fix'],
             ];
         }, $violations);
 
-        $baselineHelper = new ViolationBaseline();
+        $baselineHelper = new ViolationBaseline;
         $baselineOption = $this->option('baseline');
         $explicitBaseline = is_string($baselineOption) && trim($baselineOption) !== '' ? trim($baselineOption) : null;
         $baselinePath = $this->resolveBaselinePath($explicitBaseline);
@@ -171,7 +171,7 @@ class CheckCommand extends Command
     }
 
     /**
-     * @param array<int, array{type: string, file: string, line: int, column: int, message: string, fix: ?string}> $violations
+     * @param  array<int, array{type: string, file: string, line: int, column: int, message: string, fix: ?string}>  $violations
      */
     private function renderSarif(array $violations): string
     {

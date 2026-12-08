@@ -19,7 +19,7 @@ class ArchitectureGovernanceTest extends TestCase
     {
         parent::setUp();
 
-        $this->files = new Filesystem();
+        $this->files = new Filesystem;
         $this->cleanup();
     }
 
@@ -34,7 +34,7 @@ class ArchitectureGovernanceTest extends TestCase
     {
         $this->seedCircularModules();
 
-        $cycles = (new ModuleAnalyzer())->detectCircularDependencies();
+        $cycles = (new ModuleAnalyzer)->detectCircularDependencies();
         $this->assertSame([['Alpha', 'Beta', 'Alpha']], $cycles);
 
         $this->artisan('modulate:check')
@@ -188,7 +188,7 @@ PHP
         // Laravel 10's PendingCommand leaves OutputStyle bound to its mock after $this->artisan().
         $this->app->offsetUnset(OutputStyle::class);
 
-        $buffer = new BufferedOutput();
+        $buffer = new BufferedOutput;
         $exit = Artisan::call($command, ['--json' => true], $buffer);
         $decoded = json_decode(trim($buffer->fetch()), true);
 

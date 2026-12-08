@@ -11,7 +11,7 @@ class ViolationBaseline
     public const DEFAULT_FILENAME = 'modulate-baseline.json';
 
     /**
-     * @param array<int, array{type: string, file: string, line: int, column: int, message: string, fix: ?string}> $violations
+     * @param  array<int, array{type: string, file: string, line: int, column: int, message: string, fix: ?string}>  $violations
      */
     public function write(array $violations, string $path): int
     {
@@ -38,7 +38,7 @@ class ViolationBaseline
             'entries' => array_values($grouped),
         ];
 
-        $files = new Filesystem();
+        $files = new Filesystem;
         $files->ensureDirectoryExists(dirname($path));
         $files->put($path, (string) json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
 
@@ -46,8 +46,7 @@ class ViolationBaseline
     }
 
     /**
-     * @param array<int, array{type: string, file: string, line: int, column: int, message: string, fix: ?string}> $violations
-     *
+     * @param  array<int, array{type: string, file: string, line: int, column: int, message: string, fix: ?string}>  $violations
      * @return array{violations: array<int, array{type: string, file: string, line: int, column: int, message: string, fix: ?string}>, suppressed: int}
      */
     public function filter(array $violations, string $path): array
@@ -98,7 +97,7 @@ class ViolationBaseline
     }
 
     /**
-     * @param array{type: string, file: string, message: string} $violation
+     * @param  array{type: string, file: string, message: string}  $violation
      */
     private function signature(array $violation): string
     {
