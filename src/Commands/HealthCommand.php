@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modulate\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Modulate\Support\ModuleAnalyzer;
 use Modulate\Support\ModuleContext;
@@ -105,17 +106,22 @@ class HealthCommand extends Command
                     $bootOk = false;
                     $bindingOk = false;
                 } else {
-                    try {
-                        $provider = new $providerClass($this->laravel);
-                        if (method_exists($provider, 'register')) {
-                            $provider->register();
+                    $alreadyRegistered = $this->laravel instanceof Application
+                        && $this->laravel->getProvider($providerClass) !== null;
+
+                    if (! $alreadyRegistered) {
+                        try {
+                            $provider = new $providerClass($this->laravel);
+                            if (method_exists($provider, 'register')) {
+                                $provider->register();
+                            }
+                            if (method_exists($provider, 'boot')) {
+                                $provider->boot();
+                            }
+                        } catch (\Throwable) {
+                            $bootOk = false;
+                            $bindingOk = false;
                         }
-                        if (method_exists($provider, 'boot')) {
-                            $provider->boot();
-                        }
-                    } catch (\Throwable) {
-                        $bootOk = false;
-                        $bindingOk = false;
                     }
                 }
             }

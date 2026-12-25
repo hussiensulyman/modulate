@@ -11,6 +11,16 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.3.1] — 2026-12-25
+
+- fix: exclude non-production directories (`Tests`, `Migrations`, `Resources`) and `*.blade.php` templates from regex scanning, AST scanning, and `ModuleAnalyzer` dependency graphing via configurable `modulate.exclude_paths`
+- fix: default `modulate.check_on_optimize` to `false` in `config/modulate.php` and `ModulateServiceProvider` so architecture linting runs in CI rather than blocking `php artisan optimize` during deployments (explicit opt-in via `'check_on_optimize' => true`)
+- fix: normalize `--generate-baseline` output paths and `heuristic_warnings` file paths to repo-relative paths in `modulate:check` (table and `--json` output) using `ModuleContext::normalizePath()`
+- fix: avoid double-booting already-registered module providers in `modulate:health` by checking `$this->laravel->getProvider($providerClass) !== null` before manually invoking `register()` and `boot()`
+- test: add regression tests covering excluded paths and Blade templates in regex/AST scanners, phantom contract test edges in `ModuleAnalyzer`, `check_on_optimize` default, normalized baseline and warning paths, and single-boot provider handling in `modulate:health`
+
+---
+
 ## [1.3.0] — 2026-12-25
 
 - feat: introduce centralized `ModuleContext` and `ModuleReference` resolver (with `realpath`, `..`, Windows separator, and symlink normalization) across scanners, analyzers, provider auto-discovery, and all Artisan commands

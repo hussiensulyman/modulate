@@ -181,11 +181,18 @@ class ViolationScanner
         $tableOwnership = new TableOwnershipResolver($this->context, $moduleNames);
         $namespacePrefix = $this->context->namespace().'\\';
 
+        $excludeDirs = $this->context->excludePaths();
+
         $finder = (new Finder)
             ->files()
             ->name('*.php')
+            ->notName('*.blade.php')
             ->in($modulesRoot)
             ->sortByName();
+
+        if ($excludeDirs !== []) {
+            $finder->exclude($excludeDirs);
+        }
 
         foreach ($finder as $file) {
             $path = ModuleContext::normalizePath($file->getRealPath() ?: $file->getPathname());

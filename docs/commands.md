@@ -353,7 +353,7 @@ You can also point `MODULATE_CONFIG=/path/to/modulate.php` to override configura
 
 Detection combines **regex scanning** and AST analysis via `nikic/php-parser` for higher accuracy.
 
-Runs automatically on `php artisan optimize` when `check_on_optimize` is enabled in config (requires Laravel 11+; on Laravel 10, run `php artisan modulate:check` explicitly in your deploy script).
+Runs automatically on `php artisan optimize` only when you explicitly opt in with `'check_on_optimize' => true` in `config/modulate.php` (defaults to `false`; requires Laravel 11+; on Laravel 10, run `php artisan modulate:check` explicitly in your CI or deploy script).
 
 ---
 
@@ -500,11 +500,15 @@ return [
     // ['enabled' => true, 'custom_rules' => ['no_dd' => '/\bdd\s*\(/']]
     'check_violations' => true,
 
+    // Directories excluded from violation scanning and dependency graphing (e.g. tests, migrations, views)
+    'exclude_paths' => ['Tests', 'Migrations', 'Resources'],
+
     // Enable AST-based scanning (requires nikic/php-parser)
     'use_ast' => false,
 
-    // Auto-run modulate:check on php artisan optimize (Laravel 11+ only)
-    'check_on_optimize' => true,
+    // Architecture linting belongs in CI by default. Set to true to opt in to
+    // running modulate:check during php artisan optimize (Laravel 11+ only).
+    'check_on_optimize' => false,
 
     // Optional module dependency allowlist matrix.
     // Modules listed here may only depend on modules in their allowlist.

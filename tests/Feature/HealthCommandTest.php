@@ -132,6 +132,70 @@ PHP
         $this->assertStringContainsString('All modules passed health checks.', $output);
     }
 
+    public function test_health_does_not_double_boot_already_registered_provider(): void
+    {
+        $this->files->deleteDirectory(app_path('Modules/Course'));
+
+        $base = app_path('Modules/AlreadyBooted');
+        $this->files->ensureDirectoryExists($base.'/Routes');
+        $this->files->ensureDirectoryExists($base.'/Migrations');
+        $this->files->ensureDirectoryExists($base.'/Tests/Unit');
+
+        $providerPath = $base.'/AlreadyBootedServiceProvider.php';
+        $this->files->put(
+            $providerPath,
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\AlreadyBooted;
+
+use Illuminate\Support\ServiceProvider;
+
+class AlreadyBootedServiceProvider extends ServiceProvider
+{
+    public static int $registerCalls = 0;
+
+    public static int $bootCalls = 0;
+
+    public function register(): void
+    {
+        self::$registerCalls++;
+    }
+
+    public function boot(): void
+    {
+        self::$bootCalls++;
+        $this->loadRoutesFrom(__DIR__.'/Routes/routes.php');
+        $this->loadMigrationsFrom(__DIR__.'/Migrations');
+    }
+}
+PHP
+        );
+        $this->files->put($base.'/Routes/routes.php', "<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::get('/health-already-booted', fn () => 'ok');\n");
+        $this->files->put($base.'/Migrations/2026_01_01_000000_create_already_booted_table.php', "<?php\n\nreturn new class {};\n");
+        $this->files->put($base.'/Tests/Unit/AlreadyBootedTest.php', "<?php\n\nnamespace App\\Modules\\AlreadyBooted\\Tests\\Unit;\n\nclass AlreadyBootedTest {}\n");
+
+        require_once $providerPath;
+        $providerClass = 'App\\Modules\\AlreadyBooted\\AlreadyBootedServiceProvider';
+        $providerClass::$registerCalls = 0;
+        $providerClass::$bootCalls = 0;
+
+        $this->app->register($providerClass);
+
+        $this->assertSame(1, $providerClass::$registerCalls);
+        $this->assertSame(1, $providerClass::$bootCalls);
+
+        $this->artisan('modulate:health')
+            ->expectsOutputToContain('AlreadyBooted')
+            ->expectsOutputToContain('All modules passed health checks.')
+            ->assertExitCode(0);
+
+        $this->assertSame(1, $providerClass::$registerCalls);
+        $this->assertSame(1, $providerClass::$bootCalls);
+    }
+
     private function seedHealthyModule(): void
     {
         $base = app_path('Modules/Course');

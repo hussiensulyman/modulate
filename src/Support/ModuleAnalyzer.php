@@ -402,10 +402,17 @@ class ModuleAnalyzer
             return [];
         }
 
+        $excludeDirs = $this->context->excludePaths();
+
         $finder = (new Finder)
             ->files()
             ->name('*.php')
+            ->notName('*.blade.php')
             ->in($path);
+
+        if ($excludeDirs !== []) {
+            $finder->exclude($excludeDirs);
+        }
 
         $files = [];
         foreach ($finder as $file) {

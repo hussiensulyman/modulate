@@ -1040,7 +1040,7 @@ php artisan modulate:check --use-ast`,
       ],
       filename: '.github/workflows/modulate.yml',
       code: `- name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.0
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.1
   with:
     working-directory: ./
     fail-on-violations: 'true'`,
@@ -2084,7 +2084,7 @@ php artisan modulate:graph --format=mermaid`,
       bullets: [
         'No config key renames or removals were introduced in config/modulate.php.',
         'Update your Composer constraint to hussiensulyman/modulate:^1.0.',
-        'Verify your CI GitHub Action pin uses @v1.3.0 and run your test suite.',
+        'Verify your CI GitHub Action pin uses @v1.3.1 and run your test suite.',
       ],
       filename: 'Upgrade to v1.0.0',
       code: `composer require hussiensulyman/modulate:^1.0
@@ -2128,9 +2128,21 @@ php artisan modulate:check`,
 
   const RELEASES_DATA = [
     {
-      version: 'v1.3.0',
+      version: 'v1.3.1',
       date: '2026-12-25',
       badge: { label: 'Latest', cls: 'tag-emerald' },
+      entries: [
+        { type: 'fix', text: 'Excluded non-production directories (Tests, Migrations, Resources) and *.blade.php templates from regex scanning, AST scanning, and ModuleAnalyzer dependency graphing via configurable modulate.exclude_paths.' },
+        { type: 'fix', text: 'Changed check_on_optimize default to false in config/modulate.php and ModulateServiceProvider so architecture linting runs in CI rather than blocking php artisan optimize (opt in explicitly with true).' },
+        { type: 'fix', text: 'Normalized --generate-baseline and heuristic_warnings file paths in modulate:check (table and --json) to repo-relative paths via ModuleContext::normalizePath().' },
+        { type: 'fix', text: 'Skipped manual register()/boot() calls in modulate:health when a module service provider is already registered on the Laravel application.' },
+        { type: 'docs', text: 'Added Pest regression tests for all four polish fixes and updated configuration docs for exclude_paths and check_on_optimize.' },
+      ],
+    },
+    {
+      version: 'v1.3.0',
+      date: '2026-12-25',
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
         { type: 'feat', text: 'Added centralized ModuleContext and ModuleReference resolver with realpath, .., Windows separator, and symlink normalization.' },
         { type: 'feat', text: 'Added TableOwnershipResolver and table_ownership config combining explicit config, model $table declarations, naming conventions, and non-blocking prefix warnings.' },

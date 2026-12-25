@@ -290,6 +290,179 @@ PHP
         }
     }
 
+    public function test_excluded_directories_and_blade_templates_are_skipped_by_scanners(): void
+    {
+        config()->set('modulate.path', '../app-modules');
+        config()->set('modulate.namespace', 'AppModules');
+        config()->set('modulate.check_violations', true);
+        config()->set('modulate.table_ownership', [
+            'payments' => 'Payment',
+        ]);
+
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Payment/Models');
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Coupon/Services');
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Coupon/Tests/Feature');
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Coupon/Migrations');
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Coupon/Resources/views');
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Coupon/Views');
+
+        $this->files->put(
+            $this->externalRoot.'/Payment/Models/Payment.php',
+            "<?php\nnamespace AppModules\\Payment\\Models;\nclass Payment { protected \$table = 'payments'; }\n"
+        );
+        $this->files->put(
+            $this->externalRoot.'/Coupon/Services/CouponService.php',
+            "<?php\nnamespace AppModules\\Coupon\\Services;\nclass CouponService {}\n"
+        );
+
+        $violatingContent = <<<'PHP'
+<?php
+namespace AppModules\Coupon\Tests\Feature;
+
+use AppModules\Payment\Models\Payment;
+use Illuminate\Support\Facades\DB;
+
+class CouponCheckoutTest
+{
+    public function run(): void
+    {
+        $p = Payment::class;
+        DB::table('payments')->count();
+    }
+}
+PHP;
+        $this->files->put($this->externalRoot.'/Coupon/Tests/Feature/CouponCheckoutTest.php', $violatingContent);
+        $this->files->put($this->externalRoot.'/Coupon/Migrations/2026_01_01_000000_seed_coupons.php', $violatingContent);
+        $this->files->put($this->externalRoot.'/Coupon/Resources/views/banner.php', $violatingContent);
+        $this->files->put($this->externalRoot.'/Coupon/Views/widget.blade.php', $violatingContent);
+
+        foreach ([false, true] as $useAst) {
+            config()->set('modulate.use_ast', $useAst);
+            $violations = (new ViolationScanner)->scan();
+            $this->assertSame([], $violations, sprintf('Expected 0 violations with use_ast=%s', $useAst ? 'true' : 'false'));
+        }
+
+        // Overriding exclude_paths to empty allows scanning Tests/Migrations/Resources,
+        // while *.blade.php remains excluded.
+        config()->set('modulate.exclude_paths', []);
+        config()->set('modulate.use_ast', false);
+        $unexcludedFiles = array_column((new ViolationScanner)->scan(), 'file');
+        $joined = implode("\n", $unexcludedFiles);
+        $this->assertStringContainsString('CouponCheckoutTest.php', $joined);
+        $this->assertStringContainsString('2026_01_01_000000_seed_coupons.php', $joined);
+        $this->assertStringContainsString('Resources/views/banner.php', $joined);
+        $this->assertStringNotContainsString('widget.blade.php', $joined);
+    }
+
+    public function test_module_analyzer_ignores_contract_imports_inside_tests(): void
+    {
+        config()->set('modulate.path', '../app-modules');
+        config()->set('modulate.namespace', 'AppModules');
+
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Payment/Contracts');
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Coupon/Services');
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Coupon/Tests/Feature');
+
+        $this->files->put(
+            $this->externalRoot.'/Payment/Contracts/PaymentGatewayInterface.php',
+            "<?php\nnamespace AppModules\\Payment\\Contracts;\ninterface PaymentGatewayInterface {}\n"
+        );
+        $this->files->put(
+            $this->externalRoot.'/Coupon/Services/CouponService.php',
+            "<?php\nnamespace AppModules\\Coupon\\Services;\nclass CouponService {}\n"
+        );
+        $this->files->put(
+            $this->externalRoot.'/Coupon/Tests/Feature/CouponCheckoutTest.php',
+            <<<'PHP'
+<?php
+namespace AppModules\Coupon\Tests\Feature;
+
+use AppModules\Payment\Contracts\PaymentGatewayInterface;
+
+class CouponCheckoutTest
+{
+    public function test_checkout(PaymentGatewayInterface $gateway): void {}
+}
+PHP
+        );
+
+        $analyzer = new ModuleAnalyzer;
+        $this->assertSame([], $analyzer->contractDependencies('Coupon'));
+    }
+
+    public function test_check_on_optimize_defaults_to_false_and_exclude_paths_are_configured(): void
+    {
+        $rawConfig = require dirname(__DIR__, 2).'/config/modulate.php';
+
+        $this->assertFalse($rawConfig['check_on_optimize']);
+        $this->assertFalse((bool) config('modulate.check_on_optimize'));
+        $this->assertSame(['Tests', 'Migrations', 'Resources'], $rawConfig['exclude_paths']);
+    }
+
+    public function test_check_command_normalizes_baseline_and_heuristic_warning_paths(): void
+    {
+        config()->set('modulate.path', '../app-modules');
+        config()->set('modulate.namespace', 'AppModules');
+        config()->set('modulate.check_violations', true);
+
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Course/Models');
+        $this->files->ensureDirectoryExists($this->externalRoot.'/Payment/Services');
+
+        $this->files->put(
+            $this->externalRoot.'/Course/Models/Course.php',
+            "<?php\nnamespace AppModules\\Course\\Models;\nclass Course {}\n"
+        );
+        $this->files->put(
+            $this->externalRoot.'/Payment/Services/ReportService.php',
+            <<<'PHP'
+<?php
+namespace AppModules\Payment\Services;
+
+use Illuminate\Support\Facades\DB;
+
+class ReportService
+{
+    public function count(): int
+    {
+        return DB::table('course_metrics')->count();
+    }
+}
+PHP
+        );
+
+        $this->app->offsetUnset(OutputStyle::class);
+        $jsonBuffer = new BufferedOutput;
+        $jsonExit = Artisan::call('modulate:check', ['--json' => true], $jsonBuffer);
+        $payload = json_decode($jsonBuffer->fetch(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $jsonExit);
+        $this->assertArrayHasKey('warnings', $payload);
+        $this->assertCount(1, $payload['warnings']);
+        $this->assertSame('app-modules/Payment/Services/ReportService.php', $payload['warnings'][0]['file']);
+
+        $this->app->offsetUnset(OutputStyle::class);
+        $tableBuffer = new BufferedOutput;
+        $tableExit = Artisan::call('modulate:check', [], $tableBuffer);
+        $tableOutput = $tableBuffer->fetch();
+
+        $this->assertSame(0, $tableExit);
+        $this->assertStringContainsString('(app-modules/Payment/Services/ReportService.php:10)', $tableOutput);
+        $this->assertStringNotContainsString(base_path(), $tableOutput);
+
+        $this->app->offsetUnset(OutputStyle::class);
+        $baselineBuffer = new BufferedOutput;
+        $baselineExit = Artisan::call('modulate:check', [
+            '--generate-baseline' => true,
+            '--baseline' => 'app-modules/../modulate-baseline.json',
+        ], $baselineBuffer);
+        $baselineOutput = $baselineBuffer->fetch();
+
+        $this->assertSame(0, $baselineExit);
+        $this->assertStringContainsString('[modulate-baseline.json]', $baselineOutput);
+        $this->assertStringNotContainsString(base_path(), $baselineOutput);
+        $this->assertStringNotContainsString('..', $baselineOutput);
+    }
+
     private function seedCustomNamespaceModules(): void
     {
         $this->files->ensureDirectoryExists($this->externalRoot.'/Payment/Models');
@@ -346,10 +519,12 @@ PHP
     {
         $this->files->deleteDirectory($this->externalRoot);
         $this->files->deleteDirectory($this->domainRoot);
+        @unlink(base_path('modulate-baseline.json'));
         config()->set('modulate.path', 'Modules');
         config()->set('modulate.namespace', 'App\\Modules');
         config()->set('modulate.contracts_folder', 'Contracts');
         config()->set('modulate.use_ast', false);
         config()->set('modulate.table_ownership', []);
+        config()->set('modulate.exclude_paths', ['Tests', 'Migrations', 'Resources']);
     }
 }

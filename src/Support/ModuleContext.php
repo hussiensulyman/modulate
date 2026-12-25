@@ -8,10 +8,16 @@ use Symfony\Component\Finder\Finder;
 
 final class ModuleContext
 {
+    /**
+     * @var array<int, string>
+     */
+    public const DEFAULT_EXCLUDE_PATHS = ['Tests', 'Migrations', 'Resources'];
+
     private readonly string $root;
 
     /**
      * @param  array<string, string>  $tableOwnership
+     * @param  array<int, string>  $excludePaths
      */
     public function __construct(
         private readonly string $rawRoot,
@@ -19,6 +25,7 @@ final class ModuleContext
         private readonly string $contractsFolder,
         private readonly bool $isCustomPath,
         private readonly array $tableOwnership = [],
+        private readonly array $excludePaths = self::DEFAULT_EXCLUDE_PATHS,
     ) {
         $this->root = self::normalizePath($rawRoot);
     }
@@ -57,12 +64,33 @@ final class ModuleContext
             }
         }
 
+        $rawExclude = config('modulate.exclude_paths', self::DEFAULT_EXCLUDE_PATHS);
+        if (is_array($rawExclude)) {
+            $excludePaths = [];
+            foreach ($rawExclude as $entry) {
+                if (! is_string($entry)) {
+                    continue;
+                }
+
+                $normalized = trim(str_replace('\\', '/', $entry), '/');
+                if ($normalized === '') {
+                    continue;
+                }
+
+                $excludePaths[] = $normalized;
+            }
+            $excludePaths = array_values(array_unique($excludePaths));
+        } else {
+            $excludePaths = self::DEFAULT_EXCLUDE_PATHS;
+        }
+
         return new self(
             rawRoot: $rawRoot,
             namespace: $namespace,
             contractsFolder: $contractsFolder,
             isCustomPath: $isCustomPath,
             tableOwnership: $tableOwnership,
+            excludePaths: $excludePaths,
         );
     }
 
@@ -168,6 +196,7 @@ final class ModuleContext
             contractsFolder: $this->contractsFolder,
             isCustomPath: $this->isCustomPath,
             tableOwnership: $this->tableOwnership,
+            excludePaths: $this->excludePaths,
         );
     }
 
@@ -207,6 +236,14 @@ final class ModuleContext
     public function tableOwnership(): array
     {
         return $this->tableOwnership;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function excludePaths(): array
+    {
+        return $this->excludePaths;
     }
 
     public function modulePath(string $module): string

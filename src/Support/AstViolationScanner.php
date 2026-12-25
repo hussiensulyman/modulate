@@ -86,11 +86,18 @@ class AstViolationScanner
         $parser = (new ParserFactory)->createForHostVersion();
         $finder = new NodeFinder;
 
+        $excludeDirs = $context->excludePaths();
+
         $files = (new Finder)
             ->files()
             ->name('*.php')
+            ->notName('*.blade.php')
             ->in($context->root())
             ->sortByName();
+
+        if ($excludeDirs !== []) {
+            $files->exclude($excludeDirs);
+        }
 
         foreach ($files as $file) {
             $path = ModuleContext::normalizePath($file->getRealPath() ?: $file->getPathname());

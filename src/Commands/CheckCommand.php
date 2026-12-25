@@ -119,16 +119,10 @@ class CheckCommand extends Command
             return self::FAILURE;
         }
 
-        $normalized = array_map(static function (array $violation): array {
-            $normalizedFile = ModuleContext::normalizePath($violation['file']);
-            $normalizedBase = rtrim(ModuleContext::normalizePath(base_path()), '/').'/';
-            $relativeFile = str_starts_with($normalizedFile, $normalizedBase)
-                ? substr($normalizedFile, strlen($normalizedBase))
-                : $normalizedFile;
-
+        $normalized = array_map(function (array $violation): array {
             return [
                 'type' => $violation['type'],
-                'file' => $relativeFile,
+                'file' => $this->toRelativePath($violation['file']),
                 'line' => (int) $violation['line'],
                 'column' => (int) $violation['column'],
                 'message' => $violation['message'],
@@ -143,7 +137,7 @@ class CheckCommand extends Command
 
         if ((bool) $this->option('generate-baseline')) {
             $saved = $baselineHelper->write($normalized, $baselinePath);
-            $relativeBaseline = str_replace(base_path().'/', '', str_replace('\\', '/', $baselinePath));
+            $relativeBaseline = $this->toRelativePath($baselinePath);
             $this->components->info(sprintf('Saved %d violation(s) to baseline [%s].', $saved, $relativeBaseline));
 
             return self::SUCCESS;
@@ -164,7 +158,11 @@ class CheckCommand extends Command
             }
         }
 
-        $heuristicWarnings = $metadata['heuristic_warnings'];
+        $heuristicWarnings = array_map(function (array $warning): array {
+            $warning['file'] = $this->toRelativePath($warning['file']);
+
+            return $warning;
+        }, $metadata['heuristic_warnings']);
 
         if ($format === 'json') {
             $payload = ['violations' => $normalized];
@@ -228,6 +226,16 @@ class CheckCommand extends Command
         $this->components->error(sprintf('Found %d violation(s).', count($normalized)));
 
         return self::FAILURE;
+    }
+
+    private function toRelativePath(string $path): string
+    {
+        $normalizedPath = ModuleContext::normalizePath($path);
+        $normalizedBase = rtrim(ModuleContext::normalizePath(base_path()), '/').'/';
+
+        return str_starts_with($normalizedPath, $normalizedBase)
+            ? substr($normalizedPath, strlen($normalizedBase))
+            : $normalizedPath;
     }
 
     private function resolveBaselinePath(?string $explicit): string

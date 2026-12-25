@@ -25,7 +25,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.3.0</span>
+        <span class="brand-version">v1.3.1</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -137,14 +137,19 @@
                 <td><code>true</code> runs default rules, <code>false</code> disables scanning, or pass an array of custom regex rule definitions (supports <code>{match}</code> placeholder).</td>
               </tr>
               <tr>
+                <td><code>exclude_paths</code></td>
+                <td><code>['Tests', 'Migrations', 'Resources']</code></td>
+                <td>Directories excluded from regex/AST violation scanning and dependency graphing (<code>*.blade.php</code> templates are always skipped).</td>
+              </tr>
+              <tr>
                 <td><code>use_ast</code></td>
                 <td><code>false</code></td>
                 <td>Enables <code>nikic/php-parser</code> AST analysis in <code>ViolationScanner</code> (also toggleable per run via <code>--use-ast</code>).</td>
               </tr>
               <tr>
                 <td><code>check_on_optimize</code></td>
-                <td><code>true</code></td>
-                <td>Registers <code>modulate:check</code> with Laravel's <code>optimize</code> hook on Laravel 11+.</td>
+                <td><code>false</code></td>
+                <td>Defaults to <code>false</code> so architecture linting runs in CI rather than blocking deployments; set to <code>true</code> to opt in to Laravel's <code>optimize</code> hook (Laravel 11+).</td>
               </tr>
               <tr>
                 <td><code>contracts_folder</code></td>
@@ -176,7 +181,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.3.0</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.3.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

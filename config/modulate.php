@@ -35,11 +35,15 @@ return [
     // Warn on coupling violations
     'check_violations' => true,
 
+    // Directories excluded from violation scanning and dependency graphing (e.g. tests, migrations, views)
+    'exclude_paths' => ['Tests', 'Migrations', 'Resources'],
+
     // Enable AST-based scanning (requires nikic/php-parser)
     'use_ast' => false,
 
-    // Auto-run modulate:check on php artisan optimize
-    'check_on_optimize' => true,
+    // Architecture linting belongs in CI by default. Set to true to opt in to
+    // running modulate:check during php artisan optimize.
+    'check_on_optimize' => false,
 
     // Optional module dependency allowlist matrix.
     // Modules listed here may only depend on modules in their allowlist.

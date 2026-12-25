@@ -41,7 +41,7 @@ class ModulateServiceProvider extends ServiceProvider
         }
 
         if (
-            (bool) config('modulate.check_on_optimize', true)
+            (bool) config('modulate.check_on_optimize', false)
             && method_exists($this, 'optimizes')
         ) {
             $this->optimizes(optimize: 'modulate:check');
