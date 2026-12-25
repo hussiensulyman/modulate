@@ -119,7 +119,7 @@ class InitCommandTest extends TestCase
         $this->assertDirectoryExists(app_path('Modules/Auth'));
     }
 
-    public function test_init_replaces_route_stubs_and_creates_middleware_readme(): void
+    public function test_init_replaces_route_stubs_only_with_force_and_creates_middleware_readme(): void
     {
         $exit = $this->runInit();
 
@@ -129,9 +129,81 @@ class InitCommandTest extends TestCase
         $api = (string) file_get_contents(base_path('routes/api.php'));
         $readme = (string) file_get_contents(app_path('Http/Middleware/README.md'));
 
-        $this->assertStringContainsString('Module routes are automatically loaded', $web);
-        $this->assertStringContainsString('Module routes are automatically loaded', $api);
+        // Without --force, existing routes are preserved.
+        $this->assertStringContainsString("Route::get('/', fn () => 'ok');", $web);
+        $this->assertStringContainsString("Route::get('/ping', fn () => ['ok' => true]);", $api);
         $this->assertStringContainsString('Global Middleware', $readme);
+
+        // With --force, existing routes are backed up and replaced with stubs.
+        $forcedExit = $this->runInit(['--force' => true]);
+        $this->assertSame(0, $forcedExit);
+
+        $webForced = (string) file_get_contents(base_path('routes/web.php'));
+        $apiForced = (string) file_get_contents(base_path('routes/api.php'));
+        $this->assertStringContainsString('Module routes are automatically loaded', $webForced);
+        $this->assertStringContainsString('Module routes are automatically loaded', $apiForced);
+
+        $backupDirs = glob(storage_path('modulate-init-backup-*')) ?: [];
+        $this->assertNotEmpty($backupDirs);
+        $this->assertFileExists($backupDirs[0].'/routes/web.php');
+        $this->assertStringContainsString("Route::get('/', fn () => 'ok');", (string) file_get_contents($backupDirs[0].'/routes/web.php'));
+    }
+
+    public function test_init_preserves_existing_user_model_and_skips_second_run_without_force(): void
+    {
+        $this->files->put(
+            app_path('Models/User.php'),
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    use HasApiTokens;
+
+    public function posts(): array
+    {
+        return [];
+    }
+}
+PHP
+        );
+
+        $firstExit = $this->runInit();
+        $this->assertSame(0, $firstExit);
+
+        $authUserPath = app_path('Modules/Auth/Models/User.php');
+        $this->assertFileExists($authUserPath);
+        $migrated = (string) file_get_contents($authUserPath);
+        $this->assertStringContainsString('namespace App\\Modules\\Auth\\Models;', $migrated);
+        $this->assertStringContainsString('use HasApiTokens;', $migrated);
+        $this->assertStringContainsString('public function posts(): array', $migrated);
+
+        // Backup of original User model must exist.
+        $backupDirs = glob(storage_path('modulate-init-backup-*')) ?: [];
+        $this->assertNotEmpty($backupDirs);
+        $this->assertFileExists($backupDirs[0].'/app/Models/User.php');
+        $this->assertStringContainsString('namespace App\\Models;', (string) file_get_contents($backupDirs[0].'/app/Models/User.php'));
+
+        // Second run without --force skips existing files and leaves migrated User untouched.
+        $secondExit = $this->runInit();
+        $secondOutput = $this->consoleOutput();
+        $this->assertSame(0, $secondExit);
+        $this->assertStringContainsString('skipped existing', $secondOutput);
+        $this->assertStringContainsString('use HasApiTokens;', (string) file_get_contents($authUserPath));
+        $this->assertStringContainsString('public function posts(): array', (string) file_get_contents($authUserPath));
+
+        // --force must not clobber the already-migrated User model with a bare stub.
+        $forcedExit = $this->runInit(['--force' => true]);
+        $this->assertSame(0, $forcedExit);
+        $this->assertStringContainsString('use HasApiTokens;', (string) file_get_contents($authUserPath));
+        $this->assertStringContainsString('public function posts(): array', (string) file_get_contents($authUserPath));
     }
 
     public function test_init_scaffolds_shared_infrastructure_without_routes_or_models(): void
@@ -203,6 +275,10 @@ class InitCommandTest extends TestCase
 
         foreach ([app_path('Models/README.md'), app_path('Models/.gitkeep')] as $marker) {
             @unlink($marker);
+        }
+
+        foreach (glob(storage_path('modulate-init-backup-*')) ?: [] as $backupDir) {
+            $this->files->deleteDirectory($backupDir);
         }
     }
 }

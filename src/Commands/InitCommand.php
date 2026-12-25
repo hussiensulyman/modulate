@@ -13,6 +13,7 @@ class InitCommand extends Command
     protected $signature = 'modulate:init
         {--strict : Move User with no backward-compat alias}
         {--skip= : Comma-separated modules to skip, e.g. shared}
+        {--force : Overwrite existing files (creating a backup first)}
         {--dry-run : Preview changes without writing files}';
 
     protected $description = 'Bootstrap modular structure in 8 ordered steps.';
@@ -22,6 +23,32 @@ class InitCommand extends Command
     private bool $dryRun = false;
 
     private bool $strict = false;
+
+    private bool $force = false;
+
+    private bool $authUserMigrated = false;
+
+    private ?string $backupDir = null;
+
+    /**
+     * @var array<int, string>
+     */
+    private array $createdFiles = [];
+
+    /**
+     * @var array<int, string>
+     */
+    private array $updatedFiles = [];
+
+    /**
+     * @var array<int, string>
+     */
+    private array $skippedFiles = [];
+
+    /**
+     * @var array<int, string>
+     */
+    private array $backedUpFiles = [];
 
     /**
      * @var array<int, string>
@@ -38,6 +65,13 @@ class InitCommand extends Command
     {
         $this->dryRun = (bool) $this->option('dry-run');
         $this->strict = (bool) $this->option('strict');
+        $this->force = (bool) $this->option('force');
+        $this->authUserMigrated = false;
+        $this->backupDir = null;
+        $this->createdFiles = [];
+        $this->updatedFiles = [];
+        $this->skippedFiles = [];
+        $this->backedUpFiles = [];
         $this->skip = $this->parseSkip((string) ($this->option('skip') ?? ''));
 
         if ($this->dryRun) {
@@ -66,6 +100,7 @@ class InitCommand extends Command
         $this->stepEmptyFolderMarkers();
 
         $this->step(8, 'Completed');
+        $this->renderSummary();
         $this->line('modulate:init complete.');
 
         if ($this->dryRun) {
@@ -98,7 +133,21 @@ class InitCommand extends Command
         $base = $this->modulesRootPath().'/Auth';
         $this->ensureModuleSkeleton($base, 'Auth');
         $this->write($base.'/README.md', $this->readStub('auth-module-readme.stub'));
-        $this->write($base.'/Models/User.php', $this->defaultAuthUserModel());
+
+        $authUserPath = $base.'/Models/User.php';
+        $legacyUserPath = app_path('Models/User.php');
+
+        if (is_file($authUserPath) && ! $this->force) {
+            $this->skippedFiles[] = $this->relativeDisplayPath($authUserPath);
+            $this->line('- skipped existing '.$this->relativeDisplayPath($authUserPath).' (use --force to overwrite)');
+
+            return;
+        }
+
+        $content = $this->migrateUserModel($legacyUserPath, $authUserPath);
+        if ($this->writeSafely($authUserPath, $content)) {
+            $this->authUserMigrated = true;
+        }
     }
 
     private function stepUserAliasOrMove(): void
@@ -106,18 +155,34 @@ class InitCommand extends Command
         $legacyUser = app_path('Models/User.php');
         $authUserFqcn = $this->modulesBaseNamespace().'\\Auth\\Models\\User';
 
+        if (! $this->authUserMigrated && ! $this->force) {
+            if (is_file($legacyUser)) {
+                $this->skippedFiles[] = $this->relativeDisplayPath($legacyUser);
+            }
+
+            return;
+        }
+
         if ($this->strict) {
-            $this->delete($legacyUser);
-            $this->replaceInFile(
-                config_path('auth.php'),
-                "'model' => App\\Models\\User::class,",
-                "'model' => {$authUserFqcn}::class,"
-            );
-            $this->replaceInFile(
-                config_path('auth.php'),
-                "'model' => env('AUTH_MODEL', Illuminate\\Foundation\\Auth\\User::class),",
-                "'model' => {$authUserFqcn}::class,"
-            );
+            if (is_file($legacyUser)) {
+                $this->backupIfExists($legacyUser);
+                $this->delete($legacyUser);
+            }
+
+            $authConfig = config_path('auth.php');
+            if (is_file($authConfig)) {
+                $this->backupIfExists($authConfig);
+                $this->replaceInFile(
+                    $authConfig,
+                    "'model' => App\\Models\\User::class,",
+                    "'model' => {$authUserFqcn}::class,"
+                );
+                $this->replaceInFile(
+                    $authConfig,
+                    "'model' => env('AUTH_MODEL', Illuminate\\Foundation\\Auth\\User::class),",
+                    "'model' => {$authUserFqcn}::class,"
+                );
+            }
 
             return;
         }
@@ -132,13 +197,22 @@ namespace App\\Models;
 class_alias(\\{$authUserFqcn}::class, User::class);
 PHP;
 
-        $this->write($legacyUser, $alias);
+        // Avoid re-backing up if legacy User is already the exact same alias shim.
+        if (is_file($legacyUser) && str_contains((string) $this->files->get($legacyUser), $authUserFqcn)) {
+            if (! $this->force) {
+                $this->skippedFiles[] = $this->relativeDisplayPath($legacyUser);
+
+                return;
+            }
+        }
+
+        $this->writeSafely($legacyUser, $alias, allowOverwrite: true);
     }
 
     private function stepReplaceRoutes(): void
     {
-        $this->write(base_path('routes/web.php'), $this->readStub('routes-web.stub'));
-        $this->write(base_path('routes/api.php'), $this->readStub('routes-api.stub'));
+        $this->writeSafely(base_path('routes/web.php'), $this->readStub('routes-web.stub'));
+        $this->writeSafely(base_path('routes/api.php'), $this->readStub('routes-api.stub'));
     }
 
     private function stepCleanupControllers(): void
@@ -435,14 +509,135 @@ PHP;
 
     private function write(string $path, string $content): void
     {
-        if ($this->dryRun) {
-            $this->line('- would write '.str_replace(base_path().'/', '', $path));
+        $this->writeSafely($path, $content);
+    }
 
-            return;
+    private function writeSafely(string $path, string $content, bool $allowOverwrite = false): bool
+    {
+        $exists = is_file($path);
+        $display = $this->relativeDisplayPath($path);
+
+        if ($exists && ! $this->force && ! $allowOverwrite) {
+            $this->skippedFiles[] = $display;
+            if ($this->dryRun) {
+                $this->line('- would skip existing '.$display.' (use --force to overwrite)');
+            } else {
+                $this->line('- skipped existing '.$display.' (use --force to overwrite)');
+            }
+
+            return false;
+        }
+
+        if ($this->dryRun) {
+            $this->line('- would '.($exists ? 'overwrite (with backup) ' : 'create ').$display);
+
+            return true;
+        }
+
+        if ($exists) {
+            $this->backupIfExists($path);
         }
 
         $this->files->ensureDirectoryExists(dirname($path));
         $this->files->put($path, $content);
+
+        if ($exists) {
+            $this->updatedFiles[] = $display;
+        } else {
+            $this->createdFiles[] = $display;
+        }
+
+        return true;
+    }
+
+    private function backupIfExists(string $path): void
+    {
+        if ($this->dryRun || ! is_file($path)) {
+            return;
+        }
+
+        $display = $this->relativeDisplayPath($path);
+        if (in_array($display, $this->backedUpFiles, true)) {
+            return;
+        }
+
+        if ($this->backupDir === null) {
+            $this->backupDir = storage_path('modulate-init-backup-'.date('Ymd-His'));
+        }
+
+        $target = $this->backupDir.'/'.ltrim(str_replace('..', '_up', $display), '/');
+        $this->files->ensureDirectoryExists(dirname($target));
+        $this->files->copy($path, $target);
+        $this->backedUpFiles[] = $display;
+    }
+
+    private function renderSummary(): void
+    {
+        if ($this->dryRun) {
+            return;
+        }
+
+        $this->line(sprintf(
+            'Summary: %d created, %d updated, %d backed up, %d skipped.',
+            count($this->createdFiles),
+            count($this->updatedFiles),
+            count($this->backedUpFiles),
+            count($this->skippedFiles)
+        ));
+
+        if ($this->backupDir !== null && $this->backedUpFiles !== []) {
+            $this->line('Backup saved to: '.$this->relativeDisplayPath($this->backupDir));
+        }
+    }
+
+    private function relativeDisplayPath(string $path): string
+    {
+        $normalized = ModuleContext::normalizePath($path);
+        $base = rtrim(ModuleContext::normalizePath(base_path()), '/').'/';
+
+        return str_starts_with($normalized, $base)
+            ? substr($normalized, strlen($base))
+            : $normalized;
+    }
+
+    /**
+     * Preserve an existing app/Models/User.php body (traits, relations, casts) when
+     * migrating into the Auth module. Falls back to the existing module User model
+     * (never clobbering it with a bare stub) or the default stub on a fresh project.
+     */
+    private function migrateUserModel(string $legacyUserPath, string $authUserPath): string
+    {
+        $targetNamespace = $this->modulesBaseNamespace().'\\Auth\\Models';
+
+        if (is_file($legacyUserPath)) {
+            $existing = (string) $this->files->get($legacyUserPath);
+            if (! str_contains($existing, 'class_alias(')) {
+                $updated = preg_replace(
+                    '/^\s*namespace\s+[^;]+;/m',
+                    'namespace '.$targetNamespace.';',
+                    $existing,
+                    1,
+                    $count
+                );
+
+                if (is_string($updated) && $count > 0) {
+                    return $updated;
+                }
+
+                return preg_replace(
+                    '/^<\?php\s*/',
+                    "<?php\n\nnamespace {$targetNamespace};\n\n",
+                    $existing,
+                    1
+                ) ?? $existing;
+            }
+        }
+
+        if (is_file($authUserPath)) {
+            return (string) $this->files->get($authUserPath);
+        }
+
+        return $this->defaultAuthUserModel();
     }
 
     private function delete(string $path): void
