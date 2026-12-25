@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Code &amp; Docs Audit Report | Modulate</title>
-  <meta name="description" content="Interactive line-referenced audit report of Modulate v1.3.0 including the initial code-vs-docs audit and the real-world production audit from FAJR Learning.">
+  <meta name="description" content="Dated, version-grouped audit history for Modulate v1.3.0 covering production Laravel 12 validation, architecture governance, and code-vs-docs fixes.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
@@ -52,59 +52,51 @@
   <main id="main">
     <section class="page-banner band-petrol">
       <div class="container page-banner-inner hero-stagger">
-        <div class="hero-spec-line">Code-vs-Docs + Production App Verification · 39 of 39 Completed · 86 Pest Tests + 6 Extension Tests</div>
-        <h1>Full audit report</h1>
-        <p>Line-by-line review of <code>src/</code>, <code>config/</code>, <code>stubs/</code>, <code>docs/</code>, <code>.github/</code>, and <code>extensions/vscode-modulate/</code>, plus 8 real-world production findings uncovered in the FAJR Learning Laravel 12 app and fixed in <code>v1.3.0</code>.</p>
+        <div class="hero-spec-line">Audit History · 3 Release Cycles · Updated 2026-12-25</div>
+        <h1>Audit history</h1>
+        <p>Every defect, gap, and governance milestone tracked across Modulate releases, grouped by version with audit and resolution dates.</p>
       </div>
     </section>
 
     <section class="section">
       <div class="container">
-        <!-- Animated Full Completion Bar (39 / 39 Resolved) -->
-        <div class="audit-bar-wrap" aria-label="Resolution progress: 39 of 39 items completed">
-          <div class="audit-bar-track">
-            <div class="audit-bar-seg seg-low" style="width: 100%;"></div>
+        <!-- Meaningful Audit Summary Strip -->
+        <div class="audit-summary-strip" aria-label="Audit history summary">
+          <div class="audit-stat">
+            <span class="audit-stat-num num-cobalt">2026-12-25</span>
+            <span class="audit-stat-label">Latest audit resolved</span>
+          </div>
+          <div class="audit-stat">
+            <span class="audit-stat-num">3 cycles</span>
+            <span class="audit-stat-label">Releases audited (v1.1 to v1.3)</span>
+          </div>
+          <div class="audit-stat">
+            <span class="audit-stat-num num-emerald">0 open</span>
+            <span class="audit-stat-label">39 items tracked and fixed</span>
+          </div>
+          <div class="audit-stat">
+            <span class="audit-stat-num">86 + 6</span>
+            <span class="audit-stat-label">Pest &amp; VS Code test suite</span>
           </div>
         </div>
 
-        <!-- Color-Coded Summary Strip -->
-        <div class="audit-summary-strip" aria-label="Audit finding counts">
-          <div class="audit-stat">
-            <span class="audit-stat-num num-emerald">20 / 20</span>
-            <span class="audit-stat-label">Code gaps resolved</span>
-          </div>
-          <div class="audit-stat">
-            <span class="audit-stat-num num-emerald">8 / 8</span>
-            <span class="audit-stat-label">Docs gaps resolved</span>
-          </div>
-          <div class="audit-stat">
-            <span class="audit-stat-num num-emerald">4 / 4</span>
-            <span class="audit-stat-label">CI &amp; repo hygiene resolved</span>
-          </div>
-          <div class="audit-stat">
-            <span class="audit-stat-num num-emerald">7 / 7</span>
-            <span class="audit-stat-label">Roadmap features shipped</span>
-          </div>
-        </div>
-
-        <!-- Category, Severity & Search Controls -->
+        <!-- Version, Severity & Search Controls -->
         <div class="filter-bar">
           <div class="search-wrap">
             <label for="audit-search" class="sr-only">Search audit findings</label>
-            <input id="audit-search" class="text-input" type="search" placeholder="Search by ID, file, flag (ModuleContext, table_ownership, HealthCommand)...">
+            <input id="audit-search" class="text-input" type="search" placeholder="Search by version, date, ID, file, or flag (ModuleContext, 2026-12-25)...">
           </div>
 
-          <div class="segmented" role="group" aria-label="Filter by category">
-            <button type="button" data-audit-cat="all" aria-pressed="true">All (39)</button>
-            <button type="button" data-audit-cat="code" aria-pressed="false">Code Gaps (20)</button>
-            <button type="button" data-audit-cat="docs" aria-pressed="false">Docs Gaps (8)</button>
-            <button type="button" data-audit-cat="ci" aria-pressed="false">CI &amp; Repo (4)</button>
-            <button type="button" data-audit-cat="roadmap" aria-pressed="false">Roadmap (7)</button>
+          <div class="segmented" role="group" aria-label="Filter by release version">
+            <button type="button" data-audit-ver="all" aria-pressed="true">All Versions (39)</button>
+            <button type="button" data-audit-ver="v1.3.0" aria-pressed="false">v1.3.0 · Production (8)</button>
+            <button type="button" data-audit-ver="v1.2.0" aria-pressed="false">v1.2.0 · Governance (7)</button>
+            <button type="button" data-audit-ver="v1.1.0" aria-pressed="false">v1.1.0 · Code &amp; Docs (24)</button>
           </div>
         </div>
 
-        <div class="filter-bar" style="margin-bottom:1.1rem;">
-          <p id="audit-count" style="font-family:var(--font-mono); font-size:0.8rem; color:var(--ink-subtle);">Showing 39 of 39 audit findings</p>
+        <div class="filter-bar" style="margin-bottom:1.25rem;">
+          <p id="audit-count" style="font-family:var(--font-mono); font-size:0.8rem; color:var(--ink-subtle);">Showing 39 of 39 items across 3 releases</p>
 
           <div class="segmented" role="group" aria-label="Filter by severity">
             <button type="button" data-audit-sev="all" aria-pressed="true">Any Severity</button>

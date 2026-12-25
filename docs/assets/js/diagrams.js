@@ -1719,15 +1719,55 @@ php artisan modulate:check --use-ast`,
     },
   ];
 
+  const AUDIT_GROUPS = [
+    {
+      version: 'v1.3.0',
+      badge: 'Latest',
+      badgeCls: 'tag-emerald',
+      title: 'Production Laravel 12 Audit',
+      subtitle: 'Custom paths outside app/, custom namespaces, symlink normalization, safe health checks, table ownership, and scan diagnostics.',
+      audited: '2026-08-05',
+      fixed: '2026-12-25',
+    },
+    {
+      version: 'v1.2.0',
+      badge: 'Shipped',
+      badgeCls: 'tag-cobalt',
+      title: 'Governance & DX Roadmap',
+      subtitle: '9 granular generators, Mermaid & SARIF 2.1.0 outputs, circular dependency detection, policies, baselines, and VS Code runner settings.',
+      audited: '2026-11-30',
+      fixed: '2026-12-07',
+    },
+    {
+      version: 'v1.1.0',
+      badge: 'Shipped',
+      badgeCls: 'tag-cobalt',
+      title: 'Initial Code-vs-Docs Audit',
+      subtitle: 'Full baseline review of src/, config/, stubs/, docs/, GitHub Actions CI, and the VS Code extension.',
+      audited: '2026-11-29',
+      fixed: '2026-11-30',
+    },
+  ];
+
+  function resolveAuditMeta(item) {
+    if (item.id.startsWith('F-')) {
+      return { version: 'v1.3.0', audited: '2026-08-05', fixed: '2026-12-25' };
+    }
+    if (item.id.startsWith('R-')) {
+      return { version: 'v1.2.0', audited: '2026-11-30', fixed: '2026-12-07' };
+    }
+    return { version: 'v1.1.0', audited: '2026-11-29', fixed: '2026-11-30' };
+  }
+
   function initAuditReport() {
     const listEl = document.getElementById('audit-list');
     const searchEl = document.getElementById('audit-search');
-    const catBtns = document.querySelectorAll('[data-audit-cat]');
+    const verBtns = document.querySelectorAll('[data-audit-ver]');
     const sevBtns = document.querySelectorAll('[data-audit-sev]');
     const countEl = document.getElementById('audit-count');
     if (!listEl) return;
 
-    let activeCat = 'all';
+    let activeVer = 'all';
     let activeSev = 'all';
     let query = '';
 
@@ -1738,69 +1778,106 @@ php artisan modulate:check --use-ast`,
       return '<span class="tag">Low</span>';
     };
 
+    const enriched = AUDIT_FINDINGS.map((item) => ({
+      ...item,
+      ...resolveAuditMeta(item),
+    }));
+
     function render() {
       const q = query.trim().toLowerCase();
-      const items = AUDIT_FINDINGS.filter((item) => {
-        const catOk = activeCat === 'all' || item.category === activeCat;
+      const filtered = enriched.filter((item) => {
+        const verOk = activeVer === 'all' || item.version === activeVer;
         const sevOk = activeSev === 'all' || item.severity === activeSev;
         const qOk =
           !q ||
           item.id.toLowerCase().includes(q) ||
+          item.version.toLowerCase().includes(q) ||
+          item.audited.includes(q) ||
+          item.fixed.includes(q) ||
           item.title.toLowerCase().includes(q) ||
           item.file.toLowerCase().includes(q) ||
-          (item.resolved && item.resolved.toLowerCase().includes(q)) ||
           item.expected.toLowerCase().includes(q) ||
           item.actual.toLowerCase().includes(q) ||
           item.fix.toLowerCase().includes(q);
-        return catOk && sevOk && qOk;
+        return verOk && sevOk && qOk;
       });
 
+      const activeGroups = AUDIT_GROUPS.filter((group) =>
+        filtered.some((item) => item.version === group.version)
+      );
+
       if (countEl) {
-        const resolvedCount = items.filter((i) => Boolean(i.resolved)).length;
-        countEl.textContent = `Showing ${items.length} of ${AUDIT_FINDINGS.length} audit items (${resolvedCount} resolved)`;
+        countEl.textContent = `Showing ${filtered.length} of ${enriched.length} items across ${activeGroups.length} release${activeGroups.length === 1 ? '' : 's'}`;
       }
 
-      if (!items.length) {
+      if (!filtered.length) {
         listEl.innerHTML =
-          '<div class="callout" style="margin-top:1rem;"><strong>No matching findings.</strong><span>Try clearing the search input or switching category/severity filters.</span></div>';
+          '<div class="callout" style="margin-top:1rem;"><strong>No matching findings.</strong><span>Try clearing the search input or switching version/severity filters.</span></div>';
         return;
       }
 
-      listEl.innerHTML = items
-        .map((item, idx) => {
-          const openCls = idx === 0 && !q && activeCat === 'all' && activeSev === 'all' ? ' is-open' : '';
-          const statusEl = item.resolved
-            ? `<span class="tag tag-emerald">Resolved · ${escapeHtml(item.resolved)}</span>`
-            : `<span class="audit-file">${escapeHtml(item.file)}</span>`;
-          const thirdHeading = item.resolved ? 'Resolution Applied' : 'Recommended Fix';
-          return `
+      let renderedFirstItem = false;
+      listEl.innerHTML = activeGroups
+        .map((group) => {
+          const groupItems = filtered.filter((item) => item.version === group.version);
+          const rowsHtml = groupItems
+            .map((item) => {
+              const shouldOpen = !renderedFirstItem && !q && activeVer === 'all' && activeSev === 'all';
+              renderedFirstItem = true;
+              const openCls = shouldOpen ? ' is-open' : '';
+              return `
           <article class="audit-item${openCls}">
             <button type="button" class="audit-summary-btn" aria-expanded="${openCls ? 'true' : 'false'}">
               <span class="audit-id">${escapeHtml(item.id)}</span>
               <span>${sevTag(item.severity)}</span>
               <span class="audit-title">${escapeHtml(item.title)}</span>
-              <span class="audit-file">${statusEl}</span>
+              <span class="audit-file"><span class="audit-date-chip">${escapeHtml(item.version)} · ${escapeHtml(item.fixed)}</span></span>
               <span class="audit-chevron" aria-hidden="true">▾</span>
             </button>
             <div class="audit-detail-wrap">
               <div class="audit-detail-inner">
                 <div class="audit-detail">
                   <div>
-                    <h4>Documented / Expected</h4>
+                    <h4>Expected Behavior</h4>
                     <p>${escapeHtml(item.expected)}</p>
                   </div>
                   <div>
-                    <h4>Previous Behavior (${escapeHtml(item.file)})</h4>
+                    <h4>Previous Behavior</h4>
                     <p>${escapeHtml(item.actual)}</p>
+                    <p style="margin-top:0.45rem; font-family:var(--font-mono); font-size:0.76rem; color:var(--ink-subtle);">File: ${escapeHtml(item.file)}</p>
                   </div>
                   <div>
-                    <h4>${thirdHeading}</h4>
+                    <h4>Resolution Applied</h4>
                     <p>${escapeHtml(item.fix)}</p>
+                    <p style="margin-top:0.45rem; font-family:var(--font-mono); font-size:0.76rem; color:var(--ink-subtle);">Audited ${escapeHtml(item.audited)} · Fixed ${escapeHtml(item.fixed)}</p>
                   </div>
                 </div>
               </div>
             </div>
           </article>`;
+            })
+            .join('');
+
+          return `
+          <section class="audit-group" aria-label="${escapeHtml(group.version)} ${escapeHtml(group.title)}">
+            <div class="audit-group-head">
+              <div>
+                <div class="audit-group-title-row">
+                  <span class="tag ${group.badgeCls}">${escapeHtml(group.version)}</span>
+                  <h2 class="audit-group-title">${escapeHtml(group.title)}</h2>
+                </div>
+                <p class="audit-group-sub">${escapeHtml(group.subtitle)}</p>
+              </div>
+              <div class="audit-group-meta">
+                <span class="audit-date-chip">Audited ${escapeHtml(group.audited)}</span>
+                <span class="audit-date-chip">Resolved ${escapeHtml(group.fixed)}</span>
+                <span class="audit-date-chip">${groupItems.length} item${groupItems.length === 1 ? '' : 's'}</span>
+              </div>
+            </div>
+            <div class="audit-group-ledger">
+              ${rowsHtml}
+            </div>
+          </section>`;
         })
         .join('');
     }
@@ -1821,10 +1898,10 @@ php artisan modulate:check --use-ast`,
       });
     }
 
-    catBtns.forEach((btn) => {
+    verBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        activeCat = btn.getAttribute('data-audit-cat') || 'all';
-        catBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        activeVer = btn.getAttribute('data-audit-ver') || 'all';
+        verBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
         render();
       });
     });
@@ -1974,7 +2051,7 @@ php artisan modulate:graph --format=mermaid`,
     'v12-to-v13': {
       badge: 'Zero breaking changes',
       title: 'Upgrading from v1.2.x to v1.3.0',
-      desc: 'Fixes real-world custom path, custom namespace, symlink, table ownership, and health check issues uncovered in FAJR Learning. Existing default App\\Modules apps continue working unchanged.',
+      desc: 'Fixes real-world custom path, custom namespace, symlink, table ownership, and health check issues uncovered in production Laravel 12 validation. Existing default App\\Modules apps continue working unchanged.',
       bullets: [
         'Optionally add table_ownership => [] to config/modulate.php for explicit DB::table() ownership checks.',
         'Run modulate:check --use-ast -v to confirm normalized root, namespace, and matched file counts.',
@@ -2060,7 +2137,7 @@ php artisan modulate:check`,
         { type: 'feat', text: 'Added verbose -v scan diagnostics plus loud failures on missing custom paths and zero-match module namespaces in modulate:check.' },
         { type: 'fix', text: 'Regex, AST, graph (ASCII/DOT/HTML/Mermaid), init, list, move, rename, delete, and provider auto-discovery now honor custom path, namespace, and contracts_folder.' },
         { type: 'fix', text: 'HealthCommand now uses a lazy scoped PSR-4 autoloader and never executes Blade templates or unrelated module PHP files.' },
-        { type: 'docs', text: 'Added the interactive Start in 2 Minutes onboarding switcher on docs/index.html and documented all 8 FAJR Learning audit fixes on docs/audit.html.' },
+        { type: 'docs', text: 'Added the interactive Start in 2 Minutes onboarding switcher on docs/index.html and documented all 8 production Laravel 12 audit fixes on docs/audit.html.' },
       ],
     },
     {
