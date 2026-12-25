@@ -49,7 +49,7 @@ class DoctorCommandTest extends TestCase
 
         $buffered = $output->fetch();
 
-        $this->assertSame(0, $exitCode);
+        $this->assertSame(1, $exitCode);
         $this->assertStringContainsString('laravel/sanctum', $buffered);
         $this->assertStringContainsString("\e[33m", $buffered);
         $this->assertStringContainsString('! Needs Setup', $buffered);
@@ -65,7 +65,7 @@ class DoctorCommandTest extends TestCase
 
         $buffered = Artisan::output();
 
-        $this->assertSame(0, $exitCode);
+        $this->assertSame(1, $exitCode);
         $this->assertStringContainsString('"package"', $buffered);
         $this->assertStringContainsString('laravel/sanctum', $buffered);
         $this->assertStringContainsString('"status"', $buffered);
@@ -84,6 +84,31 @@ class DoctorCommandTest extends TestCase
         $this->assertSame(0, $exitCode);
         $this->assertStringContainsString('vendor/unlisted-package', $buffered);
         $this->assertStringContainsString('Unknown', $buffered);
+
+        // With --strict, unknown packages fail CI.
+        $strictExit = Artisan::call('modulate:doctor', [
+            '--compatibility' => $this->fixturePath,
+            '--installed' => 'vendor/unlisted-package',
+            '--strict' => true,
+        ]);
+        $this->assertSame(1, $strictExit);
+    }
+
+    public function test_doctor_exits_zero_when_all_scanned_packages_are_compatible(): void
+    {
+        $this->files->put(
+            $this->fixturePath,
+            "# Compatibility\n\n---\npackage: vendor/safe-pkg\nstatus: compatible\nnotes: Safe.\naction: \"None\"\n---\n"
+        );
+
+        $exitCode = Artisan::call('modulate:doctor', [
+            '--compatibility' => $this->fixturePath,
+            '--installed' => 'vendor/safe-pkg',
+            '--strict' => true,
+        ]);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertStringContainsString('all scanned packages are compatible', Artisan::output());
     }
 
     public function test_doctor_uses_bundled_compatibility_file_when_default_project_file_is_missing(): void
@@ -94,7 +119,7 @@ class DoctorCommandTest extends TestCase
 
         $buffered = Artisan::output();
 
-        $this->assertSame(0, $exitCode);
+        $this->assertSame(1, $exitCode);
         $this->assertStringContainsString('laravel/sanctum', $buffered);
         $this->assertStringContainsString('Needs Setup', $buffered);
     }

@@ -13,6 +13,7 @@ class DoctorCommand extends Command
     protected $signature = 'modulate:doctor
         {--compatibility= : Path to compatibility markdown file}
         {--installed= : Comma-separated installed package list override}
+        {--strict : Also fail when unknown packages are detected}
         {--json : Output machine-readable JSON}';
 
     protected $description = 'Scan installed Composer packages and report Modulate compatibility guidance.';
@@ -39,16 +40,20 @@ class DoctorCommand extends Command
             return self::SUCCESS;
         }
 
+        $warnings = count(array_filter($results, static fn (array $result): bool => $result['status'] === 'needs-setup'));
+        $unknown = count(array_filter($results, static fn (array $result): bool => $result['status'] === 'unknown'));
+        $strict = (bool) $this->option('strict');
+        $exitCode = ($warnings > 0 || ($strict && $unknown > 0))
+            ? self::FAILURE
+            : self::SUCCESS;
+
         if ((bool) $this->option('json')) {
             $this->line((string) json_encode($results, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
-            return self::SUCCESS;
+            return $exitCode;
         }
 
         $scanner->renderTable($results);
-
-        $warnings = count(array_filter($results, static fn (array $result): bool => $result['status'] === 'needs-setup'));
-        $unknown = count(array_filter($results, static fn (array $result): bool => $result['status'] === 'unknown'));
 
         if ($warnings > 0 || $unknown > 0) {
             $this->components->warn(sprintf(
@@ -60,7 +65,7 @@ class DoctorCommand extends Command
             $this->components->info('Doctor scan complete: all scanned packages are compatible.');
         }
 
-        return self::SUCCESS;
+        return $exitCode;
     }
 
     /**
