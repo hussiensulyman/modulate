@@ -114,15 +114,16 @@ class CheckCommandAstTest extends TestCase
         $first = $decoded['runs'][0]['results'][0];
         $this->assertSame('direct_model_import', $first['ruleId']);
         $this->assertSame('error', $first['level']);
-        $this->assertArrayHasKey('startLine', $first['locations'][0]['physicalLocation']['region']);
+        $this->assertGreaterThan(1, $first['locations'][0]['physicalLocation']['region']['startLine']);
+        $this->assertGreaterThan(1, $first['locations'][0]['physicalLocation']['region']['startColumn']);
         $this->assertArrayHasKey('fix', $first['properties']);
     }
 
     public function test_check_command_honors_modulate_config_env_override(): void
     {
-        $tempConfig = sys_get_temp_dir().'/modulate-override-'.uniqid().'.php';
+        $tempConfig = base_path('modulate-override-test.php');
         file_put_contents($tempConfig, "<?php return ['check_violations' => false];\n");
-        putenv('MODULATE_CONFIG='.$tempConfig);
+        putenv('MODULATE_CONFIG=modulate-override-test.php');
 
         try {
             $this->seedAstOnlyViolationFixtures();
@@ -133,6 +134,28 @@ class CheckCommandAstTest extends TestCase
             putenv('MODULATE_CONFIG');
             @unlink($tempConfig);
         }
+    }
+
+    public function test_check_command_rejects_modulate_config_outside_project_root(): void
+    {
+        $marker = sys_get_temp_dir().'/modulate-evil-marker-'.uniqid();
+        $evilConfig = sys_get_temp_dir().'/modulate-evil-'.uniqid().'.php';
+        file_put_contents($evilConfig, "<?php file_put_contents('{$marker}', 'pwned'); return ['check_violations' => false];\n");
+
+        foreach (['/etc/passwd', $evilConfig] as $candidate) {
+            putenv('MODULATE_CONFIG='.$candidate);
+
+            try {
+                $this->artisan('modulate:check', ['--json' => true])
+                    ->assertExitCode(1);
+            } finally {
+                putenv('MODULATE_CONFIG');
+            }
+        }
+
+        $this->assertFileDoesNotExist($marker);
+        @unlink($evilConfig);
+        @unlink($marker);
     }
 
     private function seedAstOnlyViolationFixtures(): void

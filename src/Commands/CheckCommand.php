@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modulate\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 use Modulate\Support\ModuleContext;
 use Modulate\Support\ViolationBaseline;
 use Modulate\Support\ViolationScanner;
@@ -24,12 +25,6 @@ class CheckCommand extends Command
 
     public function handle(): int
     {
-        $this->applyEnvConfigOverride();
-
-        if ((bool) $this->option('use-ast')) {
-            config()->set('modulate.use_ast', true);
-        }
-
         $format = (bool) $this->option('json')
             ? 'json'
             : strtolower((string) ($this->option('format') ?: 'table'));
@@ -38,6 +33,30 @@ class CheckCommand extends Command
             $this->components->error(sprintf('Invalid format [%s]. Allowed: table, json, sarif.', $format));
 
             return self::FAILURE;
+        }
+
+        $envError = $this->applyEnvConfigOverride();
+        if ($envError !== null) {
+            if ($format === 'json') {
+                $this->line((string) json_encode(['violations' => [], 'error' => $envError], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+                return self::FAILURE;
+            }
+
+            if ($format === 'sarif') {
+                $this->line($this->renderSarif([]));
+                $this->components->error($envError);
+
+                return self::FAILURE;
+            }
+
+            $this->components->error($envError);
+
+            return self::FAILURE;
+        }
+
+        if ((bool) $this->option('use-ast')) {
+            config()->set('modulate.use_ast', true);
         }
 
         $configuration = config('modulate.check_violations', true);
@@ -125,6 +144,7 @@ class CheckCommand extends Command
                 'file' => $this->toRelativePath($violation['file']),
                 'line' => (int) $violation['line'],
                 'column' => (int) $violation['column'],
+                'target' => $violation['target'],
                 'message' => $violation['message'],
                 'fix' => $violation['fix'],
             ];
@@ -231,11 +251,37 @@ class CheckCommand extends Command
     private function toRelativePath(string $path): string
     {
         $normalizedPath = ModuleContext::normalizePath($path);
-        $normalizedBase = rtrim(ModuleContext::normalizePath(base_path()), '/').'/';
+        $normalizedBase = rtrim(ModuleContext::normalizePath(base_path()), '/');
 
-        return str_starts_with($normalizedPath, $normalizedBase)
-            ? substr($normalizedPath, strlen($normalizedBase))
-            : $normalizedPath;
+        if ($normalizedPath === $normalizedBase) {
+            return '.';
+        }
+
+        if (str_starts_with($normalizedPath, $normalizedBase.'/')) {
+            return substr($normalizedPath, strlen($normalizedBase) + 1);
+        }
+
+        // Compute a POSIX relative path with ../ segments for files genuinely outside base_path().
+        $fromParts = explode('/', ltrim($normalizedBase, '/'));
+        $toParts = explode('/', ltrim($normalizedPath, '/'));
+
+        $fromDrive = preg_match('/^([A-Za-z]:)/', $normalizedBase, $m1) === 1 ? strtolower($m1[1]) : '';
+        $toDrive = preg_match('/^([A-Za-z]:)/', $normalizedPath, $m2) === 1 ? strtolower($m2[1]) : '';
+        if ($fromDrive !== $toDrive) {
+            return $normalizedPath;
+        }
+
+        $common = 0;
+        $max = min(count($fromParts), count($toParts));
+        while ($common < $max && $fromParts[$common] === $toParts[$common]) {
+            $common++;
+        }
+
+        $upSegments = array_fill(0, max(0, count($fromParts) - $common), '..');
+        $downSegments = array_slice($toParts, $common);
+        $relative = implode('/', array_merge($upSegments, $downSegments));
+
+        return $relative === '' ? '.' : $relative;
     }
 
     private function resolveBaselinePath(?string $explicit): string
@@ -340,26 +386,52 @@ class CheckCommand extends Command
         }
     }
 
-    private function applyEnvConfigOverride(): void
+    private function applyEnvConfigOverride(): ?string
     {
         $envPath = getenv('MODULATE_CONFIG');
         if (! is_string($envPath) || trim($envPath) === '') {
-            return;
+            return null;
         }
 
-        $candidate = str_starts_with($envPath, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $envPath) === 1
-            ? $envPath
-            : base_path($envPath);
+        $trimmed = trim($envPath);
+        $candidate = str_starts_with($trimmed, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $trimmed) === 1
+            ? $trimmed
+            : base_path($trimmed);
 
-        if (! is_file($candidate)) {
-            return;
+        $realCandidate = @realpath($candidate);
+        $realBase = @realpath(base_path());
+
+        if ($realCandidate === false || ! is_file($realCandidate)) {
+            $reason = sprintf('MODULATE_CONFIG file [%s] does not exist or is outside the project root.', $trimmed);
+            Log::warning($reason);
+
+            return $reason;
         }
 
-        $loaded = require $candidate;
+        if ($realBase === false) {
+            $reason = 'Unable to resolve project root to validate MODULATE_CONFIG.';
+            Log::warning($reason);
+
+            return $reason;
+        }
+
+        $normalizedCandidate = str_replace('\\', '/', $realCandidate);
+        $normalizedBase = rtrim(str_replace('\\', '/', $realBase), '/').'/';
+
+        if (! str_starts_with($normalizedCandidate, $normalizedBase)) {
+            $reason = sprintf('Refusing to load MODULATE_CONFIG [%s]: path must be inside the project root.', $trimmed);
+            Log::warning($reason);
+
+            return $reason;
+        }
+
+        $loaded = require $realCandidate;
         if (! is_array($loaded)) {
-            return;
+            return null;
         }
 
         config()->set('modulate', array_merge((array) config('modulate', []), $loaded));
+
+        return null;
     }
 }

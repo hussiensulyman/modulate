@@ -277,7 +277,7 @@ PHP
         $authConfig = config_path('auth.php');
         $originalAuthConfig = is_file($authConfig) ? (string) $this->files->get($authConfig) : null;
         try {
-            $this->artisan('modulate:init', ['--strict' => true])->assertExitCode(0);
+            $this->artisan('modulate:init', ['--strict' => true, '--force' => true])->assertExitCode(0);
 
             if (is_file($authConfig)) {
                 $this->assertStringContainsString('DomainModules\\Auth\\Models\\User::class', (string) $this->files->get($authConfig));
@@ -473,6 +473,45 @@ PHP
         $this->assertStringNotContainsString('..', $baselineLines[0]);
     }
 
+    public function test_check_command_emits_relative_paths_for_modules_outside_base_path(): void
+    {
+        $outsideRoot = dirname(base_path()).'/modulate-outside-test-'.uniqid();
+        $this->files->ensureDirectoryExists($outsideRoot.'/Course/Models');
+        $this->files->ensureDirectoryExists($outsideRoot.'/Payment/Services');
+
+        $this->files->put($outsideRoot.'/Course/Models/Course.php', "<?php\nnamespace AppModules\\Course\\Models;\nclass Course {}\n");
+        $this->files->put(
+            $outsideRoot.'/Payment/Services/ChargeService.php',
+            "<?php\nnamespace AppModules\\Payment\\Services;\nuse AppModules\\Course\\Models\\Course;\nclass ChargeService { public function x(): string { return Course::class; } }\n"
+        );
+
+        config()->set('modulate.path', $outsideRoot);
+        config()->set('modulate.namespace', 'AppModules');
+        config()->set('modulate.check_violations', true);
+
+        try {
+            $this->app->offsetUnset(OutputStyle::class);
+            $ciBuffer = new BufferedOutput;
+            $ciExit = Artisan::call('modulate:check', ['--ci' => true], $ciBuffer);
+            $ciOutput = $ciBuffer->fetch();
+
+            $this->assertSame(1, $ciExit);
+            $this->assertStringContainsString('::error file=../'.basename($outsideRoot).'/Payment/Services/ChargeService.php', $ciOutput);
+
+            $this->app->offsetUnset(OutputStyle::class);
+            $sarifBuffer = new BufferedOutput;
+            $sarifExit = Artisan::call('modulate:check', ['--format' => 'sarif'], $sarifBuffer);
+            $sarif = json_decode($sarifBuffer->fetch(), true, 512, JSON_THROW_ON_ERROR);
+
+            $this->assertSame(1, $sarifExit);
+            $uri = $sarif['runs'][0]['results'][0]['locations'][0]['physicalLocation']['artifactLocation']['uri'];
+            $this->assertStringStartsWith('../'.basename($outsideRoot).'/', $uri);
+            $this->assertFalse(str_starts_with($uri, '/'));
+        } finally {
+            $this->files->deleteDirectory($outsideRoot);
+        }
+    }
+
     private function seedCustomNamespaceModules(): void
     {
         $this->files->ensureDirectoryExists($this->externalRoot.'/Payment/Models');
@@ -533,7 +572,7 @@ PHP
         config()->set('modulate.path', 'Modules');
         config()->set('modulate.namespace', 'App\\Modules');
         config()->set('modulate.contracts_folder', 'Contracts');
-        config()->set('modulate.use_ast', false);
+        config()->set('modulate.use_ast', true);
         config()->set('modulate.table_ownership', []);
         config()->set('modulate.exclude_paths', ['Tests', 'Migrations', 'Resources']);
     }
