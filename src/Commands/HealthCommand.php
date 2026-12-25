@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Modulate\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Container\Container;
+use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Application;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 use Modulate\Support\ModuleAnalyzer;
 use Modulate\Support\ModuleContext;
@@ -27,9 +30,9 @@ class HealthCommand extends Command
         'tests',
     ];
 
-    protected $signature = 'modulate:health';
+    protected $signature = 'modulate:health {--json : Output machine-readable JSON}';
 
-    protected $description = 'Boot each module in isolation and verify bindings, routes, migrations, and tests.';
+    protected $description = 'Inspect each module provider, bindings, routes, migrations, and tests.';
 
     public function handle(): int
     {
@@ -38,12 +41,20 @@ class HealthCommand extends Command
         $modules = $analyzer->discoverModules();
 
         if ($modules === []) {
+            if ((bool) $this->option('json')) {
+                $this->line((string) json_encode(['modules' => [], 'healthy' => true], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+                return self::SUCCESS;
+            }
+
             $this->components->warn('No modules found.');
 
             return self::SUCCESS;
         }
 
         $rows = [];
+        $jsonModules = [];
+        $moduleErrors = [];
         $hasFailures = false;
 
         foreach ($modules as $module) {
@@ -59,12 +70,42 @@ class HealthCommand extends Command
                 $result['status'],
             ];
 
+            $jsonModules[] = [
+                'module' => $module,
+                'boot' => $result['boot'],
+                'bindings' => $result['bindings'],
+                'routes' => $result['routes'],
+                'migrations' => $result['migrations'],
+                'tests' => $result['tests'],
+                'status' => $result['status'] === '✓' ? 'pass' : 'fail',
+                'errors' => $result['errors'],
+            ];
+
+            if ($result['errors'] !== []) {
+                $moduleErrors[$module] = $result['errors'];
+            }
+
             if ($result['status'] === '✗') {
                 $hasFailures = true;
             }
         }
 
+        if ((bool) $this->option('json')) {
+            $this->line((string) json_encode([
+                'modules' => $jsonModules,
+                'healthy' => ! $hasFailures,
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+            return $hasFailures ? self::FAILURE : self::SUCCESS;
+        }
+
         $this->table(['Module', 'Boot', 'Bindings', 'Routes', 'Migrations', 'Tests', 'Status'], $rows);
+
+        foreach ($moduleErrors as $module => $errors) {
+            foreach ($errors as $error) {
+                $this->line(sprintf('  [%s] %s', $module, $error));
+            }
+        }
 
         if ($hasFailures) {
             $this->components->error('Health check failed for one or more modules.');
@@ -78,7 +119,7 @@ class HealthCommand extends Command
     }
 
     /**
-     * @return array{boot: string, bindings: string, routes: string, migrations: string, tests: string, status: string}
+     * @return array{boot: string, bindings: string, routes: string, migrations: string, tests: string, status: string, errors: array<int, string>}
      */
     private function inspectModule(string $module, ModuleAnalyzer $analyzer, ModuleContext $context): array
     {
@@ -94,17 +135,20 @@ class HealthCommand extends Command
         $migrationsOk = true;
         $testsOk = true;
         $providerContent = '';
+        $errors = [];
 
         try {
             if (! is_file($providerPath)) {
                 $bootOk = false;
                 $bindingOk = false;
+                $errors[] = sprintf('Provider file not found: %s', basename($providerPath));
             } else {
                 $providerContent = (string) file_get_contents($providerPath);
 
                 if (! class_exists($providerClass)) {
                     $bootOk = false;
                     $bindingOk = false;
+                    $errors[] = sprintf('Provider class not found: %s', $providerClass);
                 } else {
                     $alreadyRegistered = $this->laravel instanceof Application
                         && $this->laravel->getProvider($providerClass) !== null;
@@ -118,9 +162,10 @@ class HealthCommand extends Command
                             if (method_exists($provider, 'boot')) {
                                 $provider->boot();
                             }
-                        } catch (\Throwable) {
+                        } catch (\Throwable $error) {
                             $bootOk = false;
                             $bindingOk = false;
+                            $errors[] = sprintf('Boot failed: %s', $error->getMessage());
                         }
                     }
                 }
@@ -136,13 +181,15 @@ class HealthCommand extends Command
                         && ! str_contains($providerContent, '\\'.$contractsFolder.'\\'.$contract)
                     ) {
                         $bindingOk = false;
+                        $errors[] = sprintf('Missing binding reference for %s in %sServiceProvider.', $contract, $module);
                         break;
                     }
 
                     try {
                         $this->laravel->make($fqcn);
-                    } catch (\Throwable) {
+                    } catch (\Throwable $error) {
                         $bindingOk = false;
+                        $errors[] = sprintf('Cannot resolve %s: %s', $contract, $error->getMessage());
                         break;
                     }
                 }
@@ -151,7 +198,8 @@ class HealthCommand extends Command
             spl_autoload_unregister($autoloader);
         }
 
-        $isSharedModule = strtolower($module) === 'shared';
+        $isInfrastructure = $context->isInfrastructureModule($module);
+        $routesRequired = ! $isInfrastructure && (bool) config('modulate.module_routes', true);
         $routesPath = $analyzer->modulePath($module).'/Routes';
         $routeFiles = [];
         foreach (['web.php', 'api.php', 'routes.php'] as $routeFile) {
@@ -161,22 +209,29 @@ class HealthCommand extends Command
             }
         }
 
-        $routesLabel = '✓';
         if ($routeFiles === []) {
-            if ($isSharedModule) {
+            if (! $routesRequired) {
                 $routesOk = true;
                 $routesLabel = '—';
             } else {
                 $routesOk = false;
                 $routesLabel = '✗';
+                $errors[] = 'Routes directory/file missing.';
             }
         } else {
-            $routesOk = $this->routesLoadSafely($routeFiles);
-            $routesLabel = $routesOk ? '✓' : '✗';
+            $routeError = $this->routesLoadError($routeFiles);
+            if ($routeError !== null) {
+                $routesOk = false;
+                $routesLabel = '✗';
+                $errors[] = sprintf('Route loading failed: %s', $routeError);
+            } else {
+                $routesOk = true;
+                $routesLabel = '✓';
+            }
         }
 
         $hasMigrationsDir = is_dir($analyzer->modulePath($module).'/Migrations');
-        $migrationsRequired = ! $isSharedModule && (bool) config('modulate.module_migrations', true);
+        $migrationsRequired = ! $isInfrastructure && (bool) config('modulate.module_migrations', true);
         if ($hasMigrationsDir) {
             $migrationsOk = true;
             $migrationsLabel = '✓';
@@ -186,18 +241,21 @@ class HealthCommand extends Command
         } else {
             $migrationsOk = false;
             $migrationsLabel = '✗';
+            $errors[] = 'Migrations directory missing.';
         }
 
         $hasTestsDir = is_dir($analyzer->modulePath($module).'/Tests');
+        $testsRequired = ! $isInfrastructure && (bool) config('modulate.module_tests', true);
         if ($hasTestsDir) {
             $testsOk = true;
             $testsLabel = '✓';
-        } elseif ($isSharedModule) {
+        } elseif (! $testsRequired) {
             $testsOk = true;
             $testsLabel = '—';
         } else {
             $testsOk = false;
             $testsLabel = '✗';
+            $errors[] = 'Tests directory missing.';
         }
 
         $status = ($bootOk && $bindingOk && $routesOk && $migrationsOk && $testsOk) ? '✓' : '✗';
@@ -209,25 +267,34 @@ class HealthCommand extends Command
             'migrations' => $migrationsLabel,
             'tests' => $testsLabel,
             'status' => $status,
+            'errors' => $errors,
         ];
     }
 
     /**
+     * Load route files into an isolated throwaway Router so running modulate:health
+     * never duplicates routes on the live application router.
+     *
      * @param  array<int, string>  $routeFiles
      */
-    private function routesLoadSafely(array $routeFiles): bool
+    private function routesLoadError(array $routeFiles): ?string
     {
-        $router = $this->laravel['router'];
+        $originalRouter = Route::getFacadeRoot();
+        $container = $this->laravel instanceof Container ? $this->laravel : null;
+        $isolatedRouter = new Router(new Dispatcher($container), $container);
+        Route::swap($isolatedRouter);
 
-        foreach ($routeFiles as $routeFile) {
-            try {
-                Route::middleware([])->group($routeFile);
-            } catch (\Throwable) {
-                return false;
+        try {
+            foreach ($routeFiles as $routeFile) {
+                $isolatedRouter->middleware([])->group($routeFile);
             }
-        }
 
-        return $router !== null;
+            return null;
+        } catch (\Throwable $error) {
+            return $error->getMessage();
+        } finally {
+            Route::swap($originalRouter);
+        }
     }
 
     /**
