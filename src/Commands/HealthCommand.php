@@ -7,17 +7,33 @@ namespace Modulate\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Route;
 use Modulate\Support\ModuleAnalyzer;
-use Symfony\Component\Finder\Finder;
+use Modulate\Support\ModuleContext;
 
 class HealthCommand extends Command
 {
+    /**
+     * Non-class directories that must never be autoloaded during health checks.
+     *
+     * @var array<int, string>
+     */
+    private const EXCLUDED_DIRECTORIES = [
+        'resources',
+        'views',
+        'lang',
+        'config',
+        'routes',
+        'migrations',
+        'tests',
+    ];
+
     protected $signature = 'modulate:health';
 
     protected $description = 'Boot each module in isolation and verify bindings, routes, migrations, and tests.';
 
     public function handle(): int
     {
-        $analyzer = new ModuleAnalyzer;
+        $context = ModuleContext::fromConfig();
+        $analyzer = new ModuleAnalyzer($context);
         $modules = $analyzer->discoverModules();
 
         if ($modules === []) {
@@ -30,7 +46,7 @@ class HealthCommand extends Command
         $hasFailures = false;
 
         foreach ($modules as $module) {
-            $result = $this->inspectModule($module, $analyzer);
+            $result = $this->inspectModule($module, $analyzer, $context);
 
             $rows[] = [
                 $module,
@@ -63,11 +79,13 @@ class HealthCommand extends Command
     /**
      * @return array{boot: string, bindings: string, routes: string, migrations: string, tests: string, status: string}
      */
-    private function inspectModule(string $module, ModuleAnalyzer $analyzer): array
+    private function inspectModule(string $module, ModuleAnalyzer $analyzer, ModuleContext $context): array
     {
         $providerClass = $analyzer->moduleProviderClass($module);
         $providerPath = $analyzer->moduleProviderPath($module);
-        $this->loadModuleClassFiles($module, $analyzer);
+
+        $autoloader = $this->createScopedAutoloader($module, $context);
+        spl_autoload_register($autoloader);
 
         $bootOk = true;
         $bindingOk = true;
@@ -76,46 +94,55 @@ class HealthCommand extends Command
         $testsOk = true;
         $providerContent = '';
 
-        if (! is_file($providerPath) || ! class_exists($providerClass)) {
-            $bootOk = false;
-            $bindingOk = false;
-        } else {
-            $providerContent = (string) file_get_contents($providerPath);
-
-            try {
-                $provider = new $providerClass($this->laravel);
-                if (method_exists($provider, 'register')) {
-                    $provider->register();
-                }
-                if (method_exists($provider, 'boot')) {
-                    $provider->boot();
-                }
-            } catch (\Throwable) {
+        try {
+            if (! is_file($providerPath)) {
                 $bootOk = false;
                 $bindingOk = false;
-            }
-        }
+            } else {
+                $providerContent = (string) file_get_contents($providerPath);
 
-        if ($bindingOk) {
-            $contractsFolder = $analyzer->contractsFolder();
-            foreach ($analyzer->moduleContracts($module) as $contract) {
-                $fqcn = $analyzer->moduleNamespace($module).'\\'.$contractsFolder.'\\'.$contract;
-
-                if (
-                    ! str_contains($providerContent, $contract.'::class')
-                    && ! str_contains($providerContent, '\\'.$contractsFolder.'\\'.$contract)
-                ) {
+                if (! class_exists($providerClass)) {
+                    $bootOk = false;
                     $bindingOk = false;
-                    break;
-                }
-
-                try {
-                    $this->laravel->make($fqcn);
-                } catch (\Throwable) {
-                    $bindingOk = false;
-                    break;
+                } else {
+                    try {
+                        $provider = new $providerClass($this->laravel);
+                        if (method_exists($provider, 'register')) {
+                            $provider->register();
+                        }
+                        if (method_exists($provider, 'boot')) {
+                            $provider->boot();
+                        }
+                    } catch (\Throwable) {
+                        $bootOk = false;
+                        $bindingOk = false;
+                    }
                 }
             }
+
+            if ($bindingOk) {
+                $contractsFolder = $analyzer->contractsFolder();
+                foreach ($analyzer->moduleContracts($module) as $contract) {
+                    $fqcn = $analyzer->moduleNamespace($module).'\\'.$contractsFolder.'\\'.$contract;
+
+                    if (
+                        ! str_contains($providerContent, $contract.'::class')
+                        && ! str_contains($providerContent, '\\'.$contractsFolder.'\\'.$contract)
+                    ) {
+                        $bindingOk = false;
+                        break;
+                    }
+
+                    try {
+                        $this->laravel->make($fqcn);
+                    } catch (\Throwable) {
+                        $bindingOk = false;
+                        break;
+                    }
+                }
+            }
+        } finally {
+            spl_autoload_unregister($autoloader);
         }
 
         $isSharedModule = strtolower($module) === 'shared';
@@ -197,57 +224,46 @@ class HealthCommand extends Command
         return $router !== null;
     }
 
-    private function loadModuleClassFiles(string $module, ModuleAnalyzer $analyzer): void
+    /**
+     * Register a lazy PSR-4 fallback loader scoped strictly to the module's class files.
+     * Never eagerly scans or executes Blade templates or non-class PHP files.
+     *
+     * @return \Closure(string): void
+     */
+    private function createScopedAutoloader(string $module, ModuleContext $context): \Closure
     {
-        $modulePath = $analyzer->modulePath($module);
-        if (! is_dir($modulePath)) {
-            return;
-        }
+        $modulePath = $context->modulePath($module);
+        $prefix = $context->moduleNamespace($module).'\\';
+        $excluded = self::EXCLUDED_DIRECTORIES;
 
-        $prefix = $analyzer->moduleNamespace($module).'\\';
-        $autoloader = static function (string $class) use ($prefix, $modulePath): void {
+        return static function (string $class) use ($prefix, $modulePath, $excluded): void {
             if (! str_starts_with($class, $prefix)) {
                 return;
             }
 
-            $relativePath = str_replace('\\', '/', substr($class, strlen($prefix))).'.php';
-            $candidate = $modulePath.'/'.$relativePath;
+            $relative = str_replace('\\', '/', substr($class, strlen($prefix)));
+            if ($relative === '' || str_ends_with(strtolower($relative), '.blade')) {
+                return;
+            }
+
+            $firstSegment = strtolower(explode('/', $relative, 2)[0]);
+            if (in_array($firstSegment, $excluded, true)) {
+                return;
+            }
+
+            $candidate = ModuleContext::normalizePath($modulePath.'/'.$relative.'.php');
+            if (str_ends_with(strtolower($candidate), '.blade.php')) {
+                return;
+            }
+
+            $rootPrefix = rtrim($modulePath, '/').'/';
+            if (! str_starts_with($candidate, $rootPrefix)) {
+                return;
+            }
 
             if (is_file($candidate)) {
                 require_once $candidate;
             }
         };
-
-        spl_autoload_register($autoloader);
-
-        try {
-            $contractsFolder = $analyzer->contractsFolder();
-            $contractsPath = $modulePath.'/'.$contractsFolder;
-
-            if (is_dir($contractsPath)) {
-                $contractFinder = (new Finder)
-                    ->files()
-                    ->name('*.php')
-                    ->in($contractsPath)
-                    ->sortByName();
-
-                foreach ($contractFinder as $file) {
-                    require_once $file->getRealPath() ?: $file->getPathname();
-                }
-            }
-
-            $finder = (new Finder)
-                ->files()
-                ->name('*.php')
-                ->in($modulePath)
-                ->exclude(['Routes', 'Migrations', 'Tests', $contractsFolder])
-                ->sortByName();
-
-            foreach ($finder as $file) {
-                require_once $file->getRealPath() ?: $file->getPathname();
-            }
-        } finally {
-            spl_autoload_unregister($autoloader);
-        }
     }
 }

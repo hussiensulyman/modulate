@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modulate;
 
 use Illuminate\Support\ServiceProvider;
+use Modulate\Support\ModuleContext;
 use Symfony\Component\Finder\Finder;
 
 class ModulateServiceProvider extends ServiceProvider
@@ -59,23 +60,22 @@ class ModulateServiceProvider extends ServiceProvider
             return array_values(array_unique($providers));
         }
 
-        $modulesPath = app_path((string) config('modulate.path', 'Modules'));
-        if (! is_dir($modulesPath)) {
+        $context = ModuleContext::fromConfig();
+        if (! $context->exists()) {
             return array_values(array_unique($providers));
         }
-
-        $baseNamespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
 
         $finder = (new Finder)
             ->files()
             ->depth('== 1')
             ->name('*ServiceProvider.php')
-            ->in($modulesPath);
+            ->in($context->root())
+            ->sortByName();
 
         foreach ($finder as $file) {
             $moduleName = basename($file->getPath());
             $className = $file->getBasename('.php');
-            $providers[] = $baseNamespace.'\\'.$moduleName.'\\'.$className;
+            $providers[] = $context->moduleNamespace($moduleName).'\\'.$className;
         }
 
         return array_values(array_unique($providers));

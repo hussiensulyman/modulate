@@ -9,19 +9,67 @@ use Symfony\Component\Finder\Finder;
 
 class ViolationScanner
 {
+    private readonly ModuleContext $context;
+
+    /**
+     * @var array{
+     *   root: string,
+     *   root_exists: bool,
+     *   is_custom_path: bool,
+     *   namespace: string,
+     *   modules_count: int,
+     *   files_scanned: int,
+     *   matched_namespace_files: int,
+     *   parsed_files: int,
+     *   failed_files: int,
+     *   heuristic_warnings: array<int, array{file: string, line: int, table: string, owner: string, reason: string, message: string}>
+     * }
+     */
+    private array $lastScanMetadata = [
+        'root' => '',
+        'root_exists' => false,
+        'is_custom_path' => false,
+        'namespace' => 'App\\Modules',
+        'modules_count' => 0,
+        'files_scanned' => 0,
+        'matched_namespace_files' => 0,
+        'parsed_files' => 0,
+        'failed_files' => 0,
+        'heuristic_warnings' => [],
+    ];
+
+    public function __construct(?ModuleContext $context = null)
+    {
+        $this->context = $context ?? ModuleContext::fromConfig();
+    }
+
     /**
      * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
      */
     public function scan(): array
     {
         $configuration = config('modulate.check_violations', true);
+        $modulesRoot = $this->context->root();
+        $modules = $this->context->discoverModules();
+
+        $this->lastScanMetadata = [
+            'root' => $modulesRoot,
+            'root_exists' => $this->context->exists(),
+            'is_custom_path' => $this->context->isCustomPath(),
+            'namespace' => $this->context->namespace(),
+            'modules_count' => count($modules),
+            'files_scanned' => 0,
+            'matched_namespace_files' => 0,
+            'parsed_files' => 0,
+            'failed_files' => 0,
+            'heuristic_warnings' => [],
+        ];
 
         if ($configuration === false) {
             return [];
         }
 
-        $modulesRoot = app_path((string) config('modulate.path', 'Modules'));
-        if (! is_dir($modulesRoot)) {
+        if (! $this->context->exists()) {
             return [];
         }
 
@@ -45,6 +93,25 @@ class ViolationScanner
             $this->findCircularDependencies(),
             $this->findDisallowedDependencies()
         );
+    }
+
+    /**
+     * @return array{
+     *   root: string,
+     *   root_exists: bool,
+     *   is_custom_path: bool,
+     *   namespace: string,
+     *   modules_count: int,
+     *   files_scanned: int,
+     *   matched_namespace_files: int,
+     *   parsed_files: int,
+     *   failed_files: int,
+     *   heuristic_warnings: array<int, array{file: string, line: int, table: string, owner: string, reason: string, message: string}>
+     * }
+     */
+    public function lastScanMetadata(): array
+    {
+        return $this->lastScanMetadata;
     }
 
     protected function useAst(): bool
@@ -73,11 +140,17 @@ class ViolationScanner
             }
 
             $failedFiles = $scanner->failedFiles();
+            $this->lastScanMetadata['files_scanned'] = $scanner->filesScanned();
+            $this->lastScanMetadata['parsed_files'] = $scanner->parsedFiles();
+            $this->lastScanMetadata['matched_namespace_files'] = $scanner->matchedNamespaceFiles();
+            $this->lastScanMetadata['failed_files'] = count($failedFiles);
+            $this->lastScanMetadata['heuristic_warnings'] = $scanner->heuristicWarnings();
+
             if ($failedFiles === []) {
                 return $astViolations;
             }
 
-            $fallbackViolations = $this->scanWithRegex($modulesRoot, $patterns, $failedFiles);
+            $fallbackViolations = $this->scanWithRegex($modulesRoot, $patterns, $failedFiles, true);
 
             return array_merge($astViolations, $fallbackViolations);
         } catch (\Throwable $error) {
@@ -92,7 +165,7 @@ class ViolationScanner
 
     protected function createAstScanner(): AstViolationScanner
     {
-        return new AstViolationScanner;
+        return new AstViolationScanner($this->context);
     }
 
     /**
@@ -100,26 +173,36 @@ class ViolationScanner
      * @param  array<int, string>  $onlyFiles
      * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
      */
-    private function scanWithRegex(string $modulesRoot, array $patterns, array $onlyFiles = []): array
+    private function scanWithRegex(string $modulesRoot, array $patterns, array $onlyFiles = [], bool $isFallback = false): array
     {
         $violations = [];
         $restrictTo = $this->buildPathIndex($onlyFiles);
-        $moduleNames = $this->discoverModuleNames($modulesRoot);
+        $moduleNames = $this->context->discoverModules();
+        $tableOwnership = new TableOwnershipResolver($this->context, $moduleNames);
+        $namespacePrefix = $this->context->namespace().'\\';
 
         $finder = (new Finder)
             ->files()
             ->name('*.php')
-            ->in($modulesRoot);
+            ->in($modulesRoot)
+            ->sortByName();
 
         foreach ($finder as $file) {
-            $path = $file->getRealPath() ?: $file->getPathname();
+            $path = ModuleContext::normalizePath($file->getRealPath() ?: $file->getPathname());
 
-            if ($restrictTo !== [] && ! isset($restrictTo[$this->normalizePath($path)])) {
+            if ($restrictTo !== [] && ! isset($restrictTo[$path])) {
                 continue;
             }
 
             $content = $file->getContents();
-            $module = $this->moduleFromPath($path, $modulesRoot);
+            $module = $this->context->moduleFromPath($path) ?? '';
+
+            if (! $isFallback) {
+                $this->lastScanMetadata['files_scanned']++;
+                if ($this->fileMatchesNamespace($content, $namespacePrefix)) {
+                    $this->lastScanMetadata['matched_namespace_files']++;
+                }
+            }
 
             foreach ($patterns as $definition) {
                 if (! preg_match_all($definition['pattern'], $content, $matches, PREG_OFFSET_CAPTURE)) {
@@ -128,6 +211,39 @@ class ViolationScanner
 
                 foreach ($matches[0] as $match) {
                     [$text, $offset] = $match;
+                    $line = $this->lineNumberForOffset($content, (int) $offset);
+                    $column = $this->columnForOffset($content, (int) $offset);
+
+                    if ($definition['type'] === 'cross_module_db_query') {
+                        $dbResult = $this->evaluateDbQueryMatch($module, $text, $path, $line, $tableOwnership);
+                        if ($dbResult === null) {
+                            continue;
+                        }
+
+                        if ($dbResult['certainty'] === 'heuristic') {
+                            $this->lastScanMetadata['heuristic_warnings'][] = [
+                                'file' => $path,
+                                'line' => $line,
+                                'table' => $dbResult['table'],
+                                'owner' => $dbResult['owner'],
+                                'reason' => $dbResult['reason'],
+                                'message' => $dbResult['message'],
+                            ];
+
+                            continue;
+                        }
+
+                        $violations[] = [
+                            'type' => 'cross_module_db_query',
+                            'file' => $path,
+                            'line' => $line,
+                            'column' => $column,
+                            'message' => $dbResult['message'],
+                            'fix' => $this->fixHintForType('cross_module_db_query'),
+                        ];
+
+                        continue;
+                    }
 
                     if ($this->shouldSkipMatch($definition['type'], $module, $text, $moduleNames)) {
                         continue;
@@ -136,8 +252,8 @@ class ViolationScanner
                     $violations[] = [
                         'type' => $definition['type'],
                         'file' => $path,
-                        'line' => $this->lineNumberForOffset($content, (int) $offset),
-                        'column' => $this->columnForOffset($content, (int) $offset),
+                        'line' => $line,
+                        'column' => $column,
                         'message' => $this->messageForMatch($definition['message'], $text),
                         'fix' => $this->fixHintForType($definition['type']),
                     ];
@@ -146,6 +262,60 @@ class ViolationScanner
         }
 
         return $violations;
+    }
+
+    private function fileMatchesNamespace(string $content, string $namespacePrefix): bool
+    {
+        if (! preg_match('/^\s*namespace\s+([^;]+);/m', $content, $match)) {
+            return false;
+        }
+
+        $declared = ltrim(trim($match[1]), '\\');
+
+        return $declared === $this->context->namespace() || str_starts_with($declared, $namespacePrefix);
+    }
+
+    /**
+     * @return array{certainty: 'certain'|'heuristic', table: string, owner: string, reason: string, message: string}|null
+     */
+    private function evaluateDbQueryMatch(
+        string $currentModule,
+        string $match,
+        string $file,
+        int $line,
+        TableOwnershipResolver $tableOwnership,
+    ): ?array {
+        if (! preg_match('/DB::table\(\s*[\"\']([a-z0-9_\.]+)[\"\']/i', $match, $parts)) {
+            return null;
+        }
+
+        $table = ModuleContext::normalizeTableName($parts[1]);
+        $resolution = $tableOwnership->resolve($table, $currentModule);
+        if ($resolution === null) {
+            return null;
+        }
+
+        $message = $resolution['certainty'] === 'certain'
+            ? sprintf(
+                'Cross-module DB query detected against table "%s" (owner: %s; reason: %s).',
+                $table,
+                $resolution['owner'],
+                $resolution['reason']
+            )
+            : sprintf(
+                'Possible cross-module DB query against table "%s" (inferred owner: %s; reason: %s).',
+                $table,
+                $resolution['owner'],
+                $resolution['reason']
+            );
+
+        return [
+            'certainty' => $resolution['certainty'],
+            'table' => $table,
+            'owner' => $resolution['owner'],
+            'reason' => $resolution['reason'],
+            'message' => $message,
+        ];
     }
 
     /**
@@ -197,14 +367,15 @@ class ViolationScanner
      */
     private function defaultPatterns(): array
     {
-        $baseNamespace = preg_quote($this->baseNamespace(), '/');
-        $contractsFolder = preg_quote($this->contractsFolder(), '/');
+        $baseNamespace = preg_quote($this->context->namespace(), '/');
+        $contractsFolder = $this->context->contractsFolder();
+        $contractsPattern = preg_quote(str_replace('/', '\\', $contractsFolder), '/');
 
         return [
             [
                 'type' => 'cross_module_import',
-                'pattern' => '/^\s*use\s+'.$baseNamespace.'\\\\[A-Za-z0-9_]+\\\\(?!'.$contractsFolder.'\\\\)[^;]+;/m',
-                'message' => 'Cross-module import detected outside '.$this->contractsFolder().'.',
+                'pattern' => '/^\s*use\s+'.$baseNamespace.'\\\\[A-Za-z0-9_]+\\\\(?!'.$contractsPattern.'(?:\\\\|\s*;|[\s,}]|$))[^;]+;/m',
+                'message' => 'Cross-module import detected outside '.$contractsFolder.'.',
             ],
             [
                 'type' => 'facade_bypass',
@@ -250,25 +421,49 @@ class ViolationScanner
             return $this->shouldSkipCrossModuleConfig($currentModule, $match, $moduleNames);
         }
 
-        if ($type === 'cross_module_db_query') {
-            return $this->shouldSkipCrossModuleDbQuery($currentModule, $match, $moduleNames);
-        }
-
         return false;
     }
 
     private function shouldSkipCrossModuleImport(string $currentModule, string $match): bool
     {
-        if ($currentModule === '') {
+        if (! preg_match('/^\s*use\s+([^;]+);/m', $match, $parts)) {
             return false;
         }
 
-        $baseNamespace = preg_quote($this->baseNamespace(), '/');
-        if (! preg_match('/'.$baseNamespace.'\\\\([A-Za-z0-9_]+)/', $match, $parts)) {
+        $importBody = trim($parts[1]);
+        if (str_starts_with($importBody, 'function ') || str_starts_with($importBody, 'const ')) {
+            return true;
+        }
+
+        // Expand PHP group use statements so contracts inside groups stay legal.
+        if (preg_match('/^([^\{]+)\{([^}]+)\}$/', $importBody, $groupMatch)) {
+            $prefix = ltrim(trim($groupMatch[1]), '\\');
+            $items = explode(',', $groupMatch[2]);
+
+            foreach ($items as $item) {
+                $clean = trim($item);
+                if ($clean === '' || str_starts_with($clean, 'function ') || str_starts_with($clean, 'const ')) {
+                    continue;
+                }
+
+                $classPart = trim(explode(' as ', (string) preg_replace('/\s+as\s+/i', ' as ', $clean), 2)[0]);
+                $reference = $this->context->moduleReference($prefix.$classPart, $currentModule);
+                if ($reference !== null && ! $reference->isSameModule && ! $reference->isContract()) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        $classPart = trim(explode(' as ', (string) preg_replace('/\s+as\s+/i', ' as ', $importBody), 2)[0]);
+        $reference = $this->context->moduleReference($classPart, $currentModule);
+
+        if ($reference === null) {
             return false;
         }
 
-        return strcasecmp($currentModule, $parts[1]) === 0;
+        return $reference->isSameModule || $reference->isContract();
     }
 
     /**
@@ -293,26 +488,6 @@ class ViolationScanner
     /**
      * @param  array<int, string>  $moduleNames
      */
-    private function shouldSkipCrossModuleDbQuery(string $currentModule, string $match, array $moduleNames): bool
-    {
-        if (! preg_match('/DB::table\(\s*[\"\']([a-z0-9_\.]+)[\"\']/i', $match, $parts)) {
-            return true;
-        }
-
-        $segments = explode('.', strtolower(trim($parts[1])));
-        $table = end($segments) ?: '';
-
-        $targetModule = $this->moduleFromTableName($table, $moduleNames);
-        if ($targetModule === null) {
-            return true;
-        }
-
-        return strcasecmp($targetModule, $currentModule) === 0;
-    }
-
-    /**
-     * @param  array<int, string>  $moduleNames
-     */
     private function moduleFromConfigPrefix(string $prefix, array $moduleNames): ?string
     {
         $normalized = str_replace('-', '_', strtolower($prefix));
@@ -327,68 +502,11 @@ class ViolationScanner
         return null;
     }
 
-    /**
-     * @param  array<int, string>  $moduleNames
-     */
-    private function moduleFromTableName(string $table, array $moduleNames): ?string
-    {
-        foreach ($moduleNames as $moduleName) {
-            $snake = $this->snakeCase($moduleName);
-
-            if (
-                $table === $snake
-                || $table === $snake.'s'
-                || str_starts_with($table, $snake.'_')
-                || str_starts_with($table, $snake.'s_')
-            ) {
-                return $moduleName;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function discoverModuleNames(string $modulesRoot): array
-    {
-        $finder = (new Finder)
-            ->directories()
-            ->depth('== 0')
-            ->in($modulesRoot);
-
-        $modules = [];
-        foreach ($finder as $directory) {
-            $modules[] = $directory->getBasename();
-        }
-
-        return $modules;
-    }
-
     private function snakeCase(string $value): string
     {
         $snake = preg_replace('/(?<!^)[A-Z]/', '_$0', $value);
 
         return strtolower($snake ?? $value);
-    }
-
-    private function baseNamespace(): string
-    {
-        return trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
-    }
-
-    private function contractsFolder(): string
-    {
-        return trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
-    }
-
-    private function moduleFromPath(string $path, string $modulesRoot): string
-    {
-        $relative = ltrim(str_replace($modulesRoot, '', $path), DIRECTORY_SEPARATOR);
-        $segments = explode(DIRECTORY_SEPARATOR, $relative);
-
-        return $segments[0];
     }
 
     private function lineNumberForOffset(string $content, int $offset): int
@@ -429,17 +547,10 @@ class ViolationScanner
         $index = [];
 
         foreach ($paths as $path) {
-            $index[$this->normalizePath($path)] = true;
+            $index[ModuleContext::normalizePath($path)] = true;
         }
 
         return $index;
-    }
-
-    private function normalizePath(string $path): string
-    {
-        $resolved = realpath($path);
-
-        return str_replace('\\\\', '/', $resolved !== false ? $resolved : $path);
     }
 
     /**
@@ -448,12 +559,13 @@ class ViolationScanner
     private function findMissingBindings(string $modulesRoot): array
     {
         $violations = [];
-        $contractsFolder = $this->contractsFolder();
+        $contractsFolder = $this->context->contractsFolder();
 
         $moduleFinder = (new Finder)
             ->directories()
             ->depth('== 0')
-            ->in($modulesRoot);
+            ->in($modulesRoot)
+            ->sortByName();
 
         foreach ($moduleFinder as $moduleDirectory) {
             $moduleName = $moduleDirectory->getBasename();
@@ -469,7 +581,8 @@ class ViolationScanner
             $contractFinder = (new Finder)
                 ->files()
                 ->name('*Interface.php')
-                ->in($contractsDir);
+                ->in($contractsDir)
+                ->sortByName();
 
             foreach ($contractFinder as $contractFile) {
                 $contractContent = $contractFile->getContents();
@@ -489,7 +602,7 @@ class ViolationScanner
 
                 $violations[] = [
                     'type' => 'missing_binding',
-                    'file' => $providerPath,
+                    'file' => ModuleContext::normalizePath($providerPath),
                     'line' => 1,
                     'column' => 1,
                     'message' => sprintf(
@@ -510,7 +623,7 @@ class ViolationScanner
      */
     private function findCircularDependencies(): array
     {
-        $analyzer = new ModuleAnalyzer;
+        $analyzer = new ModuleAnalyzer($this->context);
         $cycles = $analyzer->detectCircularDependencies();
         $violations = [];
 
@@ -558,7 +671,7 @@ class ViolationScanner
             return [];
         }
 
-        $analyzer = new ModuleAnalyzer;
+        $analyzer = new ModuleAnalyzer($this->context);
         $violations = [];
 
         foreach ($analyzer->discoverModules() as $module) {

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use Illuminate\Console\OutputStyle;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Artisan;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 class HealthCommandTest extends TestCase
@@ -98,6 +101,35 @@ PHP
             ->expectsOutputToContain('Shared')
             ->expectsOutputToContain('All modules passed health checks.')
             ->assertExitCode(0);
+    }
+
+    public function test_health_does_not_execute_blade_templates_or_unrelated_php_files(): void
+    {
+        $courseBase = app_path('Modules/Course');
+        $markerFile = $courseBase.'/side_effect_ran.marker';
+
+        $this->files->ensureDirectoryExists($courseBase.'/Resources/views');
+        $this->files->put(
+            $courseBase.'/Resources/views/dashboard.blade.php',
+            "<?php echo 'BLADE_OUTPUT_LEAK'; ?>\n<div>Hello</div>\n"
+        );
+
+        $this->files->ensureDirectoryExists($courseBase.'/Support');
+        $this->files->put(
+            $courseBase.'/Support/SideEffect.php',
+            "<?php\nfile_put_contents('{$markerFile}', 'ran');\necho 'SIDE_EFFECT_LEAK';\n"
+        );
+
+        $this->app->offsetUnset(OutputStyle::class);
+        $buffer = new BufferedOutput;
+        $exit = Artisan::call('modulate:health', [], $buffer);
+        $output = $buffer->fetch();
+
+        $this->assertSame(0, $exit);
+        $this->assertStringNotContainsString('BLADE_OUTPUT_LEAK', $output);
+        $this->assertStringNotContainsString('SIDE_EFFECT_LEAK', $output);
+        $this->assertFileDoesNotExist($markerFile);
+        $this->assertStringContainsString('All modules passed health checks.', $output);
     }
 
     private function seedHealthyModule(): void

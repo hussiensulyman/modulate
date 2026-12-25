@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modulate\Commands;
 
 use Illuminate\Console\Command;
+use Modulate\Support\ModuleContext;
 use Modulate\Support\ViolationBaseline;
 use Modulate\Support\ViolationScanner;
 
@@ -59,10 +60,71 @@ class CheckCommand extends Command
             return self::SUCCESS;
         }
 
-        $violations = (new ViolationScanner)->scan();
+        $scanner = new ViolationScanner;
+        $violations = $scanner->scan();
+        $metadata = $scanner->lastScanMetadata();
+
+        if (! $metadata['root_exists'] && $metadata['is_custom_path']) {
+            $errorMessage = sprintf(
+                'Configured modules path [%s] does not exist.',
+                $metadata['root']
+            );
+
+            if ($format === 'json') {
+                $this->line((string) json_encode(['violations' => [], 'error' => $errorMessage], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+                return self::FAILURE;
+            }
+
+            if ($format === 'sarif') {
+                $this->line($this->renderSarif([]));
+                $this->components->error($errorMessage);
+
+                return self::FAILURE;
+            }
+
+            $this->components->error($errorMessage);
+
+            return self::FAILURE;
+        }
+
+        if ($format === 'table' && $this->getOutput()->isVerbose()) {
+            $this->renderScanMetadata($metadata);
+        }
+
+        if ($metadata['modules_count'] > 0 && $metadata['files_scanned'] > 0 && $metadata['matched_namespace_files'] === 0) {
+            $diagnostic = sprintf(
+                'Scanned %d PHP file(s) across %d module(s) under [%s], but none matched configured namespace [%s]. Verify modulate.namespace and modulate.path in config/modulate.php.',
+                $metadata['files_scanned'],
+                $metadata['modules_count'],
+                $metadata['root'],
+                $metadata['namespace']
+            );
+
+            if ($format === 'json') {
+                $this->line((string) json_encode(['violations' => [], 'error' => $diagnostic], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+                return self::FAILURE;
+            }
+
+            if ($format === 'sarif') {
+                $this->line($this->renderSarif([]));
+                $this->components->error($diagnostic);
+
+                return self::FAILURE;
+            }
+
+            $this->components->error($diagnostic);
+
+            return self::FAILURE;
+        }
 
         $normalized = array_map(static function (array $violation): array {
-            $relativeFile = str_replace(base_path().'/', '', str_replace('\\', '/', $violation['file']));
+            $normalizedFile = ModuleContext::normalizePath($violation['file']);
+            $normalizedBase = rtrim(ModuleContext::normalizePath(base_path()), '/').'/';
+            $relativeFile = str_starts_with($normalizedFile, $normalizedBase)
+                ? substr($normalizedFile, strlen($normalizedBase))
+                : $normalizedFile;
 
             return [
                 'type' => $violation['type'],
@@ -102,8 +164,15 @@ class CheckCommand extends Command
             }
         }
 
+        $heuristicWarnings = $metadata['heuristic_warnings'];
+
         if ($format === 'json') {
-            $this->line((string) json_encode(['violations' => $normalized], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            $payload = ['violations' => $normalized];
+            if ($heuristicWarnings !== []) {
+                $payload['warnings'] = $heuristicWarnings;
+            }
+
+            $this->line((string) json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
             return $normalized === [] ? self::SUCCESS : self::FAILURE;
         }
@@ -112,6 +181,10 @@ class CheckCommand extends Command
             $this->line($this->renderSarif($normalized));
 
             return $normalized === [] ? self::SUCCESS : self::FAILURE;
+        }
+
+        foreach ($heuristicWarnings as $warning) {
+            $this->components->warn(sprintf('%s (%s:%d)', $warning['message'], $warning['file'], $warning['line']));
         }
 
         if ($normalized === []) {
@@ -232,6 +305,31 @@ class CheckCommand extends Command
         ];
 
         return (string) json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * @param  array{
+     *   root: string,
+     *   root_exists: bool,
+     *   is_custom_path: bool,
+     *   namespace: string,
+     *   modules_count: int,
+     *   files_scanned: int,
+     *   matched_namespace_files: int,
+     *   parsed_files: int,
+     *   failed_files: int,
+     *   heuristic_warnings: array<int, array{file: string, line: int, table: string, owner: string, reason: string, message: string}>
+     * }  $metadata
+     */
+    private function renderScanMetadata(array $metadata): void
+    {
+        $this->line(sprintf('Scan root: %s', $metadata['root']));
+        $this->line(sprintf('Namespace: %s', $metadata['namespace']));
+        $this->line(sprintf('Modules discovered: %d', $metadata['modules_count']));
+        $this->line(sprintf('PHP files scanned: %d (matched namespace: %d)', $metadata['files_scanned'], $metadata['matched_namespace_files']));
+        if ($metadata['parsed_files'] > 0 || $metadata['failed_files'] > 0) {
+            $this->line(sprintf('AST parsed files: %d (failed: %d)', $metadata['parsed_files'], $metadata['failed_files']));
+        }
     }
 
     private function applyEnvConfigOverride(): void

@@ -6,6 +6,7 @@ namespace Modulate\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Application;
+use Modulate\Support\ModuleContext;
 use Symfony\Component\Finder\Finder;
 
 class ListCommand extends Command
@@ -16,32 +17,22 @@ class ListCommand extends Command
 
     public function handle(): int
     {
-        $modulesRoot = app_path((string) config('modulate.path', 'Modules'));
+        $context = ModuleContext::fromConfig();
 
-        if (! is_dir($modulesRoot)) {
+        if (! $context->exists()) {
             $this->components->warn('No modules directory found.');
 
             return self::SUCCESS;
         }
 
-        $baseNamespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
         $configuredProviders = (array) config('modulate.providers', []);
-
-        $finder = (new Finder)
-            ->directories()
-            ->depth('== 0')
-            ->in($modulesRoot)
-            ->sortByName();
-
         $rows = [];
 
-        foreach ($finder as $directory) {
-            $moduleName = $directory->getBasename();
-            $providerPath = $directory->getPathname().'/'.$moduleName.'ServiceProvider.php';
-            $providerClass = $baseNamespace.'\\'.$moduleName.'\\'.$moduleName.'ServiceProvider';
+        foreach ($context->discoverModules() as $moduleName) {
+            $providerPath = $context->moduleProviderPath($moduleName);
+            $providerClass = $context->moduleProviderClass($moduleName);
 
-            $contractsFolder = trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
-            $contracts = $this->moduleContracts($directory->getPathname().'/'.$contractsFolder);
+            $contracts = $this->moduleContracts($context->modulePath($moduleName).'/'.$context->contractsFolder());
 
             $status = 'Present';
             if (! is_file($providerPath)) {

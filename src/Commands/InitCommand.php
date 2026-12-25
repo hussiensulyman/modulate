@@ -6,6 +6,7 @@ namespace Modulate\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
+use Modulate\Support\ModuleContext;
 
 class InitCommand extends Command
 {
@@ -510,23 +511,17 @@ PHP;
 
     private function modulesRootPath(): string
     {
-        $relative = trim((string) config('modulate.path', 'Modules'), '/\\');
-
-        return app_path($relative === '' ? 'Modules' : $relative);
+        return ModuleContext::fromConfig()->root();
     }
 
     private function modulesBaseNamespace(): string
     {
-        $namespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
-
-        return $namespace === '' ? 'App\\Modules' : $namespace;
+        return ModuleContext::fromConfig()->namespace();
     }
 
     private function contractsFolder(): string
     {
-        $folder = trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
-
-        return $folder === '' ? 'Contracts' : $folder;
+        return ModuleContext::fromConfig()->contractsFolder();
     }
 
     /**

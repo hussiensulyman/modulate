@@ -9,6 +9,7 @@ use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
@@ -19,6 +20,8 @@ use Symfony\Component\Finder\Finder;
 
 class AstViolationScanner
 {
+    private readonly ModuleContext $context;
+
     /**
      * @var array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
      */
@@ -40,6 +43,22 @@ class AstViolationScanner
     private array $warnings = [];
 
     /**
+     * @var array<int, array{file: string, line: int, table: string, owner: string, reason: string, message: string}>
+     */
+    private array $heuristicWarnings = [];
+
+    private int $filesScanned = 0;
+
+    private int $parsedFiles = 0;
+
+    private int $matchedNamespaceFiles = 0;
+
+    public function __construct(?ModuleContext $context = null)
+    {
+        $this->context = $context ?? ModuleContext::fromConfig();
+    }
+
+    /**
      * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
      */
     public function scan(string $modulesRoot): array
@@ -48,28 +67,36 @@ class AstViolationScanner
         $this->violationIndex = [];
         $this->failedFiles = [];
         $this->warnings = [];
+        $this->heuristicWarnings = [];
+        $this->filesScanned = 0;
+        $this->parsedFiles = 0;
+        $this->matchedNamespaceFiles = 0;
 
         if (! class_exists(ParserFactory::class)) {
             throw new \RuntimeException('nikic/php-parser is not installed.');
         }
 
-        if (! is_dir($modulesRoot)) {
+        $context = $this->context->withRoot($modulesRoot);
+        if (! $context->exists()) {
             return [];
         }
 
-        $moduleNames = $this->discoverModuleNames($modulesRoot);
+        $moduleNames = $context->discoverModules();
+        $tableOwnership = new TableOwnershipResolver($context, $moduleNames);
         $parser = (new ParserFactory)->createForHostVersion();
         $finder = new NodeFinder;
 
         $files = (new Finder)
             ->files()
             ->name('*.php')
-            ->in($modulesRoot);
+            ->in($context->root())
+            ->sortByName();
 
         foreach ($files as $file) {
-            $path = $file->getRealPath() ?: $file->getPathname();
+            $path = ModuleContext::normalizePath($file->getRealPath() ?: $file->getPathname());
             $content = $file->getContents();
-            $module = $this->moduleFromPath($path, $modulesRoot);
+            $module = $context->moduleFromPath($path) ?? '';
+            $this->filesScanned++;
 
             try {
                 $ast = $parser->parse($content);
@@ -87,6 +114,8 @@ class AstViolationScanner
                 continue;
             }
 
+            $this->parsedFiles++;
+
             try {
                 $traverser = new NodeTraverser(new NameResolver);
                 $resolvedAst = $traverser->traverse($ast);
@@ -96,9 +125,13 @@ class AstViolationScanner
                 continue;
             }
 
-            $this->scanUseStatements($finder, $resolvedAst, $path, $module);
-            $this->scanClassReferences($finder, $resolvedAst, $path, $module);
-            $this->scanStaticCalls($finder, $resolvedAst, $path, $module, $moduleNames);
+            if ($this->fileMatchesNamespace($finder, $resolvedAst, $context)) {
+                $this->matchedNamespaceFiles++;
+            }
+
+            $this->scanUseStatements($finder, $resolvedAst, $path, $module, $context);
+            $this->scanClassReferences($finder, $resolvedAst, $path, $module, $context);
+            $this->scanStaticCalls($finder, $resolvedAst, $path, $module, $context, $tableOwnership);
             $this->scanFunctionCalls($finder, $resolvedAst, $path, $module, $moduleNames);
         }
 
@@ -122,9 +155,52 @@ class AstViolationScanner
     }
 
     /**
+     * @return array<int, array{file: string, line: int, table: string, owner: string, reason: string, message: string}>
+     */
+    public function heuristicWarnings(): array
+    {
+        return $this->heuristicWarnings;
+    }
+
+    public function filesScanned(): int
+    {
+        return $this->filesScanned;
+    }
+
+    public function parsedFiles(): int
+    {
+        return $this->parsedFiles;
+    }
+
+    public function matchedNamespaceFiles(): int
+    {
+        return $this->matchedNamespaceFiles;
+    }
+
+    /**
      * @param  array<int, Node>  $ast
      */
-    private function scanUseStatements(NodeFinder $finder, array $ast, string $path, string $currentModule): void
+    private function fileMatchesNamespace(NodeFinder $finder, array $ast, ModuleContext $context): bool
+    {
+        $prefix = $context->namespace().'\\';
+        foreach ($finder->findInstanceOf($ast, Stmt\Namespace_::class) as $namespaceStmt) {
+            if (! $namespaceStmt->name instanceof Name) {
+                continue;
+            }
+
+            $declared = ltrim($namespaceStmt->name->toString(), '\\');
+            if ($declared === $context->namespace() || str_starts_with($declared, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<int, Node>  $ast
+     */
+    private function scanUseStatements(NodeFinder $finder, array $ast, string $path, string $currentModule, ModuleContext $context): void
     {
         foreach ($finder->findInstanceOf($ast, Stmt\Use_::class) as $useStatement) {
             foreach ($useStatement->uses as $use) {
@@ -138,7 +214,8 @@ class AstViolationScanner
                     $this->normalizeName((string) $use->name),
                     $path,
                     $use->getStartLine() > 0 ? $use->getStartLine() : $useStatement->getStartLine(),
-                    $currentModule
+                    $currentModule,
+                    $context
                 );
             }
         }
@@ -161,7 +238,8 @@ class AstViolationScanner
                     $this->normalizeName((string) $name),
                     $path,
                     $use->getStartLine() > 0 ? $use->getStartLine() : $groupUse->getStartLine(),
-                    $currentModule
+                    $currentModule,
+                    $context
                 );
             }
         }
@@ -170,29 +248,48 @@ class AstViolationScanner
     /**
      * @param  array<int, Node>  $ast
      */
-    private function scanClassReferences(NodeFinder $finder, array $ast, string $path, string $currentModule): void
+    private function scanClassReferences(NodeFinder $finder, array $ast, string $path, string $currentModule, ModuleContext $context): void
     {
         foreach ($finder->findInstanceOf($ast, Expr\New_::class) as $newExpression) {
-            $this->registerClassReference($newExpression->class, $path, $newExpression->getStartLine(), $currentModule);
+            $this->registerClassReference($newExpression->class, $path, $newExpression->getStartLine(), $currentModule, $context);
         }
 
         foreach ($finder->findInstanceOf($ast, Expr\Instanceof_::class) as $instanceOfExpression) {
-            $this->registerClassReference($instanceOfExpression->class, $path, $instanceOfExpression->getStartLine(), $currentModule);
+            $this->registerClassReference($instanceOfExpression->class, $path, $instanceOfExpression->getStartLine(), $currentModule, $context);
         }
 
         foreach ($finder->findInstanceOf($ast, Expr\ClassConstFetch::class) as $classConstFetch) {
             if ($classConstFetch->class instanceof Name && ! $classConstFetch->class->isSpecialClassName()) {
-                $this->registerClassReference($classConstFetch->class, $path, $classConstFetch->getStartLine(), $currentModule);
+                $this->registerClassReference($classConstFetch->class, $path, $classConstFetch->getStartLine(), $currentModule, $context);
             }
+        }
+
+        foreach ($finder->findInstanceOf($ast, FullyQualified::class) as $fqcnNode) {
+            if ($fqcnNode->isSpecialClassName()) {
+                continue;
+            }
+
+            $this->registerCrossModuleReference(
+                $this->normalizeName($fqcnNode->toString()),
+                $path,
+                $fqcnNode->getStartLine(),
+                $currentModule,
+                $context
+            );
         }
     }
 
     /**
      * @param  array<int, Node>  $ast
-     * @param  array<int, string>  $moduleNames
      */
-    private function scanStaticCalls(NodeFinder $finder, array $ast, string $path, string $currentModule, array $moduleNames): void
-    {
+    private function scanStaticCalls(
+        NodeFinder $finder,
+        array $ast,
+        string $path,
+        string $currentModule,
+        ModuleContext $context,
+        TableOwnershipResolver $tableOwnership,
+    ): void {
         foreach ($finder->findInstanceOf($ast, Expr\StaticCall::class) as $staticCall) {
             if (! $staticCall->class instanceof Name || $staticCall->class->isSpecialClassName()) {
                 continue;
@@ -201,7 +298,7 @@ class AstViolationScanner
             $className = $this->normalizeName((string) $staticCall->class);
             $line = $staticCall->getStartLine();
 
-            $this->registerCrossModuleReference($className, $path, $line, $currentModule);
+            $this->registerCrossModuleReference($className, $path, $line, $currentModule, $context);
 
             if ($this->isAuthFacade($className) && strcasecmp($currentModule, 'Auth') !== 0) {
                 $this->addViolation(
@@ -212,7 +309,7 @@ class AstViolationScanner
                 );
             }
 
-            if ($this->isCrossModuleModelReference($className, $currentModule) && $this->isDbLikeMethod($staticCall->name)) {
+            if ($this->isCrossModuleModelReference($className, $currentModule, $context) && $this->isDbLikeMethod($staticCall->name)) {
                 $this->addViolation(
                     'cross_module_db_query',
                     $path,
@@ -227,17 +324,38 @@ class AstViolationScanner
                     continue;
                 }
 
-                $targetModule = $this->moduleFromTableName($table, $moduleNames);
-                if ($targetModule === null || strcasecmp($targetModule, $currentModule) === 0) {
+                $resolution = $tableOwnership->resolve($table, $currentModule);
+                if ($resolution === null) {
                     continue;
                 }
 
-                $this->addViolation(
-                    'cross_module_db_query',
-                    $path,
-                    $line,
-                    sprintf('Cross-module DB query detected against table "%s".', $table)
-                );
+                if ($resolution['certainty'] === 'certain') {
+                    $this->addViolation(
+                        'cross_module_db_query',
+                        $path,
+                        $line,
+                        sprintf(
+                            'Cross-module DB query detected against table "%s" (owner: %s; reason: %s).',
+                            $table,
+                            $resolution['owner'],
+                            $resolution['reason']
+                        )
+                    );
+                } else {
+                    $this->heuristicWarnings[] = [
+                        'file' => $path,
+                        'line' => max(1, $line),
+                        'table' => $table,
+                        'owner' => $resolution['owner'],
+                        'reason' => $resolution['reason'],
+                        'message' => sprintf(
+                            'Possible cross-module DB query against table "%s" (inferred owner: %s; reason: %s).',
+                            $table,
+                            $resolution['owner'],
+                            $resolution['reason']
+                        ),
+                    ];
+                }
             }
         }
     }
@@ -281,7 +399,7 @@ class AstViolationScanner
         }
     }
 
-    private function registerClassReference(mixed $classNode, string $path, int $line, string $currentModule): void
+    private function registerClassReference(mixed $classNode, string $path, int $line, string $currentModule, ModuleContext $context): void
     {
         if (! $classNode instanceof Name || $classNode->isSpecialClassName()) {
             return;
@@ -291,34 +409,35 @@ class AstViolationScanner
             $this->normalizeName((string) $classNode),
             $path,
             $line,
-            $currentModule
+            $currentModule,
+            $context
         );
     }
 
-    private function registerCrossModuleReference(string $className, string $file, int $line, string $currentModule): void
+    private function registerCrossModuleReference(string $className, string $file, int $line, string $currentModule, ModuleContext $context): void
     {
-        $reference = $this->crossModuleReference($className, $currentModule);
-        if ($reference === null) {
+        $reference = $context->moduleReference($className, $currentModule);
+        if ($reference === null || $reference->isSameModule || $reference->isContract()) {
             return;
         }
 
-        if ($reference['kind'] === 'model') {
+        if ($reference->isModel()) {
             $this->addViolation(
                 'direct_model_import',
                 $file,
                 $line,
-                sprintf('Direct model import detected from module %s: %s.', $reference['module'], $className)
+                sprintf('Direct model import detected from module %s: %s.', $reference->module, $reference->className)
             );
 
             return;
         }
 
-        if ($reference['kind'] === 'service') {
+        if ($reference->isService()) {
             $this->addViolation(
                 'direct_service_import',
                 $file,
                 $line,
-                sprintf('Direct service import detected from module %s: %s.', $reference['module'], $className)
+                sprintf('Direct service import detected from module %s: %s.', $reference->module, $reference->className)
             );
 
             return;
@@ -328,50 +447,8 @@ class AstViolationScanner
             'cross_module_import',
             $file,
             $line,
-            'Cross-module import detected outside Contracts.'
+            sprintf('Cross-module import detected outside %s: %s.', $context->contractsFolder(), $reference->className)
         );
-    }
-
-    /**
-     * @return array{module: string, kind: string}|null
-     */
-    private function crossModuleReference(string $className, string $currentModule): ?array
-    {
-        $normalized = $this->normalizeName($className);
-        $baseNamespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
-        $prefix = $baseNamespace.'\\';
-
-        if (! str_starts_with($normalized, $prefix)) {
-            return null;
-        }
-
-        $relative = substr($normalized, strlen($prefix));
-        $segments = explode('\\', $relative);
-        if (count($segments) < 2) {
-            return null;
-        }
-
-        $targetModule = $segments[0];
-        if ($targetModule === '' || strcasecmp($targetModule, $currentModule) === 0) {
-            return null;
-        }
-
-        $contractsFolder = trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
-        if ($segments[1] === $contractsFolder) {
-            return null;
-        }
-
-        $kind = 'other';
-        if ($segments[1] === 'Models') {
-            $kind = 'model';
-        } elseif ($segments[1] === 'Services') {
-            $kind = 'service';
-        }
-
-        return [
-            'module' => $targetModule,
-            'kind' => $kind,
-        ];
     }
 
     private function addViolation(string $type, string $file, int $line, string $message, int $column = 1): void
@@ -414,32 +491,6 @@ class AstViolationScanner
         $this->warnings[] = sprintf('AST parsing failed for %s: %s', $path, $reason);
     }
 
-    /**
-     * @return array<int, string>
-     */
-    private function discoverModuleNames(string $modulesRoot): array
-    {
-        $finder = (new Finder)
-            ->directories()
-            ->depth('== 0')
-            ->in($modulesRoot);
-
-        $modules = [];
-        foreach ($finder as $directory) {
-            $modules[] = $directory->getBasename();
-        }
-
-        return $modules;
-    }
-
-    private function moduleFromPath(string $path, string $modulesRoot): string
-    {
-        $relative = ltrim(str_replace($modulesRoot, '', $path), DIRECTORY_SEPARATOR);
-        $segments = explode(DIRECTORY_SEPARATOR, $relative);
-
-        return $segments[0];
-    }
-
     private function normalizeName(string $name): string
     {
         return ltrim($name, '\\');
@@ -455,11 +506,11 @@ class AstViolationScanner
         return in_array($className, ['DB', 'Illuminate\\Support\\Facades\\DB'], true);
     }
 
-    private function isCrossModuleModelReference(string $className, string $currentModule): bool
+    private function isCrossModuleModelReference(string $className, string $currentModule, ModuleContext $context): bool
     {
-        $reference = $this->crossModuleReference($className, $currentModule);
+        $reference = $context->moduleReference($className, $currentModule);
 
-        return $reference !== null && $reference['kind'] === 'model';
+        return $reference !== null && ! $reference->isSameModule && $reference->isModel();
     }
 
     private function isDbLikeMethod(mixed $name): bool
@@ -497,35 +548,9 @@ class AstViolationScanner
             return null;
         }
 
-        $table = strtolower(trim($firstArgument->value));
-        if ($table === '') {
-            return null;
-        }
+        $table = ModuleContext::normalizeTableName($firstArgument->value);
 
-        $parts = explode('.', $table);
-
-        return end($parts) ?: null;
-    }
-
-    /**
-     * @param  array<int, string>  $moduleNames
-     */
-    private function moduleFromTableName(string $table, array $moduleNames): ?string
-    {
-        foreach ($moduleNames as $moduleName) {
-            $snake = $this->snakeCase($moduleName);
-
-            if (
-                $table === $snake
-                || $table === $snake.'s'
-                || str_starts_with($table, $snake.'_')
-                || str_starts_with($table, $snake.'s_')
-            ) {
-                return $moduleName;
-            }
-        }
-
-        return null;
+        return $table !== '' ? $table : null;
     }
 
     /**

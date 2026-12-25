@@ -7,6 +7,7 @@ namespace Modulate\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
+use Modulate\Support\ModuleContext;
 use Symfony\Component\Finder\Finder;
 
 class MoveCommand extends Command
@@ -129,13 +130,14 @@ class MoveCommand extends Command
     {
         $candidates = [
             app_path(),
+            ModuleContext::fromConfig()->root(),
             config_path(),
             base_path('routes'),
             base_path('tests'),
             database_path(),
         ];
 
-        return array_values(array_filter($candidates, static fn (string $dir): bool => is_dir($dir)));
+        return array_values(array_unique(array_filter($candidates, static fn (string $dir): bool => $dir !== '' && is_dir($dir))));
     }
 
     /**
@@ -253,13 +255,11 @@ class MoveCommand extends Command
 
     private function modulesRoot(): string
     {
-        return app_path((string) config('modulate.path', 'Modules'));
+        return ModuleContext::fromConfig()->root();
     }
 
     private function moduleNamespace(string $moduleName): string
     {
-        $baseNamespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
-
-        return $baseNamespace.'\\'.$moduleName;
+        return ModuleContext::fromConfig()->moduleNamespace($moduleName);
     }
 }

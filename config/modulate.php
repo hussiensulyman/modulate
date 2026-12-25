@@ -46,4 +46,9 @@ return [
     // Example: ['Shared' => [], 'Auth' => ['Shared'], 'Course' => ['Shared', 'Auth']]
     'allowed_dependencies' => [],
 
+    // Optional explicit database table ownership map for DB::table() checks.
+    // Overrides model $table inspection and naming convention heuristics.
+    // Example: ['payments' => 'Payment', 'subscription_items' => 'Subscription']
+    'table_ownership' => [],
+
 ];

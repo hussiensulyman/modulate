@@ -9,61 +9,54 @@ use Symfony\Component\Finder\Finder;
 
 class ModuleAnalyzer
 {
+    private readonly ModuleContext $context;
+
+    public function __construct(?ModuleContext $context = null)
+    {
+        $this->context = $context ?? ModuleContext::fromConfig();
+    }
+
     /**
      * @return array<int, string>
      */
     public function discoverModules(): array
     {
-        $modulesRoot = $this->modulesRoot();
-        if (! is_dir($modulesRoot)) {
-            return [];
-        }
+        return $this->context->discoverModules();
+    }
 
-        $finder = (new Finder)
-            ->directories()
-            ->depth('== 0')
-            ->in($modulesRoot)
-            ->sortByName();
-
-        $modules = [];
-
-        foreach ($finder as $directory) {
-            $modules[] = $directory->getBasename();
-        }
-
-        return $modules;
+    public function context(): ModuleContext
+    {
+        return $this->context;
     }
 
     public function modulesRoot(): string
     {
-        return app_path((string) config('modulate.path', 'Modules'));
+        return $this->context->root();
     }
 
     public function modulePath(string $module): string
     {
-        return $this->modulesRoot().'/'.$module;
+        return $this->context->modulePath($module);
     }
 
     public function moduleNamespace(string $module): string
     {
-        $baseNamespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
-
-        return $baseNamespace.'\\'.$module;
+        return $this->context->moduleNamespace($module);
     }
 
     public function moduleProviderClass(string $module): string
     {
-        return $this->moduleNamespace($module).'\\'.$module.'ServiceProvider';
+        return $this->context->moduleProviderClass($module);
     }
 
     public function moduleProviderPath(string $module): string
     {
-        return $this->modulePath($module).'/'.$module.'ServiceProvider.php';
+        return $this->context->moduleProviderPath($module);
     }
 
     public function contractsFolder(): string
     {
-        return trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
+        return $this->context->contractsFolder();
     }
 
     /**
@@ -97,36 +90,49 @@ class ModuleAnalyzer
     public function contractDependencies(string $module): array
     {
         $dependencies = [];
-        $baseNamespace = preg_quote(trim((string) config('modulate.namespace', 'App\\Modules'), '\\'), '/');
-        $contractsFolder = $this->contractsFolder();
-        $contractsPattern = preg_quote($contractsFolder, '/');
+        $contractsFolder = str_replace('\\', '/', $this->contractsFolder());
 
         foreach ($this->modulePhpFiles($module) as $filePath => $content) {
-            if (str_ends_with($filePath, '/'.$contractsFolder) || str_contains($filePath, '/'.$contractsFolder.'/')) {
+            $normalizedPath = ModuleContext::normalizePath($filePath);
+            if (
+                str_ends_with($normalizedPath, '/'.$contractsFolder)
+                || str_contains($normalizedPath, '/'.$contractsFolder.'/')
+            ) {
                 continue;
             }
 
-            preg_match_all(
-                '/^\s*use\s+'.$baseNamespace.'\\\\([A-Za-z0-9_]+)\\\\'.$contractsPattern.'\\\\([A-Za-z0-9_]+Interface)\s*;/m',
-                $content,
-                $matches,
-                PREG_SET_ORDER
-            );
+            $imports = $this->importsFromContent($content);
+            $candidates = array_values($imports);
 
-            foreach ($matches as $match) {
-                $targetModule = $match[1];
-                $contract = $match[2];
+            // Also capture inline fully-qualified references without a `use` statement.
+            if (preg_match_all('/\\\\([A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)+)/', $content, $fqcnMatches)) {
+                foreach ($fqcnMatches[1] as $inlineFqcn) {
+                    $candidates[] = $inlineFqcn;
+                }
+            }
 
-                if (strcasecmp($targetModule, $module) === 0) {
+            foreach ($candidates as $candidate) {
+                $reference = $this->context->moduleReference($candidate, $module);
+                if ($reference === null || $reference->isSameModule || ! $reference->isContract()) {
                     continue;
                 }
 
-                $dependencies[$targetModule] ??= [];
-                if (! in_array($contract, $dependencies[$targetModule], true)) {
-                    $dependencies[$targetModule][] = $contract;
+                $shortName = $reference->shortName();
+                if (! str_ends_with($shortName, 'Interface')) {
+                    continue;
+                }
+
+                $dependencies[$reference->module] ??= [];
+                if (! in_array($shortName, $dependencies[$reference->module], true)) {
+                    $dependencies[$reference->module][] = $shortName;
                 }
             }
         }
+
+        foreach ($dependencies as &$contracts) {
+            sort($contracts);
+        }
+        unset($contracts);
 
         ksort($dependencies);
 
@@ -433,8 +439,31 @@ class ModuleAnalyzer
                 continue;
             }
 
+            // Support PHP group use statements: use Prefix\{A, B as C, Sub\D};
+            if (preg_match('/^([^\{]+)\{([^}]+)\}$/', $import, $groupMatch)) {
+                $prefix = rtrim(ltrim(trim($groupMatch[1]), '\\'), '\\').'\\';
+                foreach (explode(',', $groupMatch[2]) as $member) {
+                    $member = trim($member);
+                    if ($member === '' || str_starts_with($member, 'function ') || str_starts_with($member, 'const ')) {
+                        continue;
+                    }
+
+                    $parts = preg_split('/\s+as\s+/i', $member) ?: [];
+                    $fqcn = $prefix.ltrim(trim($parts[0]), '\\');
+                    $alias = trim($parts[1] ?? '');
+                    if ($alias === '') {
+                        $segments = explode('\\', $fqcn);
+                        $alias = end($segments);
+                    }
+
+                    $imports[$alias] = $fqcn;
+                }
+
+                continue;
+            }
+
             $parts = preg_split('/\s+as\s+/i', $import) ?: [];
-            $fqcn = ltrim(trim($parts[0] ?? ''), '\\');
+            $fqcn = ltrim(trim($parts[0]), '\\');
 
             if ($fqcn === '') {
                 continue;
@@ -443,7 +472,7 @@ class ModuleAnalyzer
             $alias = trim($parts[1] ?? '');
             if ($alias === '') {
                 $segments = explode('\\', $fqcn);
-                $alias = end($segments) ?: $fqcn;
+                $alias = end($segments);
             }
 
             $imports[$alias] = $fqcn;
@@ -466,12 +495,17 @@ class ModuleAnalyzer
             return ltrim($className, '\\');
         }
 
-        if (str_contains($className, '\\')) {
-            return $className;
-        }
-
         if (isset($imports[$className])) {
             return $imports[$className];
+        }
+
+        if (str_contains($className, '\\')) {
+            [$firstSegment, $rest] = explode('\\', $className, 2);
+            if (isset($imports[$firstSegment])) {
+                return rtrim($imports[$firstSegment], '\\').'\\'.$rest;
+            }
+
+            return $namespace === '' ? $className : $namespace.'\\'.$className;
         }
 
         return $namespace === '' ? $className : $namespace.'\\'.$className;
@@ -482,19 +516,14 @@ class ModuleAnalyzer
      */
     private function eventEdgeFromClass(string $currentModule, string $fqcn): ?array
     {
-        $baseNamespace = preg_quote(trim((string) config('modulate.namespace', 'App\\Modules'), '\\'), '/');
-        if (! preg_match('/^'.$baseNamespace.'\\\\([A-Za-z0-9_]+)\\\\Events\\\\([A-Za-z0-9_]+)$/', $fqcn, $match)) {
-            return null;
-        }
-
-        $targetModule = $match[1];
-        if (strcasecmp($targetModule, $currentModule) === 0) {
+        $reference = $this->context->moduleReference($fqcn, $currentModule);
+        if ($reference === null || $reference->isSameModule || ! $reference->isEvent()) {
             return null;
         }
 
         return [
-            'target' => $targetModule,
-            'event' => $match[2],
+            'target' => $reference->module,
+            'event' => $reference->shortName(),
         ];
     }
 

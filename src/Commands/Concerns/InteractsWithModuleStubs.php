@@ -6,6 +6,7 @@ namespace Modulate\Commands\Concerns;
 
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
+use Modulate\Support\ModuleContext;
 use Modulate\Support\StubPublisher;
 
 trait InteractsWithModuleStubs
@@ -24,16 +25,12 @@ trait InteractsWithModuleStubs
 
     protected function moduleBasePath(string $moduleName): string
     {
-        $modulesFolder = trim((string) config('modulate.path', 'Modules'), '/');
-
-        return app_path($modulesFolder.'/'.$moduleName);
+        return ModuleContext::fromConfig()->modulePath($moduleName);
     }
 
     protected function moduleNamespace(string $moduleName): string
     {
-        $baseNamespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
-
-        return $baseNamespace.'\\'.$moduleName;
+        return ModuleContext::fromConfig()->moduleNamespace($moduleName);
     }
 
     /**
@@ -85,7 +82,7 @@ trait InteractsWithModuleStubs
 
     protected function contractsFolder(): string
     {
-        return trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
+        return ModuleContext::fromConfig()->contractsFolder();
     }
 
     /**

@@ -1,0 +1,350 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modulate\Support;
+
+use Symfony\Component\Finder\Finder;
+
+final class ModuleContext
+{
+    private readonly string $root;
+
+    /**
+     * @param  array<string, string>  $tableOwnership
+     */
+    public function __construct(
+        private readonly string $rawRoot,
+        private readonly string $namespace,
+        private readonly string $contractsFolder,
+        private readonly bool $isCustomPath,
+        private readonly array $tableOwnership = [],
+    ) {
+        $this->root = self::normalizePath($rawRoot);
+    }
+
+    public static function fromConfig(): self
+    {
+        $configuredPath = (string) config('modulate.path', 'Modules');
+        $trimmedPath = trim($configuredPath, '/\\');
+        $isCustomPath = $trimmedPath !== '' && $trimmedPath !== 'Modules';
+
+        $rawRoot = self::isAbsolutePath($configuredPath)
+            ? $configuredPath
+            : app_path($configuredPath === '' ? 'Modules' : $configuredPath);
+
+        $configuredNamespace = trim((string) config('modulate.namespace', 'App\\Modules'), '\\');
+        $namespace = $configuredNamespace === '' ? 'App\\Modules' : $configuredNamespace;
+
+        $configuredContracts = trim((string) config('modulate.contracts_folder', 'Contracts'), '/\\');
+        $contractsFolder = $configuredContracts === '' ? 'Contracts' : $configuredContracts;
+
+        $rawOwnership = config('modulate.table_ownership', []);
+        $tableOwnership = [];
+        if (is_array($rawOwnership)) {
+            foreach ($rawOwnership as $table => $module) {
+                if (! is_string($table) || ! is_string($module)) {
+                    continue;
+                }
+
+                $normalizedTable = self::normalizeTableName($table);
+                $trimmedModule = trim($module);
+                if ($normalizedTable === '' || $trimmedModule === '') {
+                    continue;
+                }
+
+                $tableOwnership[$normalizedTable] = $trimmedModule;
+            }
+        }
+
+        return new self(
+            rawRoot: $rawRoot,
+            namespace: $namespace,
+            contractsFolder: $contractsFolder,
+            isCustomPath: $isCustomPath,
+            tableOwnership: $tableOwnership,
+        );
+    }
+
+    public static function normalizePath(string $path): string
+    {
+        $path = str_replace('\\', '/', trim($path));
+        if ($path === '') {
+            return '';
+        }
+
+        $real = @realpath($path);
+        if ($real !== false) {
+            $normalizedReal = str_replace('\\', '/', $real);
+
+            return $normalizedReal === '/' ? '/' : rtrim($normalizedReal, '/');
+        }
+
+        $prefix = '';
+        $remainder = $path;
+
+        if (preg_match('/^[A-Za-z]:/', $remainder, $driveMatch) === 1) {
+            $prefix = $driveMatch[0];
+            $remainder = substr($remainder, 2);
+            if (str_starts_with($remainder, '/')) {
+                $prefix .= '/';
+                $remainder = ltrim($remainder, '/');
+            }
+        } elseif (str_starts_with($remainder, '/')) {
+            $prefix = '/';
+            $remainder = ltrim($remainder, '/');
+        }
+
+        $segments = [];
+        foreach (explode('/', $remainder) as $segment) {
+            if ($segment === '' || $segment === '.') {
+                continue;
+            }
+
+            if ($segment === '..') {
+                if ($segments !== [] && end($segments) !== '..') {
+                    array_pop($segments);
+                } elseif ($prefix === '') {
+                    $segments[] = '..';
+                }
+
+                continue;
+            }
+
+            $segments[] = $segment;
+        }
+
+        $resolved = $prefix.implode('/', $segments);
+
+        if ($resolved === '') {
+            return $prefix !== '' ? $prefix : '.';
+        }
+
+        // Resolve symlinked parent directories even when the target file does not yet exist.
+        $current = $resolved;
+        $tail = [];
+        while ($current !== '/' && preg_match('/^[A-Za-z]:\/?$/', $current) !== 1) {
+            $parentReal = @realpath($current);
+            if ($parentReal !== false) {
+                $base = rtrim(str_replace('\\', '/', $parentReal), '/');
+
+                return $tail === [] ? ($base === '' ? '/' : $base) : $base.'/'.implode('/', array_reverse($tail));
+            }
+
+            $next = dirname($current);
+            if ($next === $current) {
+                break;
+            }
+
+            $tail[] = basename($current);
+            $current = $next;
+        }
+
+        return $resolved === '/' ? '/' : rtrim($resolved, '/');
+    }
+
+    public static function normalizeTableName(string $table): string
+    {
+        $clean = strtolower(trim($table));
+        if ($clean === '') {
+            return '';
+        }
+
+        $parts = explode('.', $clean);
+
+        return end($parts);
+    }
+
+    public function withRoot(string $root): self
+    {
+        $normalizedCandidate = self::normalizePath($root);
+        if ($normalizedCandidate === $this->root) {
+            return $this;
+        }
+
+        return new self(
+            rawRoot: $root,
+            namespace: $this->namespace,
+            contractsFolder: $this->contractsFolder,
+            isCustomPath: $this->isCustomPath,
+            tableOwnership: $this->tableOwnership,
+        );
+    }
+
+    public function root(): string
+    {
+        return $this->root;
+    }
+
+    public function rawRoot(): string
+    {
+        return $this->rawRoot;
+    }
+
+    public function exists(): bool
+    {
+        return $this->root !== '' && is_dir($this->root);
+    }
+
+    public function isCustomPath(): bool
+    {
+        return $this->isCustomPath;
+    }
+
+    public function namespace(): string
+    {
+        return $this->namespace;
+    }
+
+    public function contractsFolder(): string
+    {
+        return $this->contractsFolder;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function tableOwnership(): array
+    {
+        return $this->tableOwnership;
+    }
+
+    public function modulePath(string $module): string
+    {
+        return $this->root.'/'.trim($module, '/\\');
+    }
+
+    public function moduleNamespace(string $module): string
+    {
+        return $this->namespace.'\\'.trim($module, '\\');
+    }
+
+    public function moduleProviderClass(string $module): string
+    {
+        $trimmed = trim($module, '\\');
+
+        return $this->moduleNamespace($trimmed).'\\'.$trimmed.'ServiceProvider';
+    }
+
+    public function moduleProviderPath(string $module): string
+    {
+        $trimmed = trim($module, '/\\');
+
+        return $this->modulePath($trimmed).'/'.$trimmed.'ServiceProvider.php';
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function discoverModules(): array
+    {
+        if (! $this->exists()) {
+            return [];
+        }
+
+        $finder = (new Finder)
+            ->directories()
+            ->depth('== 0')
+            ->in($this->root)
+            ->sortByName();
+
+        $modules = [];
+        foreach ($finder as $directory) {
+            $modules[] = $directory->getBasename();
+        }
+
+        return $modules;
+    }
+
+    public function moduleFromPath(string $path): ?string
+    {
+        $normalizedPath = self::normalizePath($path);
+        $rootPrefix = rtrim($this->root, '/').'/';
+
+        if (! str_starts_with($normalizedPath, $rootPrefix)) {
+            return null;
+        }
+
+        $relative = substr($normalizedPath, strlen($rootPrefix));
+        if ($relative === '') {
+            return null;
+        }
+
+        $segments = explode('/', $relative);
+
+        return $segments[0] !== '' ? $segments[0] : null;
+    }
+
+    public function moduleReference(string $class, ?string $currentModule = null): ?ModuleReference
+    {
+        $normalized = ltrim(trim($class), '\\');
+        $prefix = $this->namespace.'\\';
+
+        if (! str_starts_with($normalized, $prefix)) {
+            return null;
+        }
+
+        $relative = substr($normalized, strlen($prefix));
+        $segments = explode('\\', $relative);
+        if (count($segments) < 2 || $segments[0] === '') {
+            return null;
+        }
+
+        $module = $segments[0];
+        $relativeClass = implode('\\', array_slice($segments, 1));
+        $firstSubSegment = $segments[1];
+
+        $contractsPrefix = str_replace('/', '\\', $this->contractsFolder);
+        $contractsSegments = explode('\\', $contractsPrefix);
+
+        if ($this->startsWithSegments(array_slice($segments, 1), $contractsSegments)) {
+            $kind = 'contract';
+        } elseif ($firstSubSegment === 'Events') {
+            $kind = 'event';
+        } elseif ($firstSubSegment === 'Models') {
+            $kind = 'model';
+        } elseif ($firstSubSegment === 'Services') {
+            $kind = 'service';
+        } else {
+            $kind = 'other';
+        }
+
+        $isSameModule = $currentModule !== null
+            && $currentModule !== ''
+            && strcasecmp($module, $currentModule) === 0;
+
+        return new ModuleReference(
+            module: $module,
+            kind: $kind,
+            className: $normalized,
+            relativeClass: $relativeClass,
+            isSameModule: $isSameModule,
+        );
+    }
+
+    private static function isAbsolutePath(string $path): bool
+    {
+        return str_starts_with($path, '/')
+            || str_starts_with($path, '\\')
+            || preg_match('/^[A-Za-z]:[\\\\\/]/', $path) === 1;
+    }
+
+    /**
+     * @param  array<int, string>  $haystack
+     * @param  array<int, string>  $needle
+     */
+    private function startsWithSegments(array $haystack, array $needle): bool
+    {
+        if (count($haystack) < count($needle)) {
+            return false;
+        }
+
+        foreach ($needle as $index => $segment) {
+            if ($haystack[$index] !== $segment) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
