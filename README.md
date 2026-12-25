@@ -85,6 +85,8 @@ php artisan modulate:init --dry-run       # preview all changes without applying
 
 See [docs/migration-guide.md](docs/migration-guide.md) for a step-by-step incremental adoption guide.
 
+Modulate also works out of the box with a custom root namespace and a custom module folder outside `app/` — for example, `'namespace' => 'AppModules'` and `'path' => '../app-modules'` in `config/modulate.php`. See [docs/guides.html](docs/guides.html) for the full configuration example.
+
 ---
 
 ## Quickstart
@@ -245,7 +247,7 @@ jobs:
         run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Run Modulate lint
-        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.4
+        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.5
         with:
           working-directory: ./
           config-path: config/modulate.php

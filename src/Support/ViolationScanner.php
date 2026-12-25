@@ -541,14 +541,34 @@ class ViolationScanner
     }
 
     /**
+     * Suppress cross_module_db_query when the same file, line, and target already
+     * carries direct_model_import or direct_service_import, then de-duplicate by
+     * type|file|line|target.
+     *
      * @param  array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>  $violations
      * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
      */
     private function deduplicateViolations(array $violations): array
     {
+        $importKeys = [];
+
+        foreach ($violations as $violation) {
+            if ($violation['type'] === 'direct_model_import' || $violation['type'] === 'direct_service_import') {
+                $importKey = sprintf('%s|%d|%s', $violation['file'], $violation['line'], $violation['target']);
+                $importKeys[$importKey] = true;
+            }
+        }
+
         $unique = [];
 
         foreach ($violations as $violation) {
+            if ($violation['type'] === 'cross_module_db_query') {
+                $importKey = sprintf('%s|%d|%s', $violation['file'], $violation['line'], $violation['target']);
+                if (isset($importKeys[$importKey])) {
+                    continue;
+                }
+            }
+
             $key = sprintf('%s|%s|%d|%s', $violation['type'], $violation['file'], $violation['line'], $violation['target']);
             if (isset($unique[$key])) {
                 continue;

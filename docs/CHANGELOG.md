@@ -11,6 +11,13 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.3.5] — 2026-12-25
+
+- fix: collapse duplicate `cross_module_db_query` violations in `ViolationScanner::deduplicateViolations()` when the same file, line, and target already report `direct_model_import` or `direct_service_import`, while preserving raw `DB::table()` cross-module query detections
+- docs: update `docs/index.html` `modulate:health` description and roadmap status line, add `v1.3.3 → v1.3.4` and `v1.3.4 → v1.3.5` entries to `docs/UPGRADING.md`, add custom namespace/path note to `README.md`, and sync version badges to `v1.3.5`
+
+---
+
 ## [1.3.4] — 2026-12-25
 
 - feat: identify contracts strictly by folder (`Contracts/` or configured `contracts_folder`) across `DependencyGraph`, `ModuleAnalyzer`, and `ViolationScanner::findMissingBindings()`, keeping `*Interface` as a naming convention only so interfaces like `PaymentGateway` participate in cycle detection, `allowed_dependencies`, `modulate:graph`, and missing-binding checks

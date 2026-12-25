@@ -307,6 +307,72 @@ PHP
         $this->assertSame($expected, $astTypes);
     }
 
+    public function test_model_import_suppresses_duplicate_cross_module_db_query_on_same_line(): void
+    {
+        config()->set('modulate.check_violations', true);
+
+        $this->files->ensureDirectoryExists(app_path('Modules/Course/Models'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Billing/Services'));
+
+        $this->files->put(
+            app_path('Modules/Course/Models/Course.php'),
+            "<?php\nnamespace App\\Modules\\Course\\Models;\nclass Course {}\n"
+        );
+        $this->files->put(
+            app_path('Modules/Billing/Services/CourseReportService.php'),
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Billing\Services;
+
+use App\Modules\Course\Models\Course;
+use Illuminate\Support\Facades\DB;
+
+class CourseReportService
+{
+    public function summary(): array
+    {
+        $viaModel = Course::query()->count();
+        $viaInline = \App\Modules\Course\Models\Course::query()->count();
+        $viaDb = DB::table('courses')->count();
+
+        return [$viaModel, $viaInline, $viaDb];
+    }
+}
+PHP
+        );
+
+        foreach ([false, true] as $useAst) {
+            config()->set('modulate.use_ast', $useAst);
+            $violations = (new ViolationScanner)->scan();
+
+            // Model query lines (14 and 15) must never carry both direct_model_import and cross_module_db_query.
+            foreach ([14, 15] as $queryLine) {
+                $onLine = array_values(array_filter(
+                    $violations,
+                    static fn (array $v): bool => $v['line'] === $queryLine
+                ));
+
+                if ($useAst) {
+                    $this->assertCount(1, $onLine, sprintf('Expected 1 violation on line %d with use_ast=true', $queryLine));
+                    $this->assertSame('direct_model_import', $onLine[0]['type']);
+                } else {
+                    $this->assertSame([], $onLine);
+                }
+            }
+
+            // Raw DB::table('courses') on line 16 must still be reported in both modes.
+            $rawDbLine = array_values(array_filter(
+                $violations,
+                static fn (array $v): bool => $v['line'] === 16
+            ));
+            $this->assertCount(1, $rawDbLine, sprintf('Expected 1 violation on line 16 with use_ast=%s', $useAst ? 'true' : 'false'));
+            $this->assertSame('cross_module_db_query', $rawDbLine[0]['type']);
+        }
+    }
+
     private function seedViolationFixtures(): void
     {
         $this->files->ensureDirectoryExists(app_path('Modules/Course/Contracts'));

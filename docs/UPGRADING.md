@@ -6,6 +6,20 @@ Modulate follows [Semantic Versioning](https://semver.org). Breaking API changes
 
 ---
 
+## v1.3.4 → v1.3.5
+
+- Duplicate violations for the same statement and target (`direct_model_import` / `direct_service_import` paired with `cross_module_db_query` on the same file, line, and target) are collapsed, so reported counts drop and an existing baseline will report a lower suppressed count. Regenerating the baseline is optional and only removes entries that can no longer match.
+
+---
+
+## v1.3.3 → v1.3.4
+
+- `check_violations` as an array is now additive to the built-in AST (or default regex) rules rather than replacing them.
+- `modulate:health --json` renamed the `boot` key to `provider` (and the table column from `Boot` to `Provider`).
+- Contracts are identified by folder (`Contracts/` or configured `contracts_folder`), so an interface without the `Interface` suffix is now tracked by cycle detection, `allowed_dependencies`, `modulate:graph`, and missing-binding checks.
+
+---
+
 ## v1.3.2 → v1.3.3
 
 Behavioral changes that can affect existing CI pipelines:

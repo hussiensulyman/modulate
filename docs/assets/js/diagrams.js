@@ -1040,7 +1040,7 @@ php artisan modulate:check --use-ast`,
       ],
       filename: '.github/workflows/modulate.yml',
       code: `- name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.4
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.5
   with:
     working-directory: ./
     fail-on-violations: 'true'`,
@@ -2084,7 +2084,7 @@ php artisan modulate:graph --format=mermaid`,
       bullets: [
         'No config key renames or removals were introduced in config/modulate.php.',
         'Update your Composer constraint to hussiensulyman/modulate:^1.0.',
-        'Verify your CI GitHub Action pin uses @v1.3.4 and run your test suite.',
+        'Verify your CI GitHub Action pin uses @v1.3.5 and run your test suite.',
       ],
       filename: 'Upgrade to v1.0.0',
       code: `composer require hussiensulyman/modulate:^1.0
@@ -2128,9 +2128,18 @@ php artisan modulate:check`,
 
   const RELEASES_DATA = [
     {
-      version: 'v1.3.4',
+      version: 'v1.3.5',
       date: '2026-12-25',
       badge: { label: 'Latest', cls: 'tag-emerald' },
+      entries: [
+        { type: 'fix', text: 'Collapsed duplicate cross_module_db_query entries when the same file, line, and target already emit direct_model_import or direct_service_import.' },
+        { type: 'docs', text: 'Updated homepage modulate:health copy and roadmap label, added v1.3.4/v1.3.5 upgrade notes, and documented custom namespace/path config in README.' },
+      ],
+    },
+    {
+      version: 'v1.3.4',
+      date: '2026-12-25',
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
         { type: 'feat', text: 'Identified contracts strictly by folder across DependencyGraph, ModuleAnalyzer, and missing-binding checks so interfaces without an Interface suffix are tracked everywhere.' },
         { type: 'feat', text: 'Unified import rule IDs across regex and AST modes (direct_model_import, direct_service_import, cross_module_import).' },
