@@ -32,7 +32,7 @@ class HealthCommand extends Command
 
     protected $signature = 'modulate:health {--json : Output machine-readable JSON}';
 
-    protected $description = 'Inspect each module provider, bindings, routes, migrations, and tests.';
+    protected $description = 'Verify each module provider, bindings, routes, migrations, and tests.';
 
     public function handle(): int
     {
@@ -62,7 +62,7 @@ class HealthCommand extends Command
 
             $rows[] = [
                 $module,
-                $result['boot'],
+                $result['provider'],
                 $result['bindings'],
                 $result['routes'],
                 $result['migrations'],
@@ -72,7 +72,7 @@ class HealthCommand extends Command
 
             $jsonModules[] = [
                 'module' => $module,
-                'boot' => $result['boot'],
+                'provider' => $result['provider'],
                 'bindings' => $result['bindings'],
                 'routes' => $result['routes'],
                 'migrations' => $result['migrations'],
@@ -99,7 +99,7 @@ class HealthCommand extends Command
             return $hasFailures ? self::FAILURE : self::SUCCESS;
         }
 
-        $this->table(['Module', 'Boot', 'Bindings', 'Routes', 'Migrations', 'Tests', 'Status'], $rows);
+        $this->table(['Module', 'Provider', 'Bindings', 'Routes', 'Migrations', 'Tests', 'Status'], $rows);
 
         foreach ($moduleErrors as $module => $errors) {
             foreach ($errors as $error) {
@@ -119,7 +119,7 @@ class HealthCommand extends Command
     }
 
     /**
-     * @return array{boot: string, bindings: string, routes: string, migrations: string, tests: string, status: string, errors: array<int, string>}
+     * @return array{provider: string, bindings: string, routes: string, migrations: string, tests: string, status: string, errors: array<int, string>}
      */
     private function inspectModule(string $module, ModuleAnalyzer $analyzer, ModuleContext $context): array
     {
@@ -129,7 +129,7 @@ class HealthCommand extends Command
         $autoloader = $this->createScopedAutoloader($module, $context);
         spl_autoload_register($autoloader);
 
-        $bootOk = true;
+        $providerOk = true;
         $bindingOk = true;
         $routesOk = true;
         $migrationsOk = true;
@@ -139,33 +139,31 @@ class HealthCommand extends Command
 
         try {
             if (! is_file($providerPath)) {
-                $bootOk = false;
+                $providerOk = false;
                 $bindingOk = false;
                 $errors[] = sprintf('Provider file not found: %s', basename($providerPath));
             } else {
                 $providerContent = (string) file_get_contents($providerPath);
 
                 if (! class_exists($providerClass)) {
-                    $bootOk = false;
+                    $providerOk = false;
                     $bindingOk = false;
                     $errors[] = sprintf('Provider class not found: %s', $providerClass);
                 } else {
                     $alreadyRegistered = $this->laravel instanceof Application
                         && $this->laravel->getProvider($providerClass) !== null;
 
+                    // Register bindings only when the provider has not already been registered;
+                    // never invoke boot() here because Laravel runs boot() during app startup.
                     if (! $alreadyRegistered) {
                         try {
                             $provider = new $providerClass($this->laravel);
                             if (method_exists($provider, 'register')) {
                                 $provider->register();
                             }
-                            if (method_exists($provider, 'boot')) {
-                                $provider->boot();
-                            }
                         } catch (\Throwable $error) {
-                            $bootOk = false;
                             $bindingOk = false;
-                            $errors[] = sprintf('Boot failed: %s', $error->getMessage());
+                            $errors[] = sprintf('Binding registration failed: %s', $error->getMessage());
                         }
                     }
                 }
@@ -258,10 +256,10 @@ class HealthCommand extends Command
             $errors[] = 'Tests directory missing.';
         }
 
-        $status = ($bootOk && $bindingOk && $routesOk && $migrationsOk && $testsOk) ? '✓' : '✗';
+        $status = ($providerOk && $bindingOk && $routesOk && $migrationsOk && $testsOk) ? '✓' : '✗';
 
         return [
-            'boot' => $bootOk ? '✓' : '✗',
+            'provider' => $providerOk ? '✓' : '✗',
             'bindings' => $bindingOk ? '✓' : '✗',
             'routes' => $routesLabel,
             'migrations' => $migrationsLabel,

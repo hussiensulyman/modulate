@@ -132,7 +132,7 @@ PHP
         $this->assertStringContainsString('All modules passed health checks.', $output);
     }
 
-    public function test_health_does_not_double_boot_already_registered_provider(): void
+    public function test_health_does_not_re_register_already_registered_provider(): void
     {
         $this->files->deleteDirectory(app_path('Modules/Course'));
 
@@ -187,39 +187,52 @@ PHP
         $this->assertSame(1, $providerClass::$registerCalls);
         $this->assertSame(1, $providerClass::$bootCalls);
 
-        $this->artisan('modulate:health')
-            ->expectsOutputToContain('AlreadyBooted')
-            ->expectsOutputToContain('All modules passed health checks.')
-            ->assertExitCode(0);
+        $this->app->offsetUnset(OutputStyle::class);
+        $buffer = new BufferedOutput;
+        $exit = Artisan::call('modulate:health', [], $buffer);
+        $output = $buffer->fetch();
 
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('| Provider |', $output);
+        $this->assertStringNotContainsString('| Boot |', $output);
+        $this->assertStringContainsString('AlreadyBooted', $output);
+        $this->assertStringContainsString('All modules passed health checks.', $output);
         $this->assertSame(1, $providerClass::$registerCalls);
         $this->assertSame(1, $providerClass::$bootCalls);
     }
 
-    public function test_health_reports_exception_message_when_boot_throws(): void
+    public function test_health_reports_binding_resolution_failure_reason(): void
     {
         $this->files->deleteDirectory(app_path('Modules/Course'));
 
-        $base = app_path('Modules/BrokenBoot');
+        $base = app_path('Modules/BrokenBinding');
+        $this->files->ensureDirectoryExists($base.'/Contracts');
         $this->files->ensureDirectoryExists($base.'/Routes');
         $this->files->ensureDirectoryExists($base.'/Migrations');
         $this->files->ensureDirectoryExists($base.'/Tests/Unit');
         $this->files->put(
-            $base.'/BrokenBootServiceProvider.php',
+            $base.'/Contracts/BrokenServiceInterface.php',
+            "<?php\nnamespace App\\Modules\\BrokenBinding\\Contracts;\ninterface BrokenServiceInterface {}\n"
+        );
+        $this->files->put(
+            $base.'/BrokenBindingServiceProvider.php',
             <<<'PHP'
 <?php
 
 declare(strict_types=1);
 
-namespace App\Modules\BrokenBoot;
+namespace App\Modules\BrokenBinding;
 
+use App\Modules\BrokenBinding\Contracts\BrokenServiceInterface;
 use Illuminate\Support\ServiceProvider;
 
-class BrokenBootServiceProvider extends ServiceProvider
+class BrokenBindingServiceProvider extends ServiceProvider
 {
-    public function boot(): void
+    public function register(): void
     {
-        throw new \RuntimeException('Missing API credentials for BrokenBoot');
+        $this->app->bind(BrokenServiceInterface::class, function (): never {
+            throw new \RuntimeException('Missing API credentials for BrokenBinding');
+        });
     }
 }
 PHP
@@ -232,7 +245,7 @@ PHP
         $output = $buffer->fetch();
 
         $this->assertSame(1, $exit);
-        $this->assertStringContainsString('Boot failed: Missing API credentials for BrokenBoot', $output);
+        $this->assertStringContainsString('Cannot resolve BrokenServiceInterface: Missing API credentials for BrokenBinding', $output);
 
         $this->app->offsetUnset(OutputStyle::class);
         $jsonBuffer = new BufferedOutput;
@@ -241,7 +254,9 @@ PHP
 
         $this->assertSame(1, $jsonExit);
         $this->assertFalse($payload['healthy']);
-        $this->assertStringContainsString('Missing API credentials for BrokenBoot', $payload['modules'][0]['errors'][0]);
+        $this->assertArrayHasKey('provider', $payload['modules'][0]);
+        $this->assertArrayNotHasKey('boot', $payload['modules'][0]);
+        $this->assertStringContainsString('Missing API credentials for BrokenBinding', $payload['modules'][0]['errors'][0]);
     }
 
     public function test_health_respects_infrastructure_modules_config_and_optional_directories(): void
