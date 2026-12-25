@@ -39,7 +39,7 @@ return [
     'exclude_paths' => ['Tests', 'Migrations', 'Resources'],
 
     // Enable AST-based scanning (requires nikic/php-parser)
-    'use_ast' => false,
+    'use_ast' => true,
 
     // Architecture linting belongs in CI by default. Set to true to opt in to
     // running modulate:check during php artisan optimize.
@@ -54,5 +54,15 @@ return [
     // Overrides model $table inspection and naming convention heuristics.
     // Example: ['payments' => 'Payment', 'subscription_items' => 'Subscription']
     'table_ownership' => [],
+
+    // Infrastructure modules whose non-Model / non-Service primitives (DTOs, Exceptions,
+    // Enums, Traits, Http base classes, Support helpers) may be imported by other modules,
+    // and which are not required to have Routes/, Migrations/, or Tests/ in modulate:health.
+    'infrastructure_modules' => ['Shared'],
+
+    // Health check directory requirements for non-infrastructure modules.
+    'module_migrations' => true,
+    'module_routes' => true,
+    'module_tests' => true,
 
 ];

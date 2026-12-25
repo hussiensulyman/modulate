@@ -13,11 +13,17 @@ final class ModuleContext
      */
     public const DEFAULT_EXCLUDE_PATHS = ['Tests', 'Migrations', 'Resources'];
 
+    /**
+     * @var array<int, string>
+     */
+    public const DEFAULT_INFRASTRUCTURE_MODULES = ['Shared'];
+
     private readonly string $root;
 
     /**
      * @param  array<string, string>  $tableOwnership
      * @param  array<int, string>  $excludePaths
+     * @param  array<int, string>  $infrastructureModules
      */
     public function __construct(
         private readonly string $rawRoot,
@@ -26,6 +32,7 @@ final class ModuleContext
         private readonly bool $isCustomPath,
         private readonly array $tableOwnership = [],
         private readonly array $excludePaths = self::DEFAULT_EXCLUDE_PATHS,
+        private readonly array $infrastructureModules = self::DEFAULT_INFRASTRUCTURE_MODULES,
     ) {
         $this->root = self::normalizePath($rawRoot);
     }
@@ -84,6 +91,26 @@ final class ModuleContext
             $excludePaths = self::DEFAULT_EXCLUDE_PATHS;
         }
 
+        $rawInfra = config('modulate.infrastructure_modules', self::DEFAULT_INFRASTRUCTURE_MODULES);
+        if (is_array($rawInfra)) {
+            $infrastructureModules = [];
+            foreach ($rawInfra as $entry) {
+                if (! is_string($entry)) {
+                    continue;
+                }
+
+                $trimmed = trim($entry);
+                if ($trimmed === '') {
+                    continue;
+                }
+
+                $infrastructureModules[] = $trimmed;
+            }
+            $infrastructureModules = array_values(array_unique($infrastructureModules));
+        } else {
+            $infrastructureModules = self::DEFAULT_INFRASTRUCTURE_MODULES;
+        }
+
         return new self(
             rawRoot: $rawRoot,
             namespace: $namespace,
@@ -91,6 +118,7 @@ final class ModuleContext
             isCustomPath: $isCustomPath,
             tableOwnership: $tableOwnership,
             excludePaths: $excludePaths,
+            infrastructureModules: $infrastructureModules,
         );
     }
 
@@ -197,6 +225,7 @@ final class ModuleContext
             isCustomPath: $this->isCustomPath,
             tableOwnership: $this->tableOwnership,
             excludePaths: $this->excludePaths,
+            infrastructureModules: $this->infrastructureModules,
         );
     }
 
@@ -244,6 +273,38 @@ final class ModuleContext
     public function excludePaths(): array
     {
         return $this->excludePaths;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function infrastructureModules(): array
+    {
+        return $this->infrastructureModules;
+    }
+
+    public function isInfrastructureModule(string $module): bool
+    {
+        foreach ($this->infrastructureModules as $candidate) {
+            if (strcasecmp($candidate, $module) === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Single source of truth for cross-module import legality:
+     * - Same module: legal
+     * - Contracts folder: legal
+     * - Events namespace: legal
+     * - Infrastructure modules (default: Shared): legal except Models and Services
+     * - Everything else: violation
+     */
+    public function isLegalCrossModuleReference(ModuleReference $reference): bool
+    {
+        return $reference->isLegalCrossModuleReference($this->infrastructureModules);
     }
 
     public function modulePath(string $module): string

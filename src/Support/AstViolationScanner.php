@@ -23,7 +23,7 @@ class AstViolationScanner
     private readonly ModuleContext $context;
 
     /**
-     * @var array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
+     * @var array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
      */
     private array $violations = [];
 
@@ -53,13 +53,15 @@ class AstViolationScanner
 
     private int $matchedNamespaceFiles = 0;
 
+    private string $currentSource = '';
+
     public function __construct(?ModuleContext $context = null)
     {
         $this->context = $context ?? ModuleContext::fromConfig();
     }
 
     /**
-     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
+     * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
      */
     public function scan(string $modulesRoot): array
     {
@@ -102,6 +104,7 @@ class AstViolationScanner
         foreach ($files as $file) {
             $path = ModuleContext::normalizePath($file->getRealPath() ?: $file->getPathname());
             $content = $file->getContents();
+            $this->currentSource = $content;
             $module = $context->moduleFromPath($path) ?? '';
             $this->filesScanned++;
 
@@ -222,7 +225,8 @@ class AstViolationScanner
                     $path,
                     $use->getStartLine() > 0 ? $use->getStartLine() : $useStatement->getStartLine(),
                     $currentModule,
-                    $context
+                    $context,
+                    $this->columnForNode($use)
                 );
             }
         }
@@ -246,7 +250,8 @@ class AstViolationScanner
                     $path,
                     $use->getStartLine() > 0 ? $use->getStartLine() : $groupUse->getStartLine(),
                     $currentModule,
-                    $context
+                    $context,
+                    $this->columnForNode($use)
                 );
             }
         }
@@ -281,7 +286,8 @@ class AstViolationScanner
                 $path,
                 $fqcnNode->getStartLine(),
                 $currentModule,
-                $context
+                $context,
+                $this->columnForNode($fqcnNode)
             );
         }
     }
@@ -304,15 +310,18 @@ class AstViolationScanner
 
             $className = $this->normalizeName((string) $staticCall->class);
             $line = $staticCall->getStartLine();
+            $column = $this->columnForNode($staticCall);
 
-            $this->registerCrossModuleReference($className, $path, $line, $currentModule, $context);
+            $this->registerCrossModuleReference($className, $path, $line, $currentModule, $context, $column);
 
             if ($this->isAuthFacade($className) && strcasecmp($currentModule, 'Auth') !== 0) {
                 $this->addViolation(
                     'facade_bypass',
                     $path,
                     $line,
-                    'Facade bypass detected: Auth facade used directly.'
+                    'Facade bypass detected: Auth facade used directly.',
+                    $column,
+                    'Auth'
                 );
             }
 
@@ -321,7 +330,9 @@ class AstViolationScanner
                     'cross_module_db_query',
                     $path,
                     $line,
-                    sprintf('Cross-module DB query detected via model static call: %s.', $className)
+                    sprintf('Cross-module DB query detected via model static call: %s.', $className),
+                    $column,
+                    $className
                 );
             }
 
@@ -346,7 +357,9 @@ class AstViolationScanner
                             $table,
                             $resolution['owner'],
                             $resolution['reason']
-                        )
+                        ),
+                        $column,
+                        $table
                     );
                 } else {
                     $this->heuristicWarnings[] = [
@@ -401,7 +414,9 @@ class AstViolationScanner
                 'cross_module_config',
                 $path,
                 $functionCall->getStartLine(),
-                sprintf('Cross-module config access detected for module %s (%s).', $targetModule, $firstArgument->value)
+                sprintf('Cross-module config access detected for module %s (%s).', $targetModule, $firstArgument->value),
+                $this->columnForNode($functionCall),
+                $firstArgument->value
             );
         }
     }
@@ -417,14 +432,15 @@ class AstViolationScanner
             $path,
             $line,
             $currentModule,
-            $context
+            $context,
+            $this->columnForNode($classNode)
         );
     }
 
-    private function registerCrossModuleReference(string $className, string $file, int $line, string $currentModule, ModuleContext $context): void
+    private function registerCrossModuleReference(string $className, string $file, int $line, string $currentModule, ModuleContext $context, int $column = 1): void
     {
         $reference = $context->moduleReference($className, $currentModule);
-        if ($reference === null || $reference->isSameModule || $reference->isContract()) {
+        if ($reference === null || $context->isLegalCrossModuleReference($reference)) {
             return;
         }
 
@@ -433,7 +449,9 @@ class AstViolationScanner
                 'direct_model_import',
                 $file,
                 $line,
-                sprintf('Direct model import detected from module %s: %s.', $reference->module, $reference->className)
+                sprintf('Direct model import detected from module %s: %s.', $reference->module, $reference->className),
+                $column,
+                $reference->className
             );
 
             return;
@@ -444,7 +462,9 @@ class AstViolationScanner
                 'direct_service_import',
                 $file,
                 $line,
-                sprintf('Direct service import detected from module %s: %s.', $reference->module, $reference->className)
+                sprintf('Direct service import detected from module %s: %s.', $reference->module, $reference->className),
+                $column,
+                $reference->className
             );
 
             return;
@@ -454,11 +474,13 @@ class AstViolationScanner
             'cross_module_import',
             $file,
             $line,
-            sprintf('Cross-module import detected outside %s: %s.', $context->contractsFolder(), $reference->className)
+            sprintf('Cross-module import detected outside %s: %s.', $context->contractsFolder(), $reference->className),
+            $column,
+            $reference->className
         );
     }
 
-    private function addViolation(string $type, string $file, int $line, string $message, int $column = 1): void
+    private function addViolation(string $type, string $file, int $line, string $message, int $column = 1, string $target = ''): void
     {
         $line = max(1, $line);
         $column = max(1, $column);
@@ -474,9 +496,20 @@ class AstViolationScanner
             'file' => $file,
             'line' => $line,
             'column' => $column,
+            'target' => $target,
             'message' => $message,
             'fix' => $this->fixHintForType($type),
         ];
+    }
+
+    private function columnForNode(Node $node): int
+    {
+        $pos = $node->getStartFilePos();
+        if ($pos < 0 || $this->currentSource === '') {
+            return 1;
+        }
+
+        return DependencyGraph::columnForOffset($this->currentSource, $pos);
     }
 
     private function fixHintForType(string $type): string

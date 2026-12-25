@@ -44,7 +44,7 @@ class ViolationScanner
     }
 
     /**
-     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
+     * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
      */
     public function scan(): array
     {
@@ -74,24 +74,30 @@ class ViolationScanner
         }
 
         $patterns = $this->resolvePatterns($configuration);
+        $hasCustomRegexPatterns = is_array($configuration);
+        $usingAst = $this->useAst();
 
-        if ($this->useAst()) {
+        if ($usingAst && ! $hasCustomRegexPatterns) {
             $astViolations = $this->scanWithAst($modulesRoot, $patterns);
             if ($astViolations !== null) {
+                $graph = DependencyGraph::build($this->context, true);
+
                 return array_merge(
                     $astViolations,
                     $this->findMissingBindings($modulesRoot),
-                    $this->findCircularDependencies(),
-                    $this->findDisallowedDependencies()
+                    $this->findCircularDependencies($graph),
+                    $this->findDisallowedDependencies($graph)
                 );
             }
         }
 
+        $graph = DependencyGraph::build($this->context, false);
+
         return array_merge(
             $this->scanWithRegex($modulesRoot, $patterns),
             $this->findMissingBindings($modulesRoot),
-            $this->findCircularDependencies(),
-            $this->findDisallowedDependencies()
+            $this->findCircularDependencies($graph),
+            $this->findDisallowedDependencies($graph)
         );
     }
 
@@ -116,12 +122,12 @@ class ViolationScanner
 
     protected function useAst(): bool
     {
-        return (bool) config('modulate.use_ast', false);
+        return (bool) config('modulate.use_ast', true);
     }
 
     /**
      * @param  array<int, array{type: string, pattern: string, message: string}>  $patterns
-     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>|null
+     * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>|null
      */
     protected function scanWithAst(string $modulesRoot, array $patterns): ?array
     {
@@ -171,7 +177,7 @@ class ViolationScanner
     /**
      * @param  array<int, array{type: string, pattern: string, message: string}>  $patterns
      * @param  array<int, string>  $onlyFiles
-     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
+     * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
      */
     private function scanWithRegex(string $modulesRoot, array $patterns, array $onlyFiles = [], bool $isFallback = false): array
     {
@@ -245,9 +251,35 @@ class ViolationScanner
                             'file' => $path,
                             'line' => $line,
                             'column' => $column,
+                            'target' => $dbResult['table'],
                             'message' => $dbResult['message'],
                             'fix' => $this->fixHintForType('cross_module_db_query'),
                         ];
+
+                        continue;
+                    }
+
+                    if ($definition['type'] === 'cross_module_import') {
+                        $illegalTargets = $this->illegalImportTargets($module, $text);
+                        if ($illegalTargets === []) {
+                            continue;
+                        }
+
+                        foreach ($illegalTargets as $targetFqcn) {
+                            $violations[] = [
+                                'type' => 'cross_module_import',
+                                'file' => $path,
+                                'line' => $line,
+                                'column' => $column,
+                                'target' => $targetFqcn,
+                                'message' => sprintf(
+                                    'Cross-module import detected outside %s: %s.',
+                                    $this->context->contractsFolder(),
+                                    $targetFqcn
+                                ),
+                                'fix' => $this->fixHintForType('cross_module_import'),
+                            ];
+                        }
 
                         continue;
                     }
@@ -261,6 +293,7 @@ class ViolationScanner
                         'file' => $path,
                         'line' => $line,
                         'column' => $column,
+                        'target' => $this->targetForRegexMatch($definition['type'], $text),
                         'message' => $this->messageForMatch($definition['message'], $text),
                         'fix' => $this->fixHintForType($definition['type']),
                     ];
@@ -412,37 +445,25 @@ class ViolationScanner
     }
 
     /**
-     * @param  array<int, string>  $moduleNames
+     * Extract illegal cross-module FQCNs from a matched `use` statement using the
+     * single shared legality predicate on ModuleContext.
+     *
+     * @return array<int, string>
      */
-    private function shouldSkipMatch(string $type, string $currentModule, string $match, array $moduleNames): bool
-    {
-        if ($type === 'cross_module_import') {
-            return $this->shouldSkipCrossModuleImport($currentModule, $match);
-        }
-
-        if ($type === 'facade_bypass') {
-            return $currentModule !== '' && strcasecmp($currentModule, 'Auth') === 0;
-        }
-
-        if ($type === 'cross_module_config') {
-            return $this->shouldSkipCrossModuleConfig($currentModule, $match, $moduleNames);
-        }
-
-        return false;
-    }
-
-    private function shouldSkipCrossModuleImport(string $currentModule, string $match): bool
+    private function illegalImportTargets(string $currentModule, string $match): array
     {
         if (! preg_match('/^\s*use\s+([^;]+);/m', $match, $parts)) {
-            return false;
+            return [];
         }
 
         $importBody = trim($parts[1]);
         if (str_starts_with($importBody, 'function ') || str_starts_with($importBody, 'const ')) {
-            return true;
+            return [];
         }
 
-        // Expand PHP group use statements so contracts inside groups stay legal.
+        $illegal = [];
+
+        // Expand PHP group use statements so contracts/events/shared primitives stay legal.
         if (preg_match('/^([^\{]+)\{([^}]+)\}$/', $importBody, $groupMatch)) {
             $prefix = ltrim(trim($groupMatch[1]), '\\');
             $items = explode(',', $groupMatch[2]);
@@ -454,23 +475,57 @@ class ViolationScanner
                 }
 
                 $classPart = trim(explode(' as ', (string) preg_replace('/\s+as\s+/i', ' as ', $clean), 2)[0]);
-                $reference = $this->context->moduleReference($prefix.$classPart, $currentModule);
-                if ($reference !== null && ! $reference->isSameModule && ! $reference->isContract()) {
-                    return false;
+                $fqcn = ltrim($prefix.$classPart, '\\');
+                $reference = $this->context->moduleReference($fqcn, $currentModule);
+                if ($reference !== null && ! $this->context->isLegalCrossModuleReference($reference)) {
+                    $illegal[] = $reference->className;
                 }
             }
 
-            return true;
+            return array_values(array_unique($illegal));
         }
 
         $classPart = trim(explode(' as ', (string) preg_replace('/\s+as\s+/i', ' as ', $importBody), 2)[0]);
         $reference = $this->context->moduleReference($classPart, $currentModule);
 
         if ($reference === null) {
-            return false;
+            return [];
         }
 
-        return $reference->isSameModule || $reference->isContract();
+        if (! $this->context->isLegalCrossModuleReference($reference)) {
+            return [$reference->className];
+        }
+
+        return [];
+    }
+
+    private function targetForRegexMatch(string $type, string $match): string
+    {
+        if ($type === 'facade_bypass') {
+            return 'Auth';
+        }
+
+        if ($type === 'cross_module_config' && preg_match('/config\(\s*[\"\']([^\"\']+)[\"\']/i', $match, $parts)) {
+            return $parts[1];
+        }
+
+        return trim($match);
+    }
+
+    /**
+     * @param  array<int, string>  $moduleNames
+     */
+    private function shouldSkipMatch(string $type, string $currentModule, string $match, array $moduleNames): bool
+    {
+        if ($type === 'facade_bypass') {
+            return $currentModule !== '' && strcasecmp($currentModule, 'Auth') === 0;
+        }
+
+        if ($type === 'cross_module_config') {
+            return $this->shouldSkipCrossModuleConfig($currentModule, $match, $moduleNames);
+        }
+
+        return false;
     }
 
     /**
@@ -561,7 +616,7 @@ class ViolationScanner
     }
 
     /**
-     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
+     * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
      */
     private function findMissingBindings(string $modulesRoot): array
     {
@@ -584,6 +639,7 @@ class ViolationScanner
             }
 
             $providerContent = (string) file_get_contents($providerPath);
+            [$registerLine, $registerColumn] = $this->locateRegisterMethod($providerContent);
 
             $contractFinder = (new Finder)
                 ->files()
@@ -610,8 +666,9 @@ class ViolationScanner
                 $violations[] = [
                     'type' => 'missing_binding',
                     'file' => ModuleContext::normalizePath($providerPath),
-                    'line' => 1,
-                    'column' => 1,
+                    'line' => $registerLine,
+                    'column' => $registerColumn,
+                    'target' => $interfaceName,
                     'message' => sprintf(
                         'Missing binding for contract %s in module %s provider.',
                         $interfaceName,
@@ -626,25 +683,56 @@ class ViolationScanner
     }
 
     /**
-     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
+     * @return array{0: int, 1: int}
      */
-    private function findCircularDependencies(): array
+    private function locateRegisterMethod(string $providerContent): array
     {
-        $analyzer = new ModuleAnalyzer($this->context);
+        if (preg_match('/function\s+register\s*\(/', $providerContent, $match, PREG_OFFSET_CAPTURE)) {
+            $offset = (int) $match[0][1];
+
+            return [
+                $this->lineNumberForOffset($providerContent, $offset),
+                $this->columnForOffset($providerContent, $offset),
+            ];
+        }
+
+        return [1, 1];
+    }
+
+    /**
+     * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
+     */
+    private function findCircularDependencies(DependencyGraph $graph): array
+    {
+        $analyzer = new ModuleAnalyzer($this->context, $graph);
         $cycles = $analyzer->detectCircularDependencies();
         $violations = [];
 
         foreach ($cycles as $cycle) {
             $leadModule = $cycle[0];
+            $nextModule = $cycle[1] ?? $leadModule;
             $providerPath = $analyzer->moduleProviderPath($leadModule);
             $file = is_file($providerPath) ? $providerPath : $analyzer->modulePath($leadModule);
+            $line = 1;
+            $column = 1;
+
+            $closingEdges = $graph->contractEdges($leadModule)[$nextModule] ?? [];
+            if ($closingEdges !== []) {
+                $firstEdge = $closingEdges[0];
+                $file = $firstEdge['file'];
+                $line = $firstEdge['line'];
+                $column = $firstEdge['column'];
+            }
+
+            $cycleLabel = implode(' -> ', $cycle);
 
             $violations[] = [
                 'type' => 'circular_dependency',
                 'file' => $file,
-                'line' => 1,
-                'column' => 1,
-                'message' => sprintf('Circular module dependency detected: %s.', implode(' -> ', $cycle)),
+                'line' => $line,
+                'column' => $column,
+                'target' => $cycleLabel,
+                'message' => sprintf('Circular module dependency detected: %s.', $cycleLabel),
                 'fix' => 'Break the cycle by extracting shared contracts or replacing one direction with an asynchronous domain event.',
             ];
         }
@@ -653,9 +741,9 @@ class ViolationScanner
     }
 
     /**
-     * @return array<int, array{type: string, file: string, line: int, column: int, message: string, fix: string}>
+     * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
      */
-    private function findDisallowedDependencies(): array
+    private function findDisallowedDependencies(DependencyGraph $graph): array
     {
         $policies = config('modulate.allowed_dependencies', []);
         if (! is_array($policies) || $policies === []) {
@@ -678,7 +766,7 @@ class ViolationScanner
             return [];
         }
 
-        $analyzer = new ModuleAnalyzer($this->context);
+        $analyzer = new ModuleAnalyzer($this->context, $graph);
         $violations = [];
 
         foreach ($analyzer->discoverModules() as $module) {
@@ -692,18 +780,25 @@ class ViolationScanner
             $allowedLabel = $allowedOriginal === [] ? 'none' : implode(', ', $allowedOriginal);
 
             $providerPath = $analyzer->moduleProviderPath($module);
-            $file = is_file($providerPath) ? $providerPath : $analyzer->modulePath($module);
+            $defaultFile = is_file($providerPath) ? $providerPath : $analyzer->modulePath($module);
 
-            foreach ($analyzer->contractDependencies($module) as $target => $contracts) {
+            foreach ($graph->contractEdges($module) as $target => $edges) {
                 if (in_array(strtolower($target), $allowedLower, true)) {
                     continue;
                 }
 
+                $contracts = array_values(array_unique(array_map(
+                    static fn (array $edge): string => $edge['contract'],
+                    $edges
+                )));
+                $firstEdge = $edges[0] ?? null;
+
                 $violations[] = [
                     'type' => 'disallowed_dependency',
-                    'file' => $file,
-                    'line' => 1,
-                    'column' => 1,
+                    'file' => $firstEdge['file'] ?? $defaultFile,
+                    'line' => $firstEdge['line'] ?? 1,
+                    'column' => $firstEdge['column'] ?? 1,
+                    'target' => $target.':'.implode(',', $contracts),
                     'message' => sprintf(
                         'Module [%s] is not allowed to depend on [%s] via contract (%s). Allowed: %s.',
                         $module,
@@ -721,7 +816,7 @@ class ViolationScanner
                 ];
             }
 
-            $events = $analyzer->eventDependencies($module);
+            $events = $graph->eventEdges($module);
             foreach (['fires', 'listens'] as $direction) {
                 foreach ($events[$direction] as $edge) {
                     $target = $edge['target'];
@@ -731,9 +826,10 @@ class ViolationScanner
 
                     $violations[] = [
                         'type' => 'disallowed_dependency',
-                        'file' => $file,
-                        'line' => 1,
-                        'column' => 1,
+                        'file' => $edge['file'],
+                        'line' => $edge['line'],
+                        'column' => $edge['column'],
+                        'target' => $target.':'.$edge['event'],
                         'message' => sprintf(
                             'Module [%s] is not allowed to depend on [%s] via event (%s %s). Allowed: %s.',
                             $module,

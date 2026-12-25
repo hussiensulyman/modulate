@@ -37,6 +37,32 @@ final readonly class ModuleReference
         return $this->kind === 'service';
     }
 
+    /**
+     * Single predicate implementing Modulate's cross-module coupling rule:
+     * same-module references, Contracts, Events, and non-Model/non-Service primitives
+     * from infrastructure modules (default: Shared) are legal.
+     *
+     * @param  array<int, string>  $infrastructureModules
+     */
+    public function isLegalCrossModuleReference(array $infrastructureModules = ['Shared']): bool
+    {
+        if ($this->isSameModule || $this->isContract() || $this->isEvent()) {
+            return true;
+        }
+
+        if ($this->isModel() || $this->isService()) {
+            return false;
+        }
+
+        foreach ($infrastructureModules as $infra) {
+            if (strcasecmp($infra, $this->module) === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function shortName(): string
     {
         $segments = explode('\\', $this->relativeClass);

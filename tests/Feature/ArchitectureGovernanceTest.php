@@ -7,7 +7,9 @@ namespace Tests\Feature;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
+use Modulate\Support\DependencyGraph;
 use Modulate\Support\ModuleAnalyzer;
+use Modulate\Support\ModuleContext;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
@@ -133,8 +135,132 @@ PHP
         [$exit, $decoded] = $this->callJsonCommand('modulate:lint');
 
         $this->assertSame(1, $exit);
-        $this->assertCount(1, $decoded['violations']);
-        $this->assertStringContainsString('ExtraService.php', $decoded['violations'][0]['file']);
+        $this->assertNotEmpty($decoded['violations']);
+        foreach ($decoded['violations'] as $violation) {
+            $this->assertStringContainsString('ExtraService.php', $violation['file']);
+        }
+    }
+
+    public function test_regex_baseline_suppresses_ast_mode_and_v1_baselines_remain_compatible(): void
+    {
+        $this->seedBaselineViolation();
+        $baselineFile = base_path('modulate-baseline.json');
+
+        // Generate baseline in regex mode (v2 format).
+        config()->set('modulate.use_ast', false);
+        $this->artisan('modulate:check', ['--generate-baseline' => true])->assertExitCode(0);
+
+        $decoded = json_decode((string) file_get_contents($baselineFile), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(2, $decoded['version']);
+        $this->assertSame('App\\Modules\\Course\\Models\\Course', $decoded['entries'][0]['target']);
+
+        // Flip to AST mode: the exact same violation must remain suppressed.
+        config()->set('modulate.use_ast', true);
+        $this->artisan('modulate:check')
+            ->expectsOutputToContain('No new violations detected (1 baselined violation(s) suppressed).')
+            ->assertExitCode(0);
+
+        // Legacy v1 baseline file must also keep suppressing the violation.
+        file_put_contents($baselineFile, (string) json_encode([
+            'version' => 1,
+            'entries' => [
+                [
+                    'type' => 'direct_model_import',
+                    'file' => 'app/Modules/Billing/Services/LegacyService.php',
+                    'message' => 'Direct model import detected from module Course: App\\Modules\\Course\\Models\\Course.',
+                    'count' => 1,
+                ],
+            ],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        $this->artisan('modulate:check')
+            ->expectsOutputToContain('No new violations detected (1 baselined violation(s) suppressed).')
+            ->assertExitCode(0);
+    }
+
+    public function test_governance_and_missing_binding_report_real_line_and_column(): void
+    {
+        $this->seedCircularModules();
+        $this->files->put(
+            app_path('Modules/Alpha/Contracts/UnboundInterface.php'),
+            "<?php\nnamespace App\\Modules\\Alpha\\Contracts;\ninterface UnboundInterface {}\n"
+        );
+        $this->files->put(
+            app_path('Modules/Alpha/AlphaServiceProvider.php'),
+            "<?php\n\nnamespace App\\Modules\\Alpha;\n\nclass AlphaServiceProvider\n{\n    public function register(): void\n    {\n        AlphaServiceInterface::class;\n    }\n}\n"
+        );
+
+        [$exit, $decoded] = $this->callJsonCommand('modulate:check');
+        $this->assertSame(1, $exit);
+
+        $byType = [];
+        foreach ($decoded['violations'] as $violation) {
+            $byType[$violation['type']] = $violation;
+        }
+
+        $this->assertArrayHasKey('missing_binding', $byType);
+        $this->assertSame(7, $byType['missing_binding']['line']);
+        $this->assertGreaterThan(1, $byType['missing_binding']['column']);
+
+        $this->assertArrayHasKey('circular_dependency', $byType);
+        $this->assertSame(3, $byType['circular_dependency']['line']);
+        $this->assertStringEndsWith('AlphaService.php', $byType['circular_dependency']['file']);
+    }
+
+    public function test_dependency_graph_ignores_comments_and_handles_promoted_constructor_params_equally(): void
+    {
+        $alpha = app_path('Modules/Alpha');
+        $beta = app_path('Modules/Beta');
+
+        $this->files->ensureDirectoryExists($alpha.'/Contracts');
+        $this->files->ensureDirectoryExists($alpha.'/Services');
+        $this->files->ensureDirectoryExists($beta.'/Contracts');
+        $this->files->ensureDirectoryExists($beta.'/Services');
+
+        $this->files->put($alpha.'/Contracts/AlphaServiceInterface.php', "<?php\nnamespace App\\Modules\\Alpha\\Contracts;\ninterface AlphaServiceInterface {}\n");
+        $this->files->put($beta.'/Contracts/BetaServiceInterface.php', "<?php\nnamespace App\\Modules\\Beta\\Contracts;\ninterface BetaServiceInterface {}\n");
+
+        // Alpha references Beta only inside a promoted constructor parameter (inline FQCN).
+        $this->files->put(
+            $alpha.'/Services/AlphaService.php',
+            <<<'PHP'
+<?php
+namespace App\Modules\Alpha\Services;
+
+class AlphaService
+{
+    public function __construct(
+        private \App\Modules\Beta\Contracts\BetaServiceInterface $beta,
+    ) {}
+}
+PHP
+        );
+
+        // Beta mentions Alpha only inside a block comment — must NOT create a cycle edge.
+        $this->files->put(
+            $beta.'/Services/BetaService.php',
+            <<<'PHP'
+<?php
+namespace App\Modules\Beta\Services;
+
+/*
+ * Previously used:
+ * use App\Modules\Alpha\Contracts\AlphaServiceInterface;
+ * \App\Modules\Alpha\Contracts\AlphaServiceInterface
+ */
+class BetaService {}
+PHP
+        );
+
+        config()->set('modulate.allowed_dependencies', ['Alpha' => []]);
+
+        foreach ([false, true] as $useAst) {
+            config()->set('modulate.use_ast', $useAst);
+            $analyzer = new ModuleAnalyzer(null, DependencyGraph::build(ModuleContext::fromConfig(), $useAst));
+            $this->assertSame(['Beta' => ['BetaServiceInterface']], $analyzer->contractDependencies('Alpha'));
+            $this->assertSame([], $analyzer->contractDependencies('Beta'));
+            $this->assertSame([], $analyzer->detectCircularDependencies());
+        }
     }
 
     private function seedCircularModules(): void
@@ -202,5 +328,6 @@ PHP
         $this->files->deleteDirectory(app_path('Modules'));
         @unlink(base_path('modulate-baseline.json'));
         config()->set('modulate.allowed_dependencies', []);
+        config()->set('modulate.use_ast', true);
     }
 }

@@ -11,9 +11,21 @@ class ModuleAnalyzer
 {
     private readonly ModuleContext $context;
 
-    public function __construct(?ModuleContext $context = null)
+    private ?DependencyGraph $graph;
+
+    public function __construct(?ModuleContext $context = null, ?DependencyGraph $graph = null)
     {
         $this->context = $context ?? ModuleContext::fromConfig();
+        $this->graph = $graph;
+    }
+
+    public function dependencyGraph(): DependencyGraph
+    {
+        if ($this->graph === null) {
+            $this->graph = DependencyGraph::build($this->context);
+        }
+
+        return $this->graph;
     }
 
     /**
@@ -89,54 +101,7 @@ class ModuleAnalyzer
      */
     public function contractDependencies(string $module): array
     {
-        $dependencies = [];
-        $contractsFolder = str_replace('\\', '/', $this->contractsFolder());
-
-        foreach ($this->modulePhpFiles($module) as $filePath => $content) {
-            $normalizedPath = ModuleContext::normalizePath($filePath);
-            if (
-                str_ends_with($normalizedPath, '/'.$contractsFolder)
-                || str_contains($normalizedPath, '/'.$contractsFolder.'/')
-            ) {
-                continue;
-            }
-
-            $imports = $this->importsFromContent($content);
-            $candidates = array_values($imports);
-
-            // Also capture inline fully-qualified references without a `use` statement.
-            if (preg_match_all('/\\\\([A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)+)/', $content, $fqcnMatches)) {
-                foreach ($fqcnMatches[1] as $inlineFqcn) {
-                    $candidates[] = $inlineFqcn;
-                }
-            }
-
-            foreach ($candidates as $candidate) {
-                $reference = $this->context->moduleReference($candidate, $module);
-                if ($reference === null || $reference->isSameModule || ! $reference->isContract()) {
-                    continue;
-                }
-
-                $shortName = $reference->shortName();
-                if (! str_ends_with($shortName, 'Interface')) {
-                    continue;
-                }
-
-                $dependencies[$reference->module] ??= [];
-                if (! in_array($shortName, $dependencies[$reference->module], true)) {
-                    $dependencies[$reference->module][] = $shortName;
-                }
-            }
-        }
-
-        foreach ($dependencies as &$contracts) {
-            sort($contracts);
-        }
-        unset($contracts);
-
-        ksort($dependencies);
-
-        return $dependencies;
+        return $this->dependencyGraph()->contractDependencies($module);
     }
 
     /**
@@ -144,43 +109,7 @@ class ModuleAnalyzer
      */
     public function eventDependencies(string $module): array
     {
-        $fires = [];
-        $listens = [];
-
-        foreach ($this->modulePhpFiles($module) as $filePath => $content) {
-            $namespace = $this->namespaceFromContent($content);
-            $imports = $this->importsFromContent($content);
-
-            preg_match_all('/\bevent\s*\(\s*new\s+([\\\\A-Za-z_][\\\\A-Za-z0-9_]*)/m', $content, $dispatches);
-            foreach ($dispatches[1] as $className) {
-                $fqcn = $this->resolveClassName($className, $namespace, $imports);
-                $edge = $this->eventEdgeFromClass($module, $fqcn);
-                if ($edge !== null) {
-                    $fires[$edge['target'].'|'.$edge['event']] = $edge;
-                }
-            }
-
-            if (str_contains($filePath, '/Listeners/')) {
-                preg_match_all(
-                    '/function\s+handle\s*\(\s*([\\\\A-Za-z_][\\\\A-Za-z0-9_]*)\s+\$[A-Za-z_][A-Za-z0-9_]*\s*\)/m',
-                    $content,
-                    $listenerMatches
-                );
-
-                foreach ($listenerMatches[1] as $typeHint) {
-                    $fqcn = $this->resolveClassName($typeHint, $namespace, $imports);
-                    $edge = $this->eventEdgeFromClass($module, $fqcn);
-                    if ($edge !== null) {
-                        $listens[$edge['target'].'|'.$edge['event']] = $edge;
-                    }
-                }
-            }
-        }
-
-        return [
-            'fires' => array_values($fires),
-            'listens' => array_values($listens),
-        ];
+        return $this->dependencyGraph()->eventDependencies($module);
     }
 
     /**
@@ -390,148 +319,6 @@ class ModuleAnalyzer
         }
 
         return $dirs;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function modulePhpFiles(string $module): array
-    {
-        $path = $this->modulePath($module);
-        if (! is_dir($path)) {
-            return [];
-        }
-
-        $excludeDirs = $this->context->excludePaths();
-
-        $finder = (new Finder)
-            ->files()
-            ->name('*.php')
-            ->notName('*.blade.php')
-            ->in($path);
-
-        if ($excludeDirs !== []) {
-            $finder->exclude($excludeDirs);
-        }
-
-        $files = [];
-        foreach ($finder as $file) {
-            $files[$file->getRealPath() ?: $file->getPathname()] = $file->getContents();
-        }
-
-        return $files;
-    }
-
-    private function namespaceFromContent(string $content): string
-    {
-        if (! preg_match('/^\s*namespace\s+([^;]+);/m', $content, $match)) {
-            return '';
-        }
-
-        return trim($match[1]);
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function importsFromContent(string $content): array
-    {
-        $imports = [];
-        preg_match_all('/^\s*use\s+([^;]+);/m', $content, $matches);
-
-        foreach ($matches[1] as $rawImport) {
-            $import = trim($rawImport);
-
-            if (str_starts_with($import, 'function ') || str_starts_with($import, 'const ')) {
-                continue;
-            }
-
-            // Support PHP group use statements: use Prefix\{A, B as C, Sub\D};
-            if (preg_match('/^([^\{]+)\{([^}]+)\}$/', $import, $groupMatch)) {
-                $prefix = rtrim(ltrim(trim($groupMatch[1]), '\\'), '\\').'\\';
-                foreach (explode(',', $groupMatch[2]) as $member) {
-                    $member = trim($member);
-                    if ($member === '' || str_starts_with($member, 'function ') || str_starts_with($member, 'const ')) {
-                        continue;
-                    }
-
-                    $parts = preg_split('/\s+as\s+/i', $member) ?: [];
-                    $fqcn = $prefix.ltrim(trim($parts[0]), '\\');
-                    $alias = trim($parts[1] ?? '');
-                    if ($alias === '') {
-                        $segments = explode('\\', $fqcn);
-                        $alias = end($segments);
-                    }
-
-                    $imports[$alias] = $fqcn;
-                }
-
-                continue;
-            }
-
-            $parts = preg_split('/\s+as\s+/i', $import) ?: [];
-            $fqcn = ltrim(trim($parts[0]), '\\');
-
-            if ($fqcn === '') {
-                continue;
-            }
-
-            $alias = trim($parts[1] ?? '');
-            if ($alias === '') {
-                $segments = explode('\\', $fqcn);
-                $alias = end($segments);
-            }
-
-            $imports[$alias] = $fqcn;
-        }
-
-        return $imports;
-    }
-
-    /**
-     * @param  array<string, string>  $imports
-     */
-    private function resolveClassName(string $className, string $namespace, array $imports): string
-    {
-        $className = trim($className);
-        if ($className === '') {
-            return '';
-        }
-
-        if (str_starts_with($className, '\\')) {
-            return ltrim($className, '\\');
-        }
-
-        if (isset($imports[$className])) {
-            return $imports[$className];
-        }
-
-        if (str_contains($className, '\\')) {
-            [$firstSegment, $rest] = explode('\\', $className, 2);
-            if (isset($imports[$firstSegment])) {
-                return rtrim($imports[$firstSegment], '\\').'\\'.$rest;
-            }
-
-            return $namespace === '' ? $className : $namespace.'\\'.$className;
-        }
-
-        return $namespace === '' ? $className : $namespace.'\\'.$className;
-    }
-
-    /**
-     * @return array{target: string, event: string}|null
-     */
-    private function eventEdgeFromClass(string $currentModule, string $fqcn): ?array
-    {
-        $reference = $this->context->moduleReference($fqcn, $currentModule);
-        if ($reference === null || $reference->isSameModule || ! $reference->isEvent()) {
-            return null;
-        }
-
-        return [
-            'target' => $reference->module,
-            'event' => $reference->shortName(),
-        ];
     }
 
     public function contractEndpointSuggestion(string $module, string $signature): string

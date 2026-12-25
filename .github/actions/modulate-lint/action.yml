@@ -36,7 +36,7 @@ runs:
           exit 3
         fi
 
-        php artisan modulate:lint --ci
+        php artisan modulate:lint --ci --use-ast
         status=$?
 
         if [ "$status" -ne 0 ]; then

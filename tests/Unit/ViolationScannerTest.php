@@ -35,9 +35,15 @@ class ViolationScannerTest extends TestCase
         $violations = (new ViolationScanner)->scan();
         $types = array_column($violations, 'type');
 
-        $this->assertContains('cross_module_import', $types);
+        $this->assertContains('direct_service_import', $types);
         $this->assertContains('facade_bypass', $types);
         $this->assertContains('missing_binding', $types);
+
+        config()->set('modulate.use_ast', false);
+        $regexTypes = array_column((new ViolationScanner)->scan(), 'type');
+        $this->assertContains('cross_module_import', $regexTypes);
+        $this->assertContains('facade_bypass', $regexTypes);
+        $this->assertContains('missing_binding', $regexTypes);
     }
 
     public function test_it_supports_custom_regex_patterns_from_config(): void
@@ -199,6 +205,62 @@ PHP
             $this->assertSame('direct_model_import', $astViolations[0]['type']);
         } finally {
             $this->files->deleteDirectory(app_path('Domains'));
+        }
+    }
+
+    public function test_scanners_allow_events_and_shared_primitives_but_block_models_and_services(): void
+    {
+        config()->set('modulate.check_violations', true);
+
+        $this->files->ensureDirectoryExists(app_path('Modules/Shared/DTOs'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Shared/Models'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Shared/Services'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Auth/Contracts'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Auth/Events'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Auth/Models'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Course/Services'));
+
+        $this->files->put(
+            app_path('Modules/Course/Services/CourseService.php'),
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Course\Services;
+
+use App\Modules\Shared\DTOs\BaseDTO;
+use App\Modules\Auth\Events\UserRegistered;
+use App\Modules\Auth\Contracts\UserReaderInterface;
+use App\Modules\Shared\Models\AuditLog;
+use App\Modules\Shared\Services\HelperService;
+use App\Modules\Auth\Models\User;
+
+class CourseService
+{
+    public function handle(
+        BaseDTO $dto,
+        UserRegistered $event,
+        UserReaderInterface $reader,
+        AuditLog $log,
+        HelperService $helper,
+        User $user,
+    ): void {}
+}
+PHP
+        );
+
+        foreach ([false, true] as $useAst) {
+            config()->set('modulate.use_ast', $useAst);
+            $violations = (new ViolationScanner)->scan();
+            $targets = array_values(array_unique(array_column($violations, 'target')));
+            sort($targets);
+
+            $this->assertSame([
+                'App\\Modules\\Auth\\Models\\User',
+                'App\\Modules\\Shared\\Models\\AuditLog',
+                'App\\Modules\\Shared\\Services\\HelperService',
+            ], $targets, sprintf('Unexpected targets with use_ast=%s', $useAst ? 'true' : 'false'));
         }
     }
 
