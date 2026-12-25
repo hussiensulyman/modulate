@@ -1040,7 +1040,7 @@ php artisan modulate:check --use-ast`,
       ],
       filename: '.github/workflows/modulate.yml',
       code: `- name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.3
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.4
   with:
     working-directory: ./
     fail-on-violations: 'true'`,
@@ -2084,7 +2084,7 @@ php artisan modulate:graph --format=mermaid`,
       bullets: [
         'No config key renames or removals were introduced in config/modulate.php.',
         'Update your Composer constraint to hussiensulyman/modulate:^1.0.',
-        'Verify your CI GitHub Action pin uses @v1.3.3 and run your test suite.',
+        'Verify your CI GitHub Action pin uses @v1.3.4 and run your test suite.',
       ],
       filename: 'Upgrade to v1.0.0',
       code: `composer require hussiensulyman/modulate:^1.0
@@ -2128,9 +2128,22 @@ php artisan modulate:check`,
 
   const RELEASES_DATA = [
     {
-      version: 'v1.3.3',
+      version: 'v1.3.4',
       date: '2026-12-25',
       badge: { label: 'Latest', cls: 'tag-emerald' },
+      entries: [
+        { type: 'feat', text: 'Identified contracts strictly by folder across DependencyGraph, ModuleAnalyzer, and missing-binding checks so interfaces without an Interface suffix are tracked everywhere.' },
+        { type: 'feat', text: 'Unified import rule IDs across regex and AST modes (direct_model_import, direct_service_import, cross_module_import).' },
+        { type: 'perf', text: 'Added PhpFileParser cache so AST scanning and DependencyGraph parse each PHP file only once per run.' },
+        { type: 'fix', text: 'Ran custom regex patterns additively alongside AST scanning with de-duplication by type|file|line|target.' },
+        { type: 'fix', text: 'Renamed modulate:health Boot column to Provider (matching actual checks) and updated JSON output key to provider.' },
+        { type: 'docs', text: 'Updated UPGRADING.md with v1.3.2/v1.3.3 notes and accurate patch behavior guidance, and corrected the v1.3.1/v1.3.2 Packagist changelog entry.' },
+      ],
+    },
+    {
+      version: 'v1.3.3',
+      date: '2026-12-25',
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
         { type: 'feat', text: 'Unified cross-module import rules in one shared predicate: Events and Shared non-Model/non-Service primitives are legal across both regex and AST scanners.' },
         { type: 'feat', text: 'Enabled AST scanning by default (config/modulate.php and composite action), added AST-fed DependencyGraph, baseline v2 keyed on type|file|target (v1 compatible), and real line/column reporting.' },
@@ -2144,7 +2157,7 @@ php artisan modulate:check`,
       date: '2026-12-25',
       badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
-        { type: 'chore', text: 'Republished the verified green v1.3.1 commit (e780b6c) as a fresh tag so Packagist matches passing CI without moving an already-released tag.' },
+        { type: 'chore', text: 'Republished the verified green v1.3.1 commit (e780b6c) as v1.3.2 after removing the stale v1.3.1 Packagist entry created when the tag was moved post-crawl.' },
       ],
     },
     {

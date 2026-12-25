@@ -153,6 +153,8 @@ php artisan modulate:make-service Course Lesson
 # Modules/Course/Contracts/LessonServiceInterface.php
 ```
 
+> Contracts are identified by folder (`Contracts/` or your configured `contracts_folder`). The `*Interface` suffix is a naming convention only — any PHP interface inside `Contracts/` (such as `PaymentGateway.php`) is tracked by `modulate:check`, `modulate:graph`, cycle detection, and `allowed_dependencies`.
+
 ---
 
 ### `modulate:make-event`
@@ -291,24 +293,26 @@ php artisan modulate:move Course src/Modules/Course
 
 ### `modulate:health`
 
-Boots each module in isolation and verifies it loads without errors.
+Verifies each module's provider, contract bindings, routes, migrations, and tests. Does not call `boot()` (Laravel boots registered module providers during application startup).
 
 ```bash
 php artisan modulate:health
+php artisan modulate:health --json
 ```
 
-Checks per module:
-- ServiceProvider loads without exceptions
-- All contract bindings resolve
-- Route files exist and load without syntax errors
-- Migration folder exists if configured as module-owned
-- Test directories exist
+Table columns and checks per module:
+- `Provider` — provider file and class exist
+- `Bindings` — all contract interfaces in `Contracts/` are referenced in the provider and resolve from the container
+- `Routes` — route files exist (unless infrastructure module or `module_routes=false`) and load cleanly on an isolated throwaway router
+- `Migrations` — `Migrations/` directory exists (unless infrastructure module or `module_migrations=false`)
+- `Tests` — `Tests/` directory exists (unless infrastructure module or `module_tests=false`)
 
 ```
-  ✓ Shared      — OK
-  ✓ Auth        — OK
-  ✗ Billing     — ContainerBindingException: InvoiceServiceInterface has no binding
-  ✓ Course      — OK
+  Module   Provider  Bindings  Routes  Migrations  Tests  Status
+  Shared   ✓         ✓         —       —           —      ✓
+  Auth     ✓         ✓         ✓       ✓           ✓      ✓
+  Billing  ✓         ✗         ✓       ✓           ✓      ✗
+  [Billing] Missing binding reference for InvoiceServiceInterface in BillingServiceProvider.
 ```
 
 ---

@@ -11,6 +11,17 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.3.4] — 2026-12-25
+
+- feat: identify contracts strictly by folder (`Contracts/` or configured `contracts_folder`) across `DependencyGraph`, `ModuleAnalyzer`, and `ViolationScanner::findMissingBindings()`, keeping `*Interface` as a naming convention only so interfaces like `PaymentGateway` participate in cycle detection, `allowed_dependencies`, `modulate:graph`, and missing-binding checks
+- feat: unify import violation rule IDs between regex and AST modes (`direct_model_import`, `direct_service_import`, `cross_module_import`) so SARIF suppressions and IDE filters match identically regardless of `use_ast`
+- perf: add memoized `PhpFileParser` sharing one AST parse and `NameResolver` pass per file across `AstViolationScanner`, `DependencyGraph`, and `ModuleAnalyzer`
+- fix: run custom regex patterns in `check_violations` additively alongside AST (or default regex) scanning and de-duplicate violations by `type|file|line|target`
+- fix: replace the `Boot` column in `modulate:health` with `Provider` (verifying provider file and class existence without calling `boot()`), update JSON output key to `provider`, and report binding registration errors cleanly
+- docs: update `docs/UPGRADING.md` with `v1.3.2` and `v1.3.3` migration notes and remove the claim that patch releases never change defaults or CI exit behavior; document folder-based contract discovery and exact `modulate:health` checks in `docs/commands.md`
+
+---
+
 ## [1.3.3] — 2026-12-25
 
 - feat: unify cross-module import rules in a single shared predicate (`ModuleContext::isLegalCrossModuleReference()` / `ModuleReference::isLegalCrossModuleReference()`) used by both regex and AST scanners: same module, `Contracts/`, `Events/`, and non-`Models`/non-`Services` primitives from `infrastructure_modules` (default: `['Shared']`) are legal; `Shared\Models\*`, `Shared\Services\*`, and other module internals remain violations
@@ -28,7 +39,7 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [1.3.2] — 2026-12-25
 
-- release: republish the verified green `v1.3.1` commit (`e780b6c`) as a clean new tag so Packagist matches the passing 10-job CI matrix without moving an already-released tag
+- release: republished the verified green `v1.3.1` commit (`e780b6c`) as `v1.3.2` after the `v1.3.1` git tag was force-updated from `1a209b0` to `e780b6c` post-crawl; Packagist does not overwrite already-crawled tag references on update, so stale `1.3.1` (and `1.2.0`) entries were removed from Packagist while keeping the git tags intact
 
 ---
 

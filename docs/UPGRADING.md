@@ -2,7 +2,23 @@
 
 This file documents breaking changes between major versions and how to migrate.
 
-Modulate follows [Semantic Versioning](https://semver.org). Breaking changes only happen on major version bumps. Minor and patch updates are always backward compatible.
+Modulate follows [Semantic Versioning](https://semver.org). Breaking API changes happen on major version bumps; patch and minor releases may change defaults or CI exit outcomes, so check [CHANGELOG.md](CHANGELOG.md) before upgrading.
+
+---
+
+## v1.3.2 → v1.3.3
+
+Behavioral changes that can affect existing CI pipelines:
+- **`use_ast` now defaults to `true`** in `config/modulate.php` and the composite GitHub Action, which changes import rule IDs and can surface previously missed AST-only violations. Set `'use_ast' => false` to opt out, or run `php artisan modulate:check --generate-baseline` to baseline existing issues.
+- **`modulate:doctor` now exits `1`** when `needs-setup` packages are detected (in both table and `--json` output). Pass `--strict` to also fail on `unknown` packages.
+- **`modulate:init` no longer overwrites existing routes or files by default.** Pass `--force` to overwrite (original files are copied to `storage/modulate-init-backup-<timestamp>/` first).
+- **Baseline files now write `version: 2`** keyed on `canonicalType|file|target`. Existing `version: 1` baselines continue to be read and suppress matching violations.
+
+---
+
+## v1.3.1 → v1.3.2
+
+Republishes the verified green commit (`e780b6c`) after the `v1.3.1` tag was moved post-crawl and Packagist retained the earlier reference (`1a209b0`). Stale `1.3.1` was removed from Packagist; pin `hussiensulyman/modulate:^1.3.2` or newer.
 
 ---
 

@@ -245,7 +245,7 @@ jobs:
         run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Run Modulate lint
-        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.3
+        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.4
         with:
           working-directory: ./
           config-path: config/modulate.php
