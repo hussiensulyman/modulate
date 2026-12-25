@@ -47,7 +47,7 @@ This document tracks the line-by-line audit of `hussiensulyman/modulate`, compar
 - **Resolution:** Upgraded `GraphCommand::renderHtml()` to output a self-contained interactive SVG module dependency graph with contract/event edge filters, clickable nodes, a module inspector sidebar, and a collapsible raw JSON drawer. Verified in `tests/Feature/GraphCommandTest.php`.
 
 ### 1.9 `modulate:health` infrastructure & optional directory handling (`A-09`) — Resolved (`d43668c`)
-- **Resolution:** Guarded optional `register()`/`boot()` hooks via `method_exists()`, handled infrastructure `Shared` modules cleanly without failing on absent `Routes/`, `Migrations/`, or `Tests/`, and respected `config('modulate.module_migrations', true)`. Verified in `tests/Feature/HealthCommandTest.php`.
+- **Resolution:** Guarded optional `register()`/`boot()` hooks via `method_exists()`, replaced the hardcoded `Shared` check with configurable `infrastructure_modules` (default: `['Shared']`), isolated route checks on a throwaway router, reported failure reasons per module, and documented `module_migrations`, `module_routes`, and `module_tests` in `config/modulate.php` and `docs/commands.md`. Verified in `tests/Feature/HealthCommandTest.php`.
 
 ### 1.10 `modulate:make` root `tests/E2E/` gating on `config('modulate.e2e')` (`A-10`) — Resolved (`84d19af`)
 - **Resolution:** Gated `createRootE2EFolder()` behind `$e2eEnabled` so setting `'e2e' => false` skips both module and root E2E folders. Verified in `tests/Feature/MakeCommandTest.php`.

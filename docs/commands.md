@@ -43,19 +43,21 @@ php artisan modulate:init
 **What it does (in order):**
 
 1. Generates `Shared/` module with base infrastructure classes
-2. Generates `Auth/` module with `User` model already inside
-3. Moves `app/Models/User.php` into `Auth` module, keeps compatibility alias in `app/Models/`
-4. Replaces `routes/web.php` and `routes/api.php` with thin comment stubs
+2. Generates `Auth/` module and migrates existing `app/Models/User.php` (preserving traits, relations, casts, and methods) or writes a default stub on a fresh project
+3. Creates a compatibility alias in `app/Models/User.php` (or removes it and updates `config/auth.php` with `--strict`), backing up touched files under `storage/modulate-init-backup-<timestamp>/`
+4. Skips existing `routes/web.php` and `routes/api.php` unless `--force` is passed (backing them up first when overwriting)
 5. Deletes empty `app/Http/Controllers/` folder
 6. Keeps `app/Http/Middleware/` — adds README explaining global-only rule
 7. Adds `.gitkeep` + README in any emptied folders
+8. Prints a summary of created, updated, backed-up, and skipped files
 
 **Options:**
 
 | Option | Effect |
 |---|---|
-| `--strict` | Moves `User` with no alias + updates `config/auth.php`. Clean architecture, no backward compat shim. |
+| `--strict` | Removes legacy `app/Models/User.php` alias and updates `config/auth.php`. |
 | `--skip=shared` | Skips generating the `Shared/` module |
+| `--force` | Overwrites existing files after copying them into `storage/modulate-init-backup-<timestamp>/` |
 | `--dry-run` | Shows every change without applying anything |
 
 ```bash
@@ -374,7 +376,8 @@ php artisan modulate:doctor --installed=laravel/sanctum --installed=laravel/bree
 |---|---|
 | `--compatibility=` | Custom path to a compatibility markdown file (defaults to project `docs/compatibility.md`, falling back to Modulate's bundled copy) |
 | `--installed=*` | Override detected Composer packages with one or more explicit package names |
-| `--json` | Emit machine-readable JSON results for CI pipelines |
+| `--strict` | Fail with exit code `1` when unknown packages are detected (by default, `needs-setup` exits `1` and `unknown` warns) |
+| `--json` | Emit machine-readable JSON results for CI pipelines with matching exit code |
 
 ---
 
@@ -504,7 +507,7 @@ return [
     'exclude_paths' => ['Tests', 'Migrations', 'Resources'],
 
     // Enable AST-based scanning (requires nikic/php-parser)
-    'use_ast' => false,
+    'use_ast' => true,
 
     // Architecture linting belongs in CI by default. Set to true to opt in to
     // running modulate:check during php artisan optimize (Laravel 11+ only).
@@ -514,6 +517,20 @@ return [
     // Modules listed here may only depend on modules in their allowlist.
     // Example: ['Shared' => [], 'Auth' => ['Shared'], 'Course' => ['Shared', 'Auth']]
     'allowed_dependencies' => [],
+
+    // Optional explicit database table ownership map for DB::table() checks.
+    // Overrides model $table inspection and naming convention heuristics.
+    'table_ownership' => [],
+
+    // Infrastructure modules whose non-Model / non-Service primitives (DTOs, Exceptions,
+    // Enums, Traits, Http base classes, Support helpers) may be imported across modules,
+    // and which are not required to have Routes/, Migrations/, or Tests/ in modulate:health.
+    'infrastructure_modules' => ['Shared'],
+
+    // Health check directory requirements for non-infrastructure modules.
+    'module_migrations' => true,
+    'module_routes' => true,
+    'module_tests' => true,
 
 ];
 ```

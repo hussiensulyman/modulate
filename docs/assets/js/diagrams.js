@@ -1040,7 +1040,7 @@ php artisan modulate:check --use-ast`,
       ],
       filename: '.github/workflows/modulate.yml',
       code: `- name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.1
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.3
   with:
     working-directory: ./
     fail-on-violations: 'true'`,
@@ -2084,7 +2084,7 @@ php artisan modulate:graph --format=mermaid`,
       bullets: [
         'No config key renames or removals were introduced in config/modulate.php.',
         'Update your Composer constraint to hussiensulyman/modulate:^1.0.',
-        'Verify your CI GitHub Action pin uses @v1.3.1 and run your test suite.',
+        'Verify your CI GitHub Action pin uses @v1.3.3 and run your test suite.',
       ],
       filename: 'Upgrade to v1.0.0',
       code: `composer require hussiensulyman/modulate:^1.0
@@ -2128,9 +2128,29 @@ php artisan modulate:check`,
 
   const RELEASES_DATA = [
     {
-      version: 'v1.3.1',
+      version: 'v1.3.3',
       date: '2026-12-25',
       badge: { label: 'Latest', cls: 'tag-emerald' },
+      entries: [
+        { type: 'feat', text: 'Unified cross-module import rules in one shared predicate: Events and Shared non-Model/non-Service primitives are legal across both regex and AST scanners.' },
+        { type: 'feat', text: 'Enabled AST scanning by default (config/modulate.php and composite action), added AST-fed DependencyGraph, baseline v2 keyed on type|file|target (v1 compatible), and real line/column reporting.' },
+        { type: 'fix', text: 'Made modulate:init non-destructive with --force, automatic backups under storage/modulate-init-backup-<timestamp>/, and full User model migration.' },
+        { type: 'fix', text: 'Fixed README YAML indentation (verified by DocumentationYamlTest), wired modulate:doctor exit codes (--strict for unknown), and hardened modulate:health with isolated route checks and error messages.' },
+        { type: 'fix', text: 'Restricted MODULATE_CONFIG to files inside base_path() and computed ../ relative paths in CI/SARIF output when modules live outside base_path().' },
+      ],
+    },
+    {
+      version: 'v1.3.2',
+      date: '2026-12-25',
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
+      entries: [
+        { type: 'chore', text: 'Republished the verified green v1.3.1 commit (e780b6c) as a fresh tag so Packagist matches passing CI without moving an already-released tag.' },
+      ],
+    },
+    {
+      version: 'v1.3.1',
+      date: '2026-12-25',
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
         { type: 'fix', text: 'Excluded non-production directories (Tests, Migrations, Resources) and *.blade.php templates from regex scanning, AST scanning, and ModuleAnalyzer dependency graphing via configurable modulate.exclude_paths.' },
         { type: 'fix', text: 'Changed check_on_optimize default to false in config/modulate.php and ModulateServiceProvider so architecture linting runs in CI rather than blocking php artisan optimize (opt in explicitly with true).' },

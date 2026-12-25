@@ -82,7 +82,7 @@ Sanctum's migration references `App\Models\User`. If you ran `modulate:init --st
 // use App\Modules\Auth\Models\User instead of App\Models\User
 ```
 
-If you used the default `modulate:init` (with alias), no changes needed — the alias handles it.
+When migrating an existing app, `modulate:init` preserves the body of `app/Models/User.php` (including `HasApiTokens` and existing relations) as it moves into `Auth/Models/User.php`, and backs up the original under `storage/modulate-init-backup-<timestamp>/`. If you install Sanctum after running `modulate:init`, add `HasApiTokens` to `app/Modules/Auth/Models/User.php`.
 
 #### `spatie/laravel-permission`
 

@@ -11,6 +11,27 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.3.3] — 2026-12-25
+
+- feat: unify cross-module import rules in a single shared predicate (`ModuleContext::isLegalCrossModuleReference()` / `ModuleReference::isLegalCrossModuleReference()`) used by both regex and AST scanners: same module, `Contracts/`, `Events/`, and non-`Models`/non-`Services` primitives from `infrastructure_modules` (default: `['Shared']`) are legal; `Shared\Models\*`, `Shared\Services\*`, and other module internals remain violations
+- feat: introduce AST-powered `DependencyGraph` (with comment-stripped regex fallback via `PhpToken::tokenize()`) feeding `ModuleAnalyzer`, cycle detection, and `allowed_dependencies` identically under `use_ast=true` and `use_ast=false`
+- feat: enable `use_ast` by default in `config/modulate.php` and pass `--use-ast` in `.github/actions/modulate-lint/action.yml`, paired with baseline format `v2` (`canonicalType|file|target`) and backward-compatible `v1` reading so toggling between regex and AST never wipes existing baselines
+- feat: report real `line` and `column` positions in `AstViolationScanner` (via `getStartFilePos()`), `missing_binding` (at `register()`), `circular_dependency`, and `disallowed_dependency` (at offending import/event lines)
+- fix: make `modulate:init` non-destructive by default (skip existing files unless `--force`, back up every overwritten/deleted file to `storage/modulate-init-backup-<timestamp>/`, preserve existing `app/Models/User.php` body including traits and relations when migrating, and print a per-file summary)
+- fix: repair invalid YAML indentation in `README.md` CI workflow and add `DocumentationYamlTest` validating fenced YAML blocks in `README.md` and `docs/*.md` plus GitHub workflow/action YAML via `symfony/yaml`
+- fix: wire `modulate:doctor` exit codes (`needs-setup` exits `1` in both table and `--json` modes; `unknown` warns by default and exits `1` with `--strict`)
+- fix: harden `modulate:health` with accurate description, captured failure reasons (table and `--json`), configurable `infrastructure_modules`, `module_migrations`, `module_routes`, and `module_tests`, and isolated route validation on a throwaway `Router` so routes are never registered twice
+- fix: emit relative `../` paths in `modulate:check` (`--ci` and SARIF) for module directories located genuinely outside `base_path()` while keeping paths under `base_path()` (such as `../app-modules` relative to `app/`) clean (`app-modules/...`)
+- security: restrict `MODULATE_CONFIG` in `CheckCommand` to real files located inside `base_path()`, rejecting external paths with a logged warning and error before `require`
+
+---
+
+## [1.3.2] — 2026-12-25
+
+- release: republish the verified green `v1.3.1` commit (`e780b6c`) as a clean new tag so Packagist matches the passing 10-job CI matrix without moving an already-released tag
+
+---
+
 ## [1.3.1] — 2026-12-25
 
 - fix: exclude non-production directories (`Tests`, `Migrations`, `Resources`) and `*.blade.php` templates from regex scanning, AST scanning, and `ModuleAnalyzer` dependency graphing via configurable `modulate.exclude_paths`

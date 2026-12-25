@@ -25,7 +25,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.3.1</span>
+        <span class="brand-version">v1.3.3</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -143,8 +143,28 @@
               </tr>
               <tr>
                 <td><code>use_ast</code></td>
-                <td><code>false</code></td>
-                <td>Enables <code>nikic/php-parser</code> AST analysis in <code>ViolationScanner</code> (also toggleable per run via <code>--use-ast</code>).</td>
+                <td><code>true</code></td>
+                <td>Enables <code>nikic/php-parser</code> AST analysis in <code>ViolationScanner</code> and <code>DependencyGraph</code> by default (also used in the composite GitHub Action).</td>
+              </tr>
+              <tr>
+                <td><code>infrastructure_modules</code></td>
+                <td><code>['Shared']</code></td>
+                <td>Modules whose non-<code>Models</code>/non-<code>Services</code> primitives may be imported across modules and which are exempt from <code>Routes/</code>, <code>Migrations/</code>, and <code>Tests/</code> health checks.</td>
+              </tr>
+              <tr>
+                <td><code>module_migrations</code></td>
+                <td><code>true</code></td>
+                <td>Require <code>Migrations/</code> directory on non-infrastructure modules in <code>modulate:health</code>.</td>
+              </tr>
+              <tr>
+                <td><code>module_routes</code></td>
+                <td><code>true</code></td>
+                <td>Require route files on non-infrastructure modules in <code>modulate:health</code>.</td>
+              </tr>
+              <tr>
+                <td><code>module_tests</code></td>
+                <td><code>true</code></td>
+                <td>Require <code>Tests/</code> directory on non-infrastructure modules in <code>modulate:health</code>.</td>
               </tr>
               <tr>
                 <td><code>check_on_optimize</code></td>
@@ -181,7 +201,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.3.1</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.3.3</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">
