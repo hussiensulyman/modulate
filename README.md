@@ -226,30 +226,30 @@ php artisan modulate:doctor                     # audit installed packages for c
 name: Modulate Lint
 
 on:
-    pull_request:
-    push:
-        branches: [main, master]
+  pull_request:
+  push:
+    branches: [main, master]
 
 jobs:
-    modulate-lint:
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@v4
+  modulate-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-            - uses: shivammathur/setup-php@v2
-                with:
-                    php-version: '8.3'
-                    tools: composer:v2
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
 
-            - name: Install dependencies
-                run: composer install --prefer-dist --no-progress --no-interaction
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
 
-            - name: Run Modulate lint
-                uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.2.0
-                with:
-                    working-directory: ./
-                    config-path: config/modulate.php
-                    fail-on-violations: 'true'
+      - name: Run Modulate lint
+        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.3
+        with:
+          working-directory: ./
+          config-path: config/modulate.php
+          fail-on-violations: 'true'
 ```
 
 The reusable action works the same whether `hussiensulyman/modulate` is installed from Packagist or via a Composer path repository, as long as dependencies are installed before running the action.
@@ -310,6 +310,8 @@ app/Modules/Shared/
 ```
 
 **Rule:** Shared contains no business logic, no routes, and no module-specific code — only infrastructure primitives.
+
+**Cross-module coupling rule:** same-module references, `Contracts/`, `Events/`, and non-`Models`/non-`Services` primitives from `infrastructure_modules` (default: `['Shared']`) are legal. `Models/` and `Services/` inside `Shared` (and any non-Contract, non-Event internal class in other modules) remain violations enforced identically by both regex and AST scanners (`use_ast` defaults to `true`).
 
 ---
 
