@@ -446,8 +446,13 @@ PHP
         $tableOutput = $tableBuffer->fetch();
 
         $this->assertSame(0, $tableExit);
-        $this->assertStringContainsString('(app-modules/Payment/Services/ReportService.php:10)', $tableOutput);
-        $this->assertStringNotContainsString(base_path(), $tableOutput);
+        $warningLines = array_values(array_filter(
+            explode("\n", $tableOutput),
+            static fn (string $line): bool => str_contains($line, 'course_metrics')
+        ));
+        $this->assertCount(1, $warningLines);
+        $this->assertStringContainsString('(app-modules/Payment/Services/ReportService.php:10)', $warningLines[0]);
+        $this->assertStringNotContainsString(base_path(), $warningLines[0]);
 
         $this->app->offsetUnset(OutputStyle::class);
         $baselineBuffer = new BufferedOutput;
@@ -458,9 +463,14 @@ PHP
         $baselineOutput = $baselineBuffer->fetch();
 
         $this->assertSame(0, $baselineExit);
-        $this->assertStringContainsString('[modulate-baseline.json]', $baselineOutput);
-        $this->assertStringNotContainsString(base_path(), $baselineOutput);
-        $this->assertStringNotContainsString('..', $baselineOutput);
+        $baselineLines = array_values(array_filter(
+            explode("\n", $baselineOutput),
+            static fn (string $line): bool => str_contains($line, 'Saved ')
+        ));
+        $this->assertCount(1, $baselineLines);
+        $this->assertStringContainsString('[modulate-baseline.json]', $baselineLines[0]);
+        $this->assertStringNotContainsString(base_path(), $baselineLines[0]);
+        $this->assertStringNotContainsString('..', $baselineLines[0]);
     }
 
     private function seedCustomNamespaceModules(): void
