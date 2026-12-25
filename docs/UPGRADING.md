@@ -6,6 +6,18 @@ Modulate follows [Semantic Versioning](https://semver.org). Breaking changes onl
 
 ---
 
+## v1.2.x → v1.3.0
+
+No breaking API or config changes. Custom module paths (such as `../app-modules`), custom namespaces (such as `AppModules`), and custom contracts folders now work consistently across regex/AST scanners, `modulate:graph`, `modulate:init`, `modulate:health`, and all management commands.
+
+Migration notes:
+- Existing `config/modulate.php` files remain valid. You can optionally add `'table_ownership' => ['table_name' => 'ModuleName']` to explicitly declare ownership for `DB::table()` checks.
+- Run `php artisan modulate:check --use-ast -v` to inspect normalized root, namespace, module count, and matched-namespace file counts.
+- `modulate:check` now fails clearly instead of silently returning zero violations if an explicitly configured custom `modulate.path` does not exist or if discovered PHP files do not match `modulate.namespace`.
+- `modulate:health` no longer executes `.blade.php` views or unrelated module PHP files.
+
+---
+
 ## v1.1.x → v1.2.0
 
 No breaking API or config changes. Full Laravel 12 support is verified across PHP 8.2, 8.3, and 8.4 alongside all 27 Artisan commands.

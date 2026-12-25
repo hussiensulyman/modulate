@@ -25,7 +25,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.2.1</span>
+        <span class="brand-version">v1.3.0</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -74,9 +74,9 @@
               <a class="hero-existing-link" href="guides.html#migration">Adding it to an existing app? See the incremental migration guide →</a>
             </div>
             <div class="hero-btn-row">
-              <a class="btn btn-primary" href="architecture.html#scaffold-builder">Scaffold Builder</a>
+              <a class="btn btn-primary" href="#start-here">Start Here</a>
+              <a class="btn btn-secondary" href="architecture.html#scaffold-builder">Scaffold Builder</a>
               <a class="btn btn-secondary" href="commands.html">27 Commands</a>
-              <a class="btn btn-secondary" href="audit.html">Audit Report</a>
             </div>
           </div>
         </div>
@@ -213,6 +213,41 @@
               <span class="legend-item"><span class="legend-swatch event"></span>Event</span>
               <span class="legend-item"><span class="legend-swatch violation"></span>Violation</span>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Start Here: Interactive 3-Path Quick Start -->
+    <section id="start-here" class="section section-subtle">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Start in 2 minutes</h2>
+            <p>Pick the setup that matches your Laravel codebase. No guessing whether to run <code>modulate:init</code> or jump straight to enforcing boundaries.</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Choose starting path">
+            <button type="button" data-quickstart-tab="new" aria-pressed="true">New Laravel App</button>
+            <button type="button" data-quickstart-tab="existing" aria-pressed="false">Existing App</button>
+            <button type="button" data-quickstart-tab="custom" aria-pressed="false">Custom Path / Namespace</button>
+          </div>
+        </div>
+
+        <div class="step-panel" role="tabpanel">
+          <div>
+            <span id="qs-badge" class="tag tag-emerald" style="margin-bottom:0.75rem;">Fresh project</span>
+            <h3 id="qs-title">Scaffold a clean modular monolith from day one</h3>
+            <p id="qs-desc" style="color:var(--ink-muted); margin-top:0.5rem;">Best when starting right after <code>laravel new</code>. Sets up <code>Shared/</code> and <code>Auth/</code>, moves or aliases <code>User</code>, and gives you 27 generators ready to go.</p>
+            <ul id="qs-bullets" class="checklist"></ul>
+            <p id="qs-link-wrap" style="margin-top:1rem;"><a id="qs-link" href="architecture.html#scaffold-builder">Try the interactive Scaffold Builder →</a></p>
+          </div>
+
+          <div class="code-window">
+            <div class="code-bar">
+              <span id="qs-filename">Terminal (new project)</span>
+              <button type="button" class="copy-btn" data-copy-target="#qs-code">Copy</button>
+            </div>
+            <pre><code id="qs-code"></code></pre>
           </div>
         </div>
       </div>
@@ -441,16 +476,16 @@ php artisan modulate:check --use-ast</code></pre>
             <div class="roadmap-meta">
               <span class="roadmap-ver-badge ver-v12">v1.2 · Completed</span>
               <span class="roadmap-theme">Laravel 12, Generators &amp; Governance</span>
-              <span class="roadmap-status">Shipped in v1.2.0 / v1.2.1 (zero breaking changes)</span>
+              <span class="roadmap-status">Shipped through v1.3.0 (zero breaking changes)</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
                 <li><span class="roadmap-dot">✓</span><span>Shipped 9 scoped generators (<code>make-controller</code>, <code>make-model</code>, <code>make-dto</code>, <code>make-action</code>, <code>make-request</code>, <code>make-resource</code>, <code>make-policy</code>, <code>make-enum</code>, <code>make-test</code>) and full Laravel 12 CI support.</span></li>
                 <li><span class="roadmap-dot">✓</span><span>Shipped <code>--format=mermaid</code> in <code>modulate:graph</code> and SARIF 2.1.0 (<code>--format=sarif</code>) in <code>modulate:check</code> and <code>modulate:lint</code>.</span></li>
                 <li><span class="roadmap-dot">✓</span><span>Shipped DFS circular dependency detection, declarative <code>allowed_dependencies</code> module policies, and line-agnostic <code>modulate-baseline.json</code> baselines.</span></li>
-                <li><span class="roadmap-dot">✓</span><span>Shipped configurable <code>modulate.command</code> and <code>modulate.useAst</code> VS Code extension settings plus PHPStan level 6 and Laravel Pint quality gates.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped centralized <code>ModuleContext</code> for custom paths/namespaces, safe autoload-only <code>modulate:health</code>, <code>table_ownership</code> resolution, and <code>-v</code> scan diagnostics (<code>v1.3.0</code>).</span></li>
               </ul>
-              <span class="roadmap-cmd">$ php artisan modulate:check --use-ast --generate-baseline</span>
+              <span class="roadmap-cmd">$ php artisan modulate:check --use-ast -v</span>
             </div>
           </div>
 
@@ -478,7 +513,7 @@ php artisan modulate:check --use-ast</code></pre>
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.2.1</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.3.0</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

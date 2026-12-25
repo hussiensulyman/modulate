@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Code &amp; Docs Audit Report | Modulate</title>
-  <meta name="description" content="Interactive line-referenced audit report of Modulate v1.2.1 comparing documentation against PHP/TypeScript implementation, CI gaps, and roadmap features.">
+  <meta name="description" content="Interactive line-referenced audit report of Modulate v1.3.0 including the initial code-vs-docs audit and the real-world production audit from FAJR Learning.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
@@ -25,7 +25,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.2.1</span>
+        <span class="brand-version">v1.3.0</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -52,16 +52,16 @@
   <main id="main">
     <section class="page-banner band-petrol">
       <div class="container page-banner-inner hero-stagger">
-        <div class="hero-spec-line">Code-vs-Docs Verification · 31 of 31 Completed · 76 Pest Tests + 6 Extension Tests</div>
+        <div class="hero-spec-line">Code-vs-Docs + Production App Verification · 39 of 39 Completed · 86 Pest Tests + 6 Extension Tests</div>
         <h1>Full audit report</h1>
-        <p>Line-by-line review of <code>src/</code>, <code>config/</code>, <code>stubs/</code>, <code>docs/</code>, <code>.github/</code>, and <code>extensions/vscode-modulate/</code>. Every single one of the 24 audit findings and all 7 roadmap items is now implemented and test-verified.</p>
+        <p>Line-by-line review of <code>src/</code>, <code>config/</code>, <code>stubs/</code>, <code>docs/</code>, <code>.github/</code>, and <code>extensions/vscode-modulate/</code>, plus 8 real-world production findings uncovered in the FAJR Learning Laravel 12 app and fixed in <code>v1.3.0</code>.</p>
       </div>
     </section>
 
     <section class="section">
       <div class="container">
-        <!-- Animated Full Completion Bar (31 / 31 Resolved) -->
-        <div class="audit-bar-wrap" aria-label="Resolution progress: 31 of 31 items completed">
+        <!-- Animated Full Completion Bar (39 / 39 Resolved) -->
+        <div class="audit-bar-wrap" aria-label="Resolution progress: 39 of 39 items completed">
           <div class="audit-bar-track">
             <div class="audit-bar-seg seg-low" style="width: 100%;"></div>
           </div>
@@ -70,7 +70,7 @@
         <!-- Color-Coded Summary Strip -->
         <div class="audit-summary-strip" aria-label="Audit finding counts">
           <div class="audit-stat">
-            <span class="audit-stat-num num-emerald">12 / 12</span>
+            <span class="audit-stat-num num-emerald">20 / 20</span>
             <span class="audit-stat-label">Code gaps resolved</span>
           </div>
           <div class="audit-stat">
@@ -91,12 +91,12 @@
         <div class="filter-bar">
           <div class="search-wrap">
             <label for="audit-search" class="sr-only">Search audit findings</label>
-            <input id="audit-search" class="text-input" type="search" placeholder="Search by ID, file, flag (--json, contracts_folder, InitCommand)...">
+            <input id="audit-search" class="text-input" type="search" placeholder="Search by ID, file, flag (ModuleContext, table_ownership, HealthCommand)...">
           </div>
 
           <div class="segmented" role="group" aria-label="Filter by category">
-            <button type="button" data-audit-cat="all" aria-pressed="true">All (31)</button>
-            <button type="button" data-audit-cat="code" aria-pressed="false">Code Gaps (12)</button>
+            <button type="button" data-audit-cat="all" aria-pressed="true">All (39)</button>
+            <button type="button" data-audit-cat="code" aria-pressed="false">Code Gaps (20)</button>
             <button type="button" data-audit-cat="docs" aria-pressed="false">Docs Gaps (8)</button>
             <button type="button" data-audit-cat="ci" aria-pressed="false">CI &amp; Repo (4)</button>
             <button type="button" data-audit-cat="roadmap" aria-pressed="false">Roadmap (7)</button>
@@ -104,7 +104,7 @@
         </div>
 
         <div class="filter-bar" style="margin-bottom:1.1rem;">
-          <p id="audit-count" style="font-family:var(--font-mono); font-size:0.8rem; color:var(--ink-subtle);">Showing 31 of 31 audit findings</p>
+          <p id="audit-count" style="font-family:var(--font-mono); font-size:0.8rem; color:var(--ink-subtle);">Showing 39 of 39 audit findings</p>
 
           <div class="segmented" role="group" aria-label="Filter by severity">
             <button type="button" data-audit-sev="all" aria-pressed="true">Any Severity</button>
@@ -129,7 +129,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.2.1</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.3.0</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

@@ -11,6 +11,19 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.3.0] — 2026-12-25
+
+- feat: introduce centralized `ModuleContext` and `ModuleReference` resolver (with `realpath`, `..`, Windows separator, and symlink normalization) across scanners, analyzers, provider auto-discovery, and all Artisan commands
+- feat: add `TableOwnershipResolver` and optional `table_ownership` config in `config/modulate.php` combining explicit config, static model `$table` declarations, exact naming conventions, and non-blocking heuristic prefix warnings
+- feat: add scan diagnostics to `modulate:check` (verbose `-v` metadata, failure on missing custom `modulate.path`, and failure when discovered modules do not match configured `modulate.namespace`)
+- fix: regex (`ViolationScanner`) and AST (`AstViolationScanner`) scanners now honor custom `modulate.path` (including `../app-modules`), `modulate.namespace`, and `modulate.contracts_folder`, plus group/aliased/FQCN imports
+- fix: `ModuleAnalyzer` (`modulate:graph` ASCII, DOT, HTML, Mermaid) now parses custom namespaces, group imports, aliased event namespaces, and inline FQCNs while skipping same-module edges
+- fix: `HealthCommand` no longer eagerly `require_once`s Blade templates or arbitrary PHP files; uses a lazy scoped PSR-4 autoloader excluding `Resources`, `views`, `lang`, `config`, `Routes`, `Migrations`, and `Tests`
+- fix: `modulate:init` (including `--dry-run` and `--strict`), `list`, `move`, `rename`, and `delete` now resolve paths and namespaces consistently via `ModuleContext`
+- quality: validated with 86 Pest tests (529 assertions), PHPStan level 6 (0 errors across 38 files), Laravel Pint, and 6 VS Code extension tests
+
+---
+
 ## [1.2.1] — 2026-12-08
 
 - chore: enrich `composer.json` and `extensions/vscode-modulate/package.json` metadata for Packagist and VS Code Marketplace

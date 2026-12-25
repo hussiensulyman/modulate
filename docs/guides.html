@@ -25,7 +25,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.2.1</span>
+        <span class="brand-version">v1.3.0</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -260,7 +260,7 @@ jobs:
           tools: composer:v2
       - run: composer install --prefer-dist --no-progress --no-interaction
       - name: Run Modulate lint
-        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.2.1
+        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.0
         with:
           working-directory: ./
           fail-on-violations: 'true'</code></pre>
@@ -319,12 +319,54 @@ jobs:
         </div>
       </div>
     </section>
+    <!-- Section 5: Custom Module Paths, Namespaces & Diagnostics -->
+    <section id="custom-paths" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Custom paths, namespaces &amp; diagnostics</h2>
+            <p>Added in <code>v1.3.0</code> via centralized <code>ModuleContext</code> resolution and validated against real-world Laravel 12 apps living outside <code>app/</code>.</p>
+          </div>
+        </div>
+
+        <div class="step-panel" data-reveal>
+          <div>
+            <h3>One config for scanners, graphs, init &amp; health</h3>
+            <p style="color:var(--ink-muted); margin-top:0.5rem;">Configure relative parent paths like <code>../app-modules</code>, custom namespaces like <code>AppModules</code>, custom contracts folders, and explicit <code>table_ownership</code> rules in <code>config/modulate.php</code>.</p>
+            <ul class="checklist">
+              <li><span class="check-mark" aria-hidden="true">✓</span><span>Paths containing <code>..</code>, Windows separators, and symlinks normalize identically across regex and AST scanners.</span></li>
+              <li><span class="check-mark" aria-hidden="true">✓</span><span><code>modulate:check -v</code> prints scan root, namespace, discovered modules, and matched-namespace file counts.</span></li>
+              <li><span class="check-mark" aria-hidden="true">✓</span><span><code>DB::table()</code> checks use explicit <code>table_ownership</code> and static model <code>$table</code> declarations; ambiguous prefix matches warn without blocking CI.</span></li>
+              <li><span class="check-mark" aria-hidden="true">✓</span><span><code>modulate:health</code> loads module classes lazily via a scoped PSR-4 autoloader and never executes Blade templates.</span></li>
+            </ul>
+          </div>
+
+          <div class="code-window">
+            <div class="code-bar">
+              <span>config/modulate.php</span>
+              <button type="button" class="copy-btn" data-copy-target="#custom-config-code">Copy</button>
+            </div>
+            <pre><code id="custom-config-code">'path' => '../app-modules',
+'namespace' => 'AppModules',
+'contracts_folder' => 'Ports',
+
+'table_ownership' => [
+    'payments' => 'Payment',
+    'subscriptions' => 'Subscription',
+],
+
+// Verify what Modulate actually scanned:
+// php artisan modulate:check --use-ast -v</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.2.1</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.3.0</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

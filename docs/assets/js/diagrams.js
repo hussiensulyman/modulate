@@ -1040,7 +1040,7 @@ php artisan modulate:check --use-ast`,
       ],
       filename: '.github/workflows/modulate.yml',
       code: `- name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.2.1
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.0
   with:
     working-directory: ./
     fail-on-violations: 'true'`,
@@ -1629,6 +1629,94 @@ php artisan modulate:check --use-ast`,
       actual: 'Previously hardcoded local "php" binary in extension.ts.',
       fix: 'Resolved in 7c0b32f: Exposed modulate.command and modulate.useAst settings with parseCommandSpec() unit tests in src/test/command.test.ts.',
     },
+    {
+      id: 'F-01',
+      category: 'code',
+      severity: 'critical',
+      resolved: 'v1.3.0',
+      title: 'Regex scanner ignored custom modulate.namespace and contracts_folder',
+      file: 'src/Support/ViolationScanner.php',
+      expected: 'Build import regex and own-module suppression from configured namespace and contracts folder.',
+      actual: 'Hardcoded App\\Modules patterns missed all cross-module imports under custom namespaces like AppModules.',
+      fix: 'Resolved in v1.3.0: ViolationScanner now delegates pattern building, group-use expansion, and reference parsing to centralized ModuleContext.',
+    },
+    {
+      id: 'F-02',
+      category: 'code',
+      severity: 'critical',
+      resolved: 'v1.3.0',
+      title: 'AST scanner ignored custom module namespace and inline FQCN type references',
+      file: 'src/Support/AstViolationScanner.php',
+      expected: 'Analyze normal, grouped, aliased, static, and fully qualified references relative to configured namespace.',
+      actual: 'crossModuleReference() only accepted names starting with App\\Modules\\.',
+      fix: 'Resolved in v1.3.0: AstViolationScanner accepts ModuleContext, resolves references via ModuleReference, and inspects FullyQualified nodes.',
+    },
+    {
+      id: 'F-03',
+      category: 'code',
+      severity: 'critical',
+      resolved: 'v1.3.0',
+      title: 'Unnormalized module roots containing .. broke own-module detection',
+      file: 'src/Support/ModuleContext.php',
+      expected: 'Normalize roots and scanned files consistently across .., Windows separators, and symlinks.',
+      actual: 'app_path("../app-modules") did not match realpath() output from Symfony Finder, misidentifying the current module.',
+      fix: 'Resolved in v1.3.0: Added ModuleContext::normalizePath() with realpath(), lexical .. folding, symlink parent resolution, and Windows separator support.',
+    },
+    {
+      id: 'F-04',
+      category: 'code',
+      severity: 'high',
+      resolved: 'v1.3.0',
+      title: 'Dependency graph ignored custom namespace contracts and events',
+      file: 'src/Support/ModuleAnalyzer.php',
+      expected: 'Detect custom-namespace contracts, grouped imports, aliased event namespaces, and inline FQCNs.',
+      actual: 'contractDependencies() and eventEdgeFromClass() matched only App\\Modules\\.',
+      fix: 'Resolved in v1.3.0: ModuleAnalyzer now reuses ModuleContext, expands GroupUse statements, resolves aliased prefixes, and skips same-module edges.',
+    },
+    {
+      id: 'F-05',
+      category: 'code',
+      severity: 'high',
+      resolved: 'v1.3.0',
+      title: 'modulate:init and management commands bypassed centralized path/namespace resolver',
+      file: 'src/Commands/InitCommand.php',
+      expected: 'Route init, list, move, rename, delete, and provider discovery through ModuleContext.',
+      actual: 'Commands computed paths and namespaces independently, duplicating logic and missing external roots during rewrites.',
+      fix: 'Resolved in v1.3.0: All commands and ModulateServiceProvider now resolve roots and namespaces via ModuleContext::fromConfig().',
+    },
+    {
+      id: 'F-06',
+      category: 'code',
+      severity: 'high',
+      resolved: 'v1.3.0',
+      title: 'modulate:health executed Blade templates and unrelated module PHP files',
+      file: 'src/Commands/HealthCommand.php',
+      expected: 'Load only the module provider and required class dependencies without side effects.',
+      actual: 'loadModuleClassFiles() ran require_once on every *.php file, executing .blade.php views and dumping output.',
+      fix: 'Resolved in v1.3.0: Replaced eager Finder require_once loops with a lazy scoped PSR-4 autoloader excluding Resources, views, lang, config, Routes, Migrations, and Tests.',
+    },
+    {
+      id: 'F-07',
+      category: 'code',
+      severity: 'high',
+      resolved: 'v1.3.0',
+      title: 'Heuristic DB::table() ownership caused false-positive blocking violations',
+      file: 'src/Support/TableOwnershipResolver.php',
+      expected: 'Ignore own-module tables, honor explicit config and model $table declarations, and warn on ambiguous prefixes.',
+      actual: 'Prefix guessing treated ambiguous or own-module tables as blocking cross_module_db_query errors.',
+      fix: 'Resolved in v1.3.0: Added TableOwnershipResolver and table_ownership config separating certain violations from non-blocking heuristic warnings.',
+    },
+    {
+      id: 'F-08',
+      category: 'code',
+      severity: 'medium',
+      resolved: 'v1.3.0',
+      title: 'Zero-match scans and missing custom paths returned misleading success',
+      file: 'src/Commands/CheckCommand.php',
+      expected: 'Report missing custom paths, zero matched namespaces, and verbose scan metadata.',
+      actual: 'An unsupported namespace silently returned exit code 0 with zero violations.',
+      fix: 'Resolved in v1.3.0: CheckCommand now fails clearly on missing custom paths or zero namespace matches and prints scan metadata with -v.',
+    },
   ];
 
   function initAuditReport() {
@@ -1781,10 +1869,122 @@ php artisan modulate:check --use-ast`,
     updateProgress();
   }
 
+  const QUICKSTART_PATHS = {
+    new: {
+      badge: 'Fresh project',
+      title: 'Scaffold a clean modular monolith from day one',
+      desc: 'Best right after laravel new. Sets up Shared/ and Auth/, aliases or moves User, and leaves all 27 generators ready.',
+      bullets: [
+        'Run modulate:install to publish config/modulate.php and customizable stubs.',
+        'Run modulate:init to create Shared/ and Auth/ modules (--dry-run previews first).',
+        'Scaffold your first feature with modulate:make Course and verify boundaries.',
+      ],
+      linkText: 'Try the interactive Scaffold Builder →',
+      linkHref: 'architecture.html#scaffold-builder',
+      filename: 'Terminal (new project)',
+      code: `composer require hussiensulyman/modulate:^1.0
+php artisan modulate:install
+php artisan modulate:init --dry-run
+php artisan modulate:init
+php artisan modulate:make Course --add=dtos,actions
+php artisan modulate:check --use-ast`,
+    },
+    existing: {
+      badge: 'Running app',
+      title: 'Adopt Modulate side-by-side without a rewrite',
+      desc: 'Best for existing production Laravel apps. Skip modulate:init, keep app/Http/Controllers running, and freeze current debt in a baseline.',
+      bullets: [
+        'Install config without touching existing routes, Auth models, or controllers.',
+        'Move one bounded domain at a time into app/Modules/<Domain>.',
+        'Generate modulate-baseline.json so CI blocks only new boundary violations.',
+      ],
+      linkText: 'Open the full incremental migration guide →',
+      linkHref: 'guides.html#migration',
+      filename: 'Terminal (existing app)',
+      code: `composer require hussiensulyman/modulate:^1.0
+php artisan modulate:install
+php artisan modulate:make Billing
+php artisan modulate:check --use-ast --generate-baseline
+php artisan modulate:graph --format=mermaid`,
+    },
+    custom: {
+      badge: 'Custom layout (v1.3.0)',
+      title: 'Use a custom path, namespace & contracts folder',
+      desc: 'Place modules outside app/ (such as ../app-modules) with custom namespaces (AppModules) and explicit DB table ownership.',
+      bullets: [
+        'ModuleContext normalizes .., Windows separators, and symlinks across every command.',
+        'Add optional table_ownership entries to make DB::table() checks exact.',
+        'Run modulate:check --use-ast -v to verify root, namespace, and file counts.',
+      ],
+      linkText: 'Read custom path & diagnostics guide →',
+      linkHref: 'guides.html#custom-paths',
+      filename: 'config/modulate.php + Terminal',
+      code: `'path' => '../app-modules',
+'namespace' => 'AppModules',
+'contracts_folder' => 'Ports',
+'table_ownership' => ['payments' => 'Payment'],
+
+// Confirm exactly what was scanned:
+// php artisan modulate:check --use-ast -v`,
+    },
+  };
+
+  function initQuickStart() {
+    const buttons = document.querySelectorAll('[data-quickstart-tab]');
+    const badgeEl = document.getElementById('qs-badge');
+    const titleEl = document.getElementById('qs-title');
+    const descEl = document.getElementById('qs-desc');
+    const bulletsEl = document.getElementById('qs-bullets');
+    const linkEl = document.getElementById('qs-link');
+    const fileEl = document.getElementById('qs-filename');
+    const codeEl = document.getElementById('qs-code');
+    if (!buttons.length || !titleEl) return;
+
+    function render(key) {
+      const data = QUICKSTART_PATHS[key];
+      if (!data) return;
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-quickstart-tab') === key)));
+      if (badgeEl) badgeEl.textContent = data.badge;
+      titleEl.textContent = data.title;
+      if (descEl) descEl.textContent = data.desc;
+      if (bulletsEl) {
+        bulletsEl.innerHTML = data.bullets
+          .map((item) => `<li><span class="check-mark" aria-hidden="true">✓</span><span>${escapeHtml(item)}</span></li>`)
+          .join('');
+      }
+      if (linkEl) {
+        linkEl.textContent = data.linkText;
+        linkEl.setAttribute('href', data.linkHref);
+      }
+      if (fileEl) fileEl.textContent = data.filename;
+      if (codeEl) codeEl.textContent = data.code;
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => render(btn.getAttribute('data-quickstart-tab')));
+    });
+
+    render('new');
+  }
+
   /* ========================================================================
      8. Releases Page: Upgrade Path Switcher & Filterable Changelog Timeline
      ======================================================================== */
   const UPGRADE_PATHS = {
+    'v12-to-v13': {
+      badge: 'Zero breaking changes',
+      title: 'Upgrading from v1.2.x to v1.3.0',
+      desc: 'Fixes real-world custom path, custom namespace, symlink, table ownership, and health check issues uncovered in FAJR Learning. Existing default App\\Modules apps continue working unchanged.',
+      bullets: [
+        'Optionally add table_ownership => [] to config/modulate.php for explicit DB::table() ownership checks.',
+        'Run modulate:check --use-ast -v to confirm normalized root, namespace, and matched file counts.',
+        'Missing custom paths and zero-match namespaces now fail loudly instead of silently passing.',
+      ],
+      filename: 'Upgrade to v1.3.0',
+      code: `composer update hussiensulyman/modulate
+php artisan modulate:check --use-ast -v
+php artisan modulate:health`,
+    },
     'v11-to-v12': {
       badge: 'Zero breaking changes',
       title: 'Upgrading from v1.1.x to v1.2.x',
@@ -1807,7 +2007,7 @@ php artisan modulate:graph --format=mermaid`,
       bullets: [
         'No config key renames or removals were introduced in config/modulate.php.',
         'Update your Composer constraint to hussiensulyman/modulate:^1.0.',
-        'Verify your CI GitHub Action pin uses @v1.2.1 and run your test suite.',
+        'Verify your CI GitHub Action pin uses @v1.3.0 and run your test suite.',
       ],
       filename: 'Upgrade to v1.0.0',
       code: `composer require hussiensulyman/modulate:^1.0
@@ -1846,14 +2046,27 @@ php artisan modulate:check`,
       btn.addEventListener('click', () => render(btn.getAttribute('data-upgrade-path')));
     });
 
-    render('v11-to-v12');
+    render('v12-to-v13');
   }
 
   const RELEASES_DATA = [
     {
+      version: 'v1.3.0',
+      date: '2026-12-25',
+      badge: { label: 'Latest', cls: 'tag-emerald' },
+      entries: [
+        { type: 'feat', text: 'Added centralized ModuleContext and ModuleReference resolver with realpath, .., Windows separator, and symlink normalization.' },
+        { type: 'feat', text: 'Added TableOwnershipResolver and table_ownership config combining explicit config, model $table declarations, naming conventions, and non-blocking prefix warnings.' },
+        { type: 'feat', text: 'Added verbose -v scan diagnostics plus loud failures on missing custom paths and zero-match module namespaces in modulate:check.' },
+        { type: 'fix', text: 'Regex, AST, graph (ASCII/DOT/HTML/Mermaid), init, list, move, rename, delete, and provider auto-discovery now honor custom path, namespace, and contracts_folder.' },
+        { type: 'fix', text: 'HealthCommand now uses a lazy scoped PSR-4 autoloader and never executes Blade templates or unrelated module PHP files.' },
+        { type: 'docs', text: 'Added the interactive Start in 2 Minutes onboarding switcher on docs/index.html and documented all 8 FAJR Learning audit fixes on docs/audit.html.' },
+      ],
+    },
+    {
       version: 'v1.2.1',
       date: '2026-12-08',
-      badge: { label: 'Latest', cls: 'tag-emerald' },
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
         { type: 'chore', text: 'Enriched composer.json and extensions/vscode-modulate/package.json metadata for Packagist and VS Code Marketplace indexing.' },
         { type: 'docs', text: 'Added PHPStan level 6 static analysis, Laravel Pint code formatting, and a dedicated Code Quality job to GitHub Actions alongside Actions v6.' },
@@ -2014,6 +2227,7 @@ php artisan modulate:check`,
     initRoadmapFilter();
     initAuditReport();
     initPrChecklist();
+    initQuickStart();
     initUpgradeGuide();
     initReleasesExplorer();
   });
