@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modulate\Support;
 
-use PhpParser\Error;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
@@ -13,8 +12,6 @@ use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
-use PhpParser\NodeTraverser;
-use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 use Symfony\Component\Finder\Finder;
 
@@ -55,9 +52,12 @@ class AstViolationScanner
 
     private string $currentSource = '';
 
-    public function __construct(?ModuleContext $context = null)
+    private ?PhpFileParser $fileParser;
+
+    public function __construct(?ModuleContext $context = null, ?PhpFileParser $fileParser = null)
     {
         $this->context = $context ?? ModuleContext::fromConfig();
+        $this->fileParser = $fileParser;
     }
 
     /**
@@ -85,7 +85,7 @@ class AstViolationScanner
 
         $moduleNames = $context->discoverModules();
         $tableOwnership = new TableOwnershipResolver($context, $moduleNames);
-        $parser = (new ParserFactory)->createForHostVersion();
+        $fileParser = $this->fileParser ?? new PhpFileParser;
         $finder = new NodeFinder;
 
         $excludeDirs = $context->excludePaths();
@@ -108,32 +108,19 @@ class AstViolationScanner
             $module = $context->moduleFromPath($path) ?? '';
             $this->filesScanned++;
 
-            try {
-                $ast = $parser->parse($content);
-            } catch (Error $error) {
-                $this->recordFailure($path, sprintf('Parse error on line %d: %s', $error->getStartLine(), $error->getMessage()));
-
-                continue;
-            } catch (\Throwable $error) {
-                $this->recordFailure($path, sprintf('Parse failed: %s', $error->getMessage()));
+            $parsed = $fileParser->parse($path, $content);
+            if ($parsed['error'] !== null) {
+                $this->recordFailure($path, $parsed['error']);
 
                 continue;
             }
 
-            if (! is_array($ast)) {
+            if (! is_array($parsed['ast'])) {
                 continue;
             }
 
             $this->parsedFiles++;
-
-            try {
-                $traverser = new NodeTraverser(new NameResolver);
-                $resolvedAst = $traverser->traverse($ast);
-            } catch (\Throwable $error) {
-                $this->recordFailure($path, sprintf('Name resolution failed: %s', $error->getMessage()));
-
-                continue;
-            }
+            $resolvedAst = $parsed['ast'];
 
             if ($this->fileMatchesNamespace($finder, $resolvedAst, $context)) {
                 $this->matchedNamespaceFiles++;

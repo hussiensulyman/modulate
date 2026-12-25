@@ -11,6 +11,10 @@ class ViolationScanner
 {
     private readonly ModuleContext $context;
 
+    private readonly ?PhpFileParser $fileParser;
+
+    private ?PhpFileParser $activeFileParser = null;
+
     /**
      * @var array{
      *   root: string,
@@ -38,9 +42,10 @@ class ViolationScanner
         'heuristic_warnings' => [],
     ];
 
-    public function __construct(?ModuleContext $context = null)
+    public function __construct(?ModuleContext $context = null, ?PhpFileParser $fileParser = null)
     {
         $this->context = $context ?? ModuleContext::fromConfig();
+        $this->fileParser = $fileParser;
     }
 
     /**
@@ -73,32 +78,43 @@ class ViolationScanner
             return [];
         }
 
-        $patterns = $this->resolvePatterns($configuration);
+        $defaultPatterns = $this->defaultPatterns();
         $hasCustomRegexPatterns = is_array($configuration);
+        $customPatterns = $hasCustomRegexPatterns ? $this->resolvePatterns($configuration) : [];
         $usingAst = $this->useAst();
 
-        if ($usingAst && ! $hasCustomRegexPatterns) {
-            $astViolations = $this->scanWithAst($modulesRoot, $patterns);
+        if ($usingAst) {
+            $this->activeFileParser = $this->fileParser ?? new PhpFileParser;
+            $astViolations = $this->scanWithAst($modulesRoot, $defaultPatterns);
             if ($astViolations !== null) {
-                $graph = DependencyGraph::build($this->context, true);
+                $customViolations = $hasCustomRegexPatterns
+                    ? $this->scanWithRegex($modulesRoot, $customPatterns, [], true)
+                    : [];
+                $graph = DependencyGraph::build($this->context, true, $this->activeFileParser);
+                $this->activeFileParser = null;
 
-                return array_merge(
+                return $this->deduplicateViolations(array_merge(
                     $astViolations,
+                    $customViolations,
                     $this->findMissingBindings($modulesRoot),
                     $this->findCircularDependencies($graph),
                     $this->findDisallowedDependencies($graph)
-                );
+                ));
             }
+            $this->activeFileParser = null;
         }
 
+        $regexPatterns = $hasCustomRegexPatterns
+            ? array_merge($defaultPatterns, $customPatterns)
+            : $defaultPatterns;
         $graph = DependencyGraph::build($this->context, false);
 
-        return array_merge(
-            $this->scanWithRegex($modulesRoot, $patterns),
+        return $this->deduplicateViolations(array_merge(
+            $this->scanWithRegex($modulesRoot, $regexPatterns),
             $this->findMissingBindings($modulesRoot),
             $this->findCircularDependencies($graph),
             $this->findDisallowedDependencies($graph)
-        );
+        ));
     }
 
     /**
@@ -171,7 +187,7 @@ class ViolationScanner
 
     protected function createAstScanner(): AstViolationScanner
     {
-        return new AstViolationScanner($this->context);
+        return new AstViolationScanner($this->context, $this->activeFileParser);
     }
 
     /**
@@ -260,24 +276,21 @@ class ViolationScanner
                     }
 
                     if ($definition['type'] === 'cross_module_import') {
-                        $illegalTargets = $this->illegalImportTargets($module, $text);
-                        if ($illegalTargets === []) {
+                        $illegalRefs = $this->illegalImportReferences($module, $text);
+                        if ($illegalRefs === []) {
                             continue;
                         }
 
-                        foreach ($illegalTargets as $targetFqcn) {
+                        foreach ($illegalRefs as $reference) {
+                            [$violationType, $violationMessage] = $this->classifyIllegalReference($reference);
                             $violations[] = [
-                                'type' => 'cross_module_import',
+                                'type' => $violationType,
                                 'file' => $path,
                                 'line' => $line,
                                 'column' => $column,
-                                'target' => $targetFqcn,
-                                'message' => sprintf(
-                                    'Cross-module import detected outside %s: %s.',
-                                    $this->context->contractsFolder(),
-                                    $targetFqcn
-                                ),
-                                'fix' => $this->fixHintForType('cross_module_import'),
+                                'target' => $reference->className,
+                                'message' => $violationMessage,
+                                'fix' => $this->fixHintForType($violationType),
                             ];
                         }
 
@@ -445,12 +458,12 @@ class ViolationScanner
     }
 
     /**
-     * Extract illegal cross-module FQCNs from a matched `use` statement using the
-     * single shared legality predicate on ModuleContext.
+     * Extract illegal cross-module ModuleReferences from a matched `use` statement
+     * using the single shared legality predicate on ModuleContext.
      *
-     * @return array<int, string>
+     * @return array<int, ModuleReference>
      */
-    private function illegalImportTargets(string $currentModule, string $match): array
+    private function illegalImportReferences(string $currentModule, string $match): array
     {
         if (! preg_match('/^\s*use\s+([^;]+);/m', $match, $parts)) {
             return [];
@@ -478,11 +491,11 @@ class ViolationScanner
                 $fqcn = ltrim($prefix.$classPart, '\\');
                 $reference = $this->context->moduleReference($fqcn, $currentModule);
                 if ($reference !== null && ! $this->context->isLegalCrossModuleReference($reference)) {
-                    $illegal[] = $reference->className;
+                    $illegal[$reference->className] = $reference;
                 }
             }
 
-            return array_values(array_unique($illegal));
+            return array_values($illegal);
         }
 
         $classPart = trim(explode(' as ', (string) preg_replace('/\s+as\s+/i', ' as ', $importBody), 2)[0]);
@@ -493,10 +506,58 @@ class ViolationScanner
         }
 
         if (! $this->context->isLegalCrossModuleReference($reference)) {
-            return [$reference->className];
+            return [$reference];
         }
 
         return [];
+    }
+
+    /**
+     * Map an illegal ModuleReference to the exact same rule ID and message format
+     * emitted by AstViolationScanner.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function classifyIllegalReference(ModuleReference $reference): array
+    {
+        if ($reference->isModel()) {
+            return [
+                'direct_model_import',
+                sprintf('Direct model import detected from module %s: %s.', $reference->module, $reference->className),
+            ];
+        }
+
+        if ($reference->isService()) {
+            return [
+                'direct_service_import',
+                sprintf('Direct service import detected from module %s: %s.', $reference->module, $reference->className),
+            ];
+        }
+
+        return [
+            'cross_module_import',
+            sprintf('Cross-module import detected outside %s: %s.', $this->context->contractsFolder(), $reference->className),
+        ];
+    }
+
+    /**
+     * @param  array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>  $violations
+     * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
+     */
+    private function deduplicateViolations(array $violations): array
+    {
+        $unique = [];
+
+        foreach ($violations as $violation) {
+            $key = sprintf('%s|%s|%d|%s', $violation['type'], $violation['file'], $violation['line'], $violation['target']);
+            if (isset($unique[$key])) {
+                continue;
+            }
+
+            $unique[$key] = $violation;
+        }
+
+        return array_values($unique);
     }
 
     private function targetForRegexMatch(string $type, string $match): string
@@ -643,14 +704,15 @@ class ViolationScanner
 
             $contractFinder = (new Finder)
                 ->files()
-                ->name('*Interface.php')
+                ->name('*.php')
+                ->notName('*.blade.php')
                 ->in($contractsDir)
                 ->sortByName();
 
             foreach ($contractFinder as $contractFile) {
                 $contractContent = $contractFile->getContents();
 
-                if (! preg_match('/interface\s+([A-Za-z0-9_]+Interface)\b/', $contractContent, $interfaceMatch)) {
+                if (! preg_match('/\binterface\s+([A-Za-z0-9_]+)\b/', $contractContent, $interfaceMatch)) {
                     continue;
                 }
 

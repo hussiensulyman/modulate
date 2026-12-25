@@ -77,7 +77,7 @@ class AstViolationScannerTest extends TestCase
         $violations = $scanner->scan();
         $types = array_column($violations, 'type');
 
-        $this->assertContains('cross_module_import', $types);
+        $this->assertContains('direct_service_import', $types);
     }
 
     private function seedAstOnlyViolationFixtures(): void

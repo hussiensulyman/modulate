@@ -41,7 +41,7 @@ class ViolationScannerTest extends TestCase
 
         config()->set('modulate.use_ast', false);
         $regexTypes = array_column((new ViolationScanner)->scan(), 'type');
-        $this->assertContains('cross_module_import', $regexTypes);
+        $this->assertContains('direct_service_import', $regexTypes);
         $this->assertContains('facade_bypass', $regexTypes);
         $this->assertContains('missing_binding', $regexTypes);
     }
@@ -197,7 +197,7 @@ PHP
             config()->set('modulate.use_ast', false);
             $regexViolations = (new ViolationScanner)->scan();
             $this->assertCount(1, $regexViolations);
-            $this->assertSame('cross_module_import', $regexViolations[0]['type']);
+            $this->assertSame('direct_model_import', $regexViolations[0]['type']);
 
             config()->set('modulate.use_ast', true);
             $astViolations = (new ViolationScanner)->scan();
@@ -262,6 +262,49 @@ PHP
                 'App\\Modules\\Shared\\Services\\HelperService',
             ], $targets, sprintf('Unexpected targets with use_ast=%s', $useAst ? 'true' : 'false'));
         }
+    }
+
+    public function test_regex_and_ast_emit_identical_rule_ids_for_import_violations(): void
+    {
+        config()->set('modulate.check_violations', true);
+
+        $this->files->ensureDirectoryExists(app_path('Modules/Billing/Models'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Billing/Services'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Billing/Support'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Course/Services'));
+
+        $this->files->put(
+            app_path('Modules/Course/Services/EnrollmentService.php'),
+            <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Course\Services;
+
+use App\Modules\Billing\Models\Invoice;
+use App\Modules\Billing\Services\InvoiceService;
+use App\Modules\Billing\Support\PriceHelper;
+
+class EnrollmentService {}
+PHP
+        );
+
+        config()->set('modulate.use_ast', false);
+        $regexTypes = array_column((new ViolationScanner)->scan(), 'type');
+        sort($regexTypes);
+
+        config()->set('modulate.use_ast', true);
+        $astTypes = array_column((new ViolationScanner)->scan(), 'type');
+        sort($astTypes);
+
+        $expected = [
+            'cross_module_import',
+            'direct_model_import',
+            'direct_service_import',
+        ];
+        $this->assertSame($expected, $regexTypes);
+        $this->assertSame($expected, $astTypes);
     }
 
     private function seedViolationFixtures(): void

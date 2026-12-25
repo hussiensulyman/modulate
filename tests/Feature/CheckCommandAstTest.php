@@ -158,6 +158,62 @@ class CheckCommandAstTest extends TestCase
         @unlink($marker);
     }
 
+    public function test_custom_regex_patterns_run_additively_alongside_ast_without_duplicates(): void
+    {
+        config()->set('modulate.use_ast', true);
+        config()->set('modulate.check_violations', [
+            'no_dd' => [
+                'pattern' => '/\bdd\s*\(/',
+                'message' => 'Avoid dd() in module code.',
+            ],
+        ]);
+
+        $this->files->ensureDirectoryExists(app_path('Modules/Course/Models'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Billing/Services'));
+
+        $this->files->put(app_path('Modules/Course/Models/Course.php'), "<?php\nnamespace App\\Modules\\Course\\Models;\nclass Course {}\n");
+        $this->files->put(
+            app_path('Modules/Billing/Services/BillingService.php'),
+            "<?php\nnamespace App\\Modules\\Billing\\Services;\nuse App\\Modules\\Course\\Models\\Course;\nclass BillingService { public function debug(): void { dd(Course::class); } }\n"
+        );
+
+        $exitCode = Artisan::call('modulate:check', ['--json' => true]);
+        $decoded = json_decode(trim(Artisan::output()), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(1, $exitCode);
+        $types = array_column($decoded['violations'], 'type');
+        $this->assertContains('no_dd', $types);
+        $this->assertContains('direct_model_import', $types);
+
+        $keys = array_map(
+            static fn (array $v): string => sprintf('%s|%s|%d|%s', $v['type'], $v['file'], $v['line'], $v['target']),
+            $decoded['violations']
+        );
+        $this->assertSame(count($keys), count(array_unique($keys)));
+    }
+
+    public function test_sarif_reports_direct_model_import_rule_id_in_both_modes(): void
+    {
+        config()->set('modulate.check_violations', true);
+        $this->files->ensureDirectoryExists(app_path('Modules/Course/Models'));
+        $this->files->ensureDirectoryExists(app_path('Modules/Billing/Services'));
+
+        $this->files->put(app_path('Modules/Course/Models/Course.php'), "<?php\nnamespace App\\Modules\\Course\\Models;\nclass Course {}\n");
+        $this->files->put(
+            app_path('Modules/Billing/Services/BillingService.php'),
+            "<?php\nnamespace App\\Modules\\Billing\\Services;\nuse App\\Modules\\Course\\Models\\Course;\nclass BillingService {}\n"
+        );
+
+        foreach ([false, true] as $useAst) {
+            config()->set('modulate.use_ast', $useAst);
+            $exitCode = Artisan::call('modulate:check', ['--format' => 'sarif']);
+            $sarif = json_decode(trim(Artisan::output()), true, 512, JSON_THROW_ON_ERROR);
+
+            $this->assertSame(1, $exitCode);
+            $this->assertSame('direct_model_import', $sarif['runs'][0]['results'][0]['ruleId']);
+        }
+    }
+
     private function seedAstOnlyViolationFixtures(): void
     {
         $this->files->ensureDirectoryExists(app_path('Modules/Course/Models'));

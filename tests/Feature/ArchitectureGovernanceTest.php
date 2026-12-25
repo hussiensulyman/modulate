@@ -263,6 +263,53 @@ PHP
         }
     }
 
+    public function test_contracts_without_interface_suffix_participate_in_cycles_graph_policy_and_bindings(): void
+    {
+        $alpha = app_path('Modules/Alpha');
+        $beta = app_path('Modules/Beta');
+
+        $this->files->ensureDirectoryExists($alpha.'/Contracts');
+        $this->files->ensureDirectoryExists($alpha.'/Services');
+        $this->files->ensureDirectoryExists($beta.'/Contracts');
+        $this->files->ensureDirectoryExists($beta.'/Services');
+
+        $this->files->put($alpha.'/Contracts/AlphaGateway.php', "<?php\nnamespace App\\Modules\\Alpha\\Contracts;\ninterface AlphaGateway {}\n");
+        $this->files->put($alpha.'/AlphaServiceProvider.php', "<?php\nnamespace App\\Modules\\Alpha;\nclass AlphaServiceProvider { public function register(): void { AlphaGateway::class; } }\n");
+        $this->files->put($alpha.'/Services/AlphaService.php', "<?php\nnamespace App\\Modules\\Alpha\\Services;\nuse App\\Modules\\Beta\\Contracts\\PaymentGateway;\nclass AlphaService {}\n");
+
+        $this->files->put($beta.'/Contracts/PaymentGateway.php', "<?php\nnamespace App\\Modules\\Beta\\Contracts;\ninterface PaymentGateway {}\n");
+        // Intentionally omit PaymentGateway binding to verify folder-based missing_binding detection.
+        $this->files->put($beta.'/BetaServiceProvider.php', "<?php\nnamespace App\\Modules\\Beta;\nclass BetaServiceProvider { public function register(): void {} }\n");
+        $this->files->put($beta.'/Services/BetaService.php', "<?php\nnamespace App\\Modules\\Beta\\Services;\nuse App\\Modules\\Alpha\\Contracts\\AlphaGateway;\nclass BetaService {}\n");
+        // Non-interface class under Contracts/ must not be flagged as missing_binding.
+        $this->files->put($beta.'/Contracts/PaymentResult.php', "<?php\nnamespace App\\Modules\\Beta\\Contracts;\nfinal readonly class PaymentResult {}\n");
+
+        config()->set('modulate.allowed_dependencies', ['Alpha' => []]);
+
+        foreach ([false, true] as $useAst) {
+            config()->set('modulate.use_ast', $useAst);
+            [$exit, $decoded] = $this->callJsonCommand('modulate:check');
+            $this->assertSame(1, $exit);
+
+            $types = array_column($decoded['violations'], 'type');
+            $this->assertContains('circular_dependency', $types, sprintf('Missing circular_dependency for use_ast=%s', $useAst ? 'true' : 'false'));
+            $this->assertContains('disallowed_dependency', $types);
+            $this->assertContains('missing_binding', $types);
+
+            $bindingTargets = array_column(
+                array_filter($decoded['violations'], static fn (array $v): bool => $v['type'] === 'missing_binding'),
+                'target'
+            );
+            $this->assertSame(['PaymentGateway'], $bindingTargets);
+        }
+
+        $this->artisan('modulate:graph')
+            ->expectsOutputToContain('PaymentGateway')
+            ->expectsOutputToContain('AlphaGateway')
+            ->expectsOutputToContain('Alpha -> Beta -> Alpha')
+            ->assertExitCode(0);
+    }
+
     private function seedCircularModules(): void
     {
         $alpha = app_path('Modules/Alpha');

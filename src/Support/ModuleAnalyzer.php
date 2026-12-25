@@ -13,16 +13,19 @@ class ModuleAnalyzer
 
     private ?DependencyGraph $graph;
 
-    public function __construct(?ModuleContext $context = null, ?DependencyGraph $graph = null)
+    private readonly ?PhpFileParser $fileParser;
+
+    public function __construct(?ModuleContext $context = null, ?DependencyGraph $graph = null, ?PhpFileParser $fileParser = null)
     {
         $this->context = $context ?? ModuleContext::fromConfig();
         $this->graph = $graph;
+        $this->fileParser = $fileParser;
     }
 
     public function dependencyGraph(): DependencyGraph
     {
         if ($this->graph === null) {
-            $this->graph = DependencyGraph::build($this->context);
+            $this->graph = DependencyGraph::build($this->context, null, $this->fileParser);
         }
 
         return $this->graph;
@@ -83,14 +86,17 @@ class ModuleAnalyzer
 
         $finder = (new Finder)
             ->files()
-            ->name('*Interface.php')
+            ->name('*.php')
+            ->notName('*.blade.php')
             ->in($contractsPath)
             ->sortByName();
 
         $contracts = [];
 
         foreach ($finder as $file) {
-            $contracts[] = $file->getBasename('.php');
+            if (preg_match('/\binterface\s+([A-Za-z0-9_]+)\b/', $file->getContents(), $match)) {
+                $contracts[] = $match[1];
+            }
         }
 
         return $contracts;
@@ -212,17 +218,23 @@ class ModuleAnalyzer
 
         $finder = (new Finder)
             ->files()
-            ->name('*Interface.php')
+            ->name('*.php')
+            ->notName('*.blade.php')
             ->in($contractsPath)
             ->sortByName();
 
         $contracts = [];
 
         foreach ($finder as $file) {
+            $content = $file->getContents();
+            if (! preg_match('/\binterface\s+([A-Za-z0-9_]+)\b/', $content, $interfaceMatch)) {
+                continue;
+            }
+
             $methods = [];
             preg_match_all(
                 '/public\s+function\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)\s*:\s*([^;{]+)\s*;/m',
-                $file->getContents(),
+                $content,
                 $methodMatches,
                 PREG_SET_ORDER
             );
@@ -238,7 +250,7 @@ class ModuleAnalyzer
                 $methods[] = preg_replace('/\s+/', ' ', $signature) ?? $signature;
             }
 
-            $contracts[$file->getBasename('.php')] = $methods;
+            $contracts[$interfaceMatch[1]] = $methods;
         }
 
         return $contracts;

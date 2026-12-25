@@ -10,9 +10,6 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
-use PhpParser\NodeTraverser;
-use PhpParser\NodeVisitor\NameResolver;
-use PhpParser\Parser;
 use PhpParser\ParserFactory;
 use PhpToken;
 use Symfony\Component\Finder\Finder;
@@ -31,7 +28,7 @@ class DependencyGraph
         private readonly array $eventEdges,
     ) {}
 
-    public static function build(ModuleContext $context, ?bool $useAst = null): self
+    public static function build(ModuleContext $context, ?bool $useAst = null, ?PhpFileParser $fileParser = null): self
     {
         $shouldUseAst = $useAst ?? (bool) config('modulate.use_ast', true);
         $canUseAst = $shouldUseAst && class_exists(ParserFactory::class);
@@ -45,7 +42,7 @@ class DependencyGraph
 
         $contractsFolder = str_replace('\\', '/', $context->contractsFolder());
         $excludeDirs = $context->excludePaths();
-        $parser = $canUseAst ? (new ParserFactory)->createForHostVersion() : null;
+        $parser = $canUseAst ? ($fileParser ?? new PhpFileParser) : null;
         $nodeFinder = $canUseAst ? new NodeFinder : null;
 
         foreach ($context->discoverModules() as $module) {
@@ -216,7 +213,7 @@ class DependencyGraph
      * }|null
      */
     private static function extractWithAst(
-        Parser $parser,
+        PhpFileParser $parser,
         NodeFinder $finder,
         ModuleContext $context,
         string $module,
@@ -224,17 +221,12 @@ class DependencyGraph
         string $content,
         bool $isContractFile,
     ): ?array {
-        try {
-            $ast = $parser->parse($content);
-            if (! is_array($ast)) {
-                return null;
-            }
-
-            $traverser = new NodeTraverser(new NameResolver);
-            $resolvedAst = $traverser->traverse($ast);
-        } catch (\Throwable) {
+        $parsed = $parser->parse($filePath, $content);
+        if (! is_array($parsed['ast'])) {
             return null;
         }
+
+        $resolvedAst = $parsed['ast'];
 
         $contracts = [];
         $fires = [];
@@ -361,14 +353,9 @@ class DependencyGraph
                     continue;
                 }
 
-                $shortName = $reference->shortName();
-                if (! str_ends_with($shortName, 'Interface')) {
-                    continue;
-                }
-
                 $contracts[] = [
                     'target' => $reference->module,
-                    'contract' => $shortName,
+                    'contract' => $reference->shortName(),
                     'line' => self::lineForOffset($stripped, $entry['offset']),
                     'column' => self::columnForOffset($stripped, $entry['offset']),
                 ];
@@ -383,14 +370,9 @@ class DependencyGraph
                         continue;
                     }
 
-                    $shortName = $reference->shortName();
-                    if (! str_ends_with($shortName, 'Interface')) {
-                        continue;
-                    }
-
                     $contracts[] = [
                         'target' => $reference->module,
-                        'contract' => $shortName,
+                        'contract' => $reference->shortName(),
                         'line' => self::lineForOffset($stripped, $offset),
                         'column' => self::columnForOffset($stripped, $offset),
                     ];
@@ -461,16 +443,11 @@ class DependencyGraph
             return null;
         }
 
-        $shortName = $reference->shortName();
-        if (! str_ends_with($shortName, 'Interface')) {
-            return null;
-        }
-
         $pos = $node->getStartFilePos();
 
         return [
             'target' => $reference->module,
-            'contract' => $shortName,
+            'contract' => $reference->shortName(),
             'line' => max(1, $node->getStartLine()),
             'column' => $pos >= 0 ? self::columnForOffset($content, $pos) : 1,
         ];
