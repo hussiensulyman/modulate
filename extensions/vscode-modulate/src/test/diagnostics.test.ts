@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
-import { formatViolationMessage, parseCheckOutput, resolveViolationFilePath } from '../diagnostics';
+import { formatViolationMessage, parseCheckOutput, resolveViolationFilePath, shouldIgnoreSavedPath } from '../diagnostics';
 
 test('parseCheckOutput maps violations from JSON object payload', () => {
   const payload = JSON.stringify({
@@ -47,4 +47,30 @@ test('resolveViolationFilePath resolves relative paths against workspace root', 
   const resolved = resolveViolationFilePath('app/Modules/Course/Models/Course.php', workspaceRoot);
 
   assert.equal(resolved, path.normalize(path.join(workspaceRoot, 'app/Modules/Course/Models/Course.php')));
+});
+
+test('parseCheckOutput maps heuristic warnings with warning severity', () => {
+  const payload = JSON.stringify({
+    violations: [],
+    warnings: [
+      {
+        file: 'app/Modules/Billing/Services/BillingService.php',
+        line: 12,
+        message: 'Possible cross-module DB query against table "course_items".',
+      },
+    ],
+  });
+
+  const findings = parseCheckOutput(payload);
+
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0]?.severity, 'warning');
+  assert.equal(findings[0]?.type, 'heuristic_warning');
+});
+
+test('shouldIgnoreSavedPath skips excluded non-production and blade files', () => {
+  assert.equal(shouldIgnoreSavedPath('/app/Modules/Course/Tests/Unit/CourseTest.php'), true);
+  assert.equal(shouldIgnoreSavedPath('/app/Modules/Course/Migrations/2026_01_01_create_courses.php'), true);
+  assert.equal(shouldIgnoreSavedPath('/app/Modules/Course/Resources/views/index.blade.php'), true);
+  assert.equal(shouldIgnoreSavedPath('/app/Modules/Course/Services/CourseService.php'), false);
 });

@@ -49,8 +49,8 @@ class MakeCommand extends Command
     public function handle(): int
     {
         $moduleName = $this->moduleName((string) $this->argument('name'));
-        if ($moduleName === '') {
-            $this->components->error('Module name cannot be empty.');
+        if (($error = $this->validateIdentifier($moduleName, 'Module name')) !== null) {
+            $this->components->error($error);
 
             return self::FAILURE;
         }

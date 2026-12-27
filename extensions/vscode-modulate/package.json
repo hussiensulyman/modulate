@@ -2,7 +2,7 @@
   "name": "vscode-modulate",
   "displayName": "Modulate",
   "description": "Inline Modulate architecture violations for Laravel modules.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "hussiensulyman",
   "license": "MIT",
   "homepage": "https://hussiensulyman.github.io/modulate/",
@@ -57,8 +57,14 @@
         },
         "modulate.useAst": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "description": "Append --use-ast when running Modulate checks for deep AST static analysis."
+        },
+        "modulate.debounceMs": {
+          "type": "number",
+          "default": 400,
+          "minimum": 0,
+          "description": "Debounce delay (ms) before re-running modulate:check after saving a PHP file."
         },
         "modulate.timeoutMs": {
           "type": "number",

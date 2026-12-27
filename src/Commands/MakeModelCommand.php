@@ -15,7 +15,8 @@ class MakeModelCommand extends Command
     protected $signature = 'modulate:make-model
         {module : Existing module name}
         {name : Model class name}
-        {--m|migration : Also generate a module-scoped migration}';
+        {--m|migration : Also generate a module-scoped migration}
+        {--f|force : Overwrite existing file}';
 
     protected $description = 'Generate an Eloquent model inside an existing module.';
 
@@ -23,6 +24,11 @@ class MakeModelCommand extends Command
     {
         $module = $this->moduleName((string) $this->argument('module'));
         $className = $this->moduleName((string) $this->argument('name'));
+        if (($error = $this->validateIdentifier($className, 'Model name')) !== null) {
+            $this->components->error($error);
+
+            return self::FAILURE;
+        }
 
         $modulePath = $this->moduleBasePath($module);
         if (! is_dir($modulePath)) {
@@ -31,11 +37,12 @@ class MakeModelCommand extends Command
             return self::FAILURE;
         }
 
-        $this->writeFromStub(
-            'make/model.stub',
-            $modulePath.'/Models/'.$className.'.php',
-            $this->baseReplacements($module, $className)
-        );
+        $target = $modulePath.'/Models/'.$className.'.php';
+        if (! $this->ensureWritableTarget($target, (bool) $this->option('force'))) {
+            return self::FAILURE;
+        }
+
+        $this->writeFromStub('make/model.stub', $target, $this->baseReplacements($module, $className));
 
         $this->components->info(sprintf('Model [%s] generated in module [%s].', $className, $module));
 

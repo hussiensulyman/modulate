@@ -1,0 +1,27 @@
+name: Package Compatibility Note
+description: Add or update a Laravel package compatibility entry for modulate:doctor
+title: "[Compatibility]: vendor/package"
+labels: ["documentation"]
+body:
+  - type: input
+    id: package
+    attributes:
+      label: Composer package name
+      placeholder: "vendor/package"
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: Status
+      options:
+        - compatible
+        - needs-setup
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes & setup steps
+    validations:
+      required: true

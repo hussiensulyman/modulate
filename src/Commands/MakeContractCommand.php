@@ -13,7 +13,8 @@ class MakeContractCommand extends Command
 
     protected $signature = 'modulate:make-contract
         {module : Existing module name}
-        {name : Contract base name}';
+        {name : Contract base name}
+        {--f|force : Overwrite existing file}';
 
     protected $description = 'Generate a contract interface in an existing module.';
 
@@ -21,6 +22,11 @@ class MakeContractCommand extends Command
     {
         $module = $this->moduleName((string) $this->argument('module'));
         $name = $this->moduleName((string) $this->argument('name'));
+        if (($error = $this->validateIdentifier($name, 'Contract name')) !== null) {
+            $this->components->error($error);
+
+            return self::FAILURE;
+        }
 
         $modulePath = $this->moduleBasePath($module);
         if (! is_dir($modulePath)) {
@@ -30,12 +36,12 @@ class MakeContractCommand extends Command
         }
 
         $contractClass = str_ends_with($name, 'Interface') ? $name : $name.'Interface';
+        $target = $modulePath.'/'.$this->contractsFolder().'/'.$contractClass.'.php';
+        if (! $this->ensureWritableTarget($target, (bool) $this->option('force'))) {
+            return self::FAILURE;
+        }
 
-        $this->writeFromStub(
-            'make/contract.stub',
-            $modulePath.'/'.$this->contractsFolder().'/'.$contractClass.'.php',
-            $this->baseReplacements($module, $contractClass)
-        );
+        $this->writeFromStub('make/contract.stub', $target, $this->baseReplacements($module, $contractClass));
 
         $this->components->info(sprintf('Contract [%s] generated in module [%s].', $contractClass, $module));
 

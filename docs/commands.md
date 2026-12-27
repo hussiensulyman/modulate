@@ -32,6 +32,26 @@ php artisan modulate:publish-stubs --force
 
 ---
 
+### `modulate:cache`
+
+Compiles discovered module service providers into `bootstrap/cache/modulate.php` (configurable via `modulate.cache_path`) to eliminate per-request filesystem scanning in production. Automatically hooked into `php artisan optimize` on Laravel 11+.
+
+```bash
+php artisan modulate:cache
+```
+
+---
+
+### `modulate:clear`
+
+Removes the compiled module service provider manifest file. Automatically hooked into `php artisan optimize:clear` on Laravel 11+.
+
+```bash
+php artisan modulate:clear
+```
+
+---
+
 ### `modulate:init`
 
 Cleans up Laravel's default boilerplate and bootstraps the modular structure. Run once on a fresh Laravel project.
@@ -297,6 +317,7 @@ Verifies each module's provider, contract bindings, routes, migrations, and test
 
 ```bash
 php artisan modulate:health
+php artisan modulate:health --no-resolve  # verify container bindings exist without calling make()
 php artisan modulate:health --json
 ```
 
@@ -334,11 +355,14 @@ php artisan modulate:lint --ci                   # CI mode with GitHub Actions :
 
 | Option | Effect |
 |---|---|
-| `--use-ast` | Enable AST scanning via `nikic/php-parser` (overrides `config('modulate.use_ast')`) |
+| `--use-ast` | Enable AST scanning via `nikic/php-parser` (default: `true`) |
+| `--no-ast` | Disable AST scanning and force regex fallback mode |
 | `--json` | Shorthand for `--format=json`: output `{"violations":[...]}` with `file`, `line`, `column`, `type`, `message`, and `fix` fields |
-| `--format=` | Output format: `table` (default), `json`, or `sarif` (SARIF 2.1.0) |
+| `--format=` | Output format: `table` (default), `json`, or `sarif` (SARIF 2.1.0 with `partialFingerprints` and valid JSON error notifications) |
 | `--ci` | CI-friendly mode that emits GitHub Actions `::error` workflow annotations alongside the table |
 | `--generate-baseline` | Write current violations into `modulate-baseline.json` (or `--baseline=` path) so gradual legacy migrations block only new violations |
+| `--prune-baseline` | Remove stale entries from the baseline file that no longer match any violation |
+| `--fail-on-stale-baseline` | Exit non-zero if the baseline file contains stale entries |
 | `--baseline=` | Custom path to a baseline JSON file (auto-loads `modulate-baseline.json` if present) |
 | `--no-baseline` | Ignore any existing baseline file for the current run |
 
@@ -380,6 +404,7 @@ php artisan modulate:doctor --installed=laravel/sanctum --installed=laravel/bree
 |---|---|
 | `--compatibility=` | Custom path to a compatibility markdown file (defaults to project `docs/compatibility.md`, falling back to Modulate's bundled copy) |
 | `--installed=*` | Override detected Composer packages with one or more explicit package names |
+| `--all` | Scan all transitive Composer packages instead of direct `composer.json` `require` dependencies |
 | `--strict` | Fail with exit code `1` when unknown packages are detected (by default, `needs-setup` exits `1` and `unknown` warns) |
 | `--json` | Emit machine-readable JSON results for CI pipelines with matching exit code |
 

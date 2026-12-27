@@ -7,6 +7,7 @@ export interface Violation {
   column: number;
   message: string;
   fix?: string;
+  severity?: 'error' | 'warning';
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -24,9 +25,10 @@ export function parseCheckOutput(rawOutput: string): Violation[] {
     try {
       const parsed = JSON.parse(candidate) as unknown;
       const violations = extractViolations(parsed);
+      const warnings = extractWarnings(parsed);
 
-      if (violations.length > 0 || payloadContainsViolationKey(parsed)) {
-        return violations;
+      if (violations.length > 0 || warnings.length > 0 || payloadContainsViolationKey(parsed)) {
+        return [...violations, ...warnings];
       }
     } catch {
       // Ignore parse failure and continue trying fallback candidates.
@@ -34,6 +36,16 @@ export function parseCheckOutput(rawOutput: string): Violation[] {
   }
 
   return [];
+}
+
+export function shouldIgnoreSavedPath(filePath: string): boolean {
+  const normalized = filePath.replace(/\\/g, '/').toLowerCase();
+
+  if (normalized.endsWith('.blade.php')) {
+    return true;
+  }
+
+  return /\/(vendor|node_modules|storage|bootstrap\/cache|tests|migrations|resources)\//.test(normalized);
 }
 
 export function formatViolationMessage(violation: Violation): string {
@@ -79,14 +91,24 @@ function extractViolations(payload: unknown): Violation[] {
     }
 
     return candidate
-      .map((value) => normalizeViolation(value))
+      .map((value) => normalizeViolation(value, 'error'))
       .filter((value): value is Violation => value !== null);
   }
 
   return [];
 }
 
-function normalizeViolation(value: unknown): Violation | null {
+function extractWarnings(payload: unknown): Violation[] {
+  if (!isRecord(payload) || !Array.isArray(payload.warnings)) {
+    return [];
+  }
+
+  return payload.warnings
+    .map((value) => normalizeViolation(value, 'warning'))
+    .filter((value): value is Violation => value !== null);
+}
+
+function normalizeViolation(value: unknown, severity: 'error' | 'warning'): Violation | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -97,7 +119,8 @@ function normalizeViolation(value: unknown): Violation | null {
     return null;
   }
 
-  const type = asString(value.type) ?? 'violation';
+  const fallbackType = severity === 'warning' ? 'heuristic_warning' : 'violation';
+  const type = asString(value.type) ?? fallbackType;
   const message = asString(value.message) ?? 'Architecture violation detected.';
   const fix = asString(value.fix) ?? asString(value.suggestion) ?? asString(value.recommendation) ?? undefined;
 
@@ -108,6 +131,7 @@ function normalizeViolation(value: unknown): Violation | null {
     column: toPositiveInt(value.column, 1),
     message,
     fix,
+    severity,
   };
 }
 
@@ -116,7 +140,7 @@ function payloadContainsViolationKey(payload: unknown): boolean {
     return false;
   }
 
-  if ('violations' in payload) {
+  if ('violations' in payload || 'warnings' in payload) {
     return true;
   }
 

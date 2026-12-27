@@ -15,7 +15,8 @@ class MakeControllerCommand extends Command
         {module : Existing module name}
         {name : Controller class name}
         {--api : Generate an API controller}
-        {--web : Generate a Web controller}';
+        {--web : Generate a Web controller}
+        {--f|force : Overwrite existing file}';
 
     protected $description = 'Generate a controller inside an existing module.';
 
@@ -23,6 +24,11 @@ class MakeControllerCommand extends Command
     {
         $module = $this->moduleName((string) $this->argument('module'));
         $rawName = $this->moduleName((string) $this->argument('name'));
+        if (($error = $this->validateIdentifier($rawName, 'Controller name')) !== null) {
+            $this->components->error($error);
+
+            return self::FAILURE;
+        }
 
         $modulePath = $this->moduleBasePath($module);
         if (! is_dir($modulePath)) {
@@ -52,6 +58,10 @@ class MakeControllerCommand extends Command
             $target = $modulePath.'/Controllers/'.$subDir.'/'.$className.'.php';
             $stub = $isApi ? 'make/controller-api.stub' : 'make/controller-web.stub';
             $replacements = $this->baseReplacements($module, $className);
+        }
+
+        if (! $this->ensureWritableTarget($target, (bool) $this->option('force'))) {
+            return self::FAILURE;
         }
 
         $this->writeFromStub($stub, $target, $replacements);

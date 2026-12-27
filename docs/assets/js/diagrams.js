@@ -490,6 +490,22 @@
      ======================================================================== */
   const COMMANDS_DATA = [
     {
+      name: 'modulate:cache',
+      category: 'setup',
+      signature: 'php artisan modulate:cache',
+      summary: 'Compiles discovered module service providers into bootstrap/cache/modulate.php to eliminate per-request filesystem scanning.',
+      flags: [],
+      output: `INFO  Cached 12 module provider(s) to [bootstrap/cache/modulate.php].`,
+    },
+    {
+      name: 'modulate:clear',
+      category: 'setup',
+      signature: 'php artisan modulate:clear',
+      summary: 'Removes the compiled module service provider manifest file.',
+      flags: [],
+      output: `INFO  Cleared module provider cache [bootstrap/cache/modulate.php].`,
+    },
+    {
       name: 'modulate:install',
       category: 'setup',
       signature: 'php artisan modulate:install [--force|-f]',
@@ -1040,7 +1056,7 @@ php artisan modulate:check --use-ast`,
       ],
       filename: '.github/workflows/modulate.yml',
       code: `- name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.6
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
   with:
     working-directory: ./
     fail-on-violations: 'true'`,
@@ -2048,6 +2064,21 @@ php artisan modulate:graph --format=mermaid`,
      8. Releases Page: Upgrade Path Switcher & Filterable Changelog Timeline
      ======================================================================== */
   const UPGRADE_PATHS = {
+    'v13-to-v14': {
+      badge: 'Zero breaking changes',
+      title: 'Upgrading from v1.3.x to v1.4.0',
+      desc: 'Adds Laravel 13 & PHP 8.5/8.6 support, compiled provider caching (modulate:cache), single-pass streaming AST analysis, modern Laravel event tracking, and hardened DX.',
+      bullets: [
+        'Run php artisan modulate:cache in production (automatic on Laravel 11+ optimize) and modulate:clear to reset.',
+        'Re-run modulate:check; newly detected auth()/Config::/table-alias/implicit-table violations can be baselined or pruned with --prune-baseline.',
+        'modulate:doctor defaults to direct composer.json require packages (pass --all for transitive vendor deps).',
+      ],
+      filename: 'Upgrade to v1.4.0',
+      code: `composer update hussiensulyman/modulate
+php artisan modulate:cache
+php artisan modulate:check --prune-baseline
+php artisan modulate:health --no-resolve`,
+    },
     'v12-to-v13': {
       badge: 'Zero breaking changes',
       title: 'Upgrading from v1.2.x to v1.3.0',
@@ -2084,7 +2115,7 @@ php artisan modulate:graph --format=mermaid`,
       bullets: [
         'No config key renames or removals were introduced in config/modulate.php.',
         'Update your Composer constraint to hussiensulyman/modulate:^1.0.',
-        'Verify your CI GitHub Action pin uses @v1.3.6 and run your test suite.',
+        'Verify your CI GitHub Action pin uses @v1.4.0 and run your test suite.',
       ],
       filename: 'Upgrade to v1.0.0',
       code: `composer require hussiensulyman/modulate:^1.0
@@ -2123,14 +2154,26 @@ php artisan modulate:check`,
       btn.addEventListener('click', () => render(btn.getAttribute('data-upgrade-path')));
     });
 
-    render('v12-to-v13');
+    render('v13-to-v14');
   }
 
   const RELEASES_DATA = [
     {
-      version: 'v1.3.6',
+      version: 'v1.4.0',
       date: '2026-12-27',
       badge: { label: 'Latest', cls: 'tag-emerald' },
+      entries: [
+        { type: 'feat', text: 'Added Laravel 13 (^13.0 / Testbench ^11 / Symfony Finder ^8 / Pest ^4) and PHP 8.5 / 8.6 support plus Windows CI, composer validate --strict, and actionlint.' },
+        { type: 'feat', text: 'Added modulate:cache and modulate:clear compiled provider manifest (bootstrap/cache/modulate.php) wired into Laravel 11+ optimizes() — 29 commands total.' },
+        { type: 'perf', text: 'Introduced single-pass streaming ModuleScanPipeline (15 AST walks -> 1, O(largest file) AST heap memory) and static COMMANDS registry.' },
+        { type: 'feat', text: 'Closed blind spots: auth(), Config::*, config([...]), SQL table aliases, Schema::table, DB::connection()->table(), fluent joins, implicit Eloquent tables + Str::plural, AST findMissingBindings, Contracts/ graph edges, Event::dispatch / ::dispatch / __invoke / union listeners, and ExtractCommand owned events & inbound consumers.' },
+        { type: 'feat', text: 'Upgraded VS Code extension to v0.2.0 (multi-root, 400ms debounce, warnings squiggles, Quick Fix action, useAst default true, 8 unit tests) and added SECURITY.md, issue/PR templates, and dependabot.yml.' },
+      ],
+    },
+    {
+      version: 'v1.3.6',
+      date: '2026-12-27',
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
         { type: 'security', text: 'Hardened composite GitHub Action (env vars instead of ${{ inputs.* }} interpolation), escaped GraphCommand HTML JSON/DOM rendering against XSS, restricted MODULATE_CONFIG to .php outside storage/public/vendor/node_modules, and required VS Code Workspace Trust.' },
         { type: 'fix', text: 'Fixed GitHub Action bash -eo pipefail exit handling, Symfony Console list --raw grep matching, and zero-config default config-path with real bash execution tests.' },

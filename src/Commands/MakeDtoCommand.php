@@ -13,7 +13,8 @@ class MakeDtoCommand extends Command
 
     protected $signature = 'modulate:make-dto
         {module : Existing module name}
-        {name : DTO class name}';
+        {name : DTO class name}
+        {--f|force : Overwrite existing file}';
 
     protected $description = 'Generate a readonly DTO class inside an existing module.';
 
@@ -21,6 +22,11 @@ class MakeDtoCommand extends Command
     {
         $module = $this->moduleName((string) $this->argument('module'));
         $className = $this->moduleName((string) $this->argument('name'));
+        if (($error = $this->validateIdentifier($className, 'DTO name')) !== null) {
+            $this->components->error($error);
+
+            return self::FAILURE;
+        }
 
         $modulePath = $this->moduleBasePath($module);
         if (! is_dir($modulePath)) {
@@ -29,11 +35,12 @@ class MakeDtoCommand extends Command
             return self::FAILURE;
         }
 
-        $this->writeFromStub(
-            'make/dto.stub',
-            $modulePath.'/DTOs/'.$className.'.php',
-            $this->baseReplacements($module, $className)
-        );
+        $target = $modulePath.'/DTOs/'.$className.'.php';
+        if (! $this->ensureWritableTarget($target, (bool) $this->option('force'))) {
+            return self::FAILURE;
+        }
+
+        $this->writeFromStub('make/dto.stub', $target, $this->baseReplacements($module, $className));
 
         $this->components->info(sprintf('DTO [%s] generated in module [%s].', $className, $module));
 

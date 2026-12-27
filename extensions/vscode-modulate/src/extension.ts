@@ -4,7 +4,13 @@ import * as path from 'node:path';
 import { promisify } from 'node:util';
 import * as vscode from 'vscode';
 import { DEFAULT_COMMAND, parseCommandSpec } from './command';
-import { formatViolationMessage, parseCheckOutput, resolveViolationFilePath, Violation } from './diagnostics';
+import {
+  formatViolationMessage,
+  parseCheckOutput,
+  resolveViolationFilePath,
+  shouldIgnoreSavedPath,
+  Violation,
+} from './diagnostics';
 
 const execFileAsync = promisify(execFile);
 const modulateCommand = 'modulate.runCheck';
@@ -22,8 +28,12 @@ export function activate(context: vscode.ExtensionContext): void {
 
   let runInProgress = false;
   let rerunRequested = false;
+  let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const scheduleCheck = async (trigger: 'save' | 'command' | 'startup'): Promise<void> => {
+  const scheduleCheck = async (
+    trigger: 'save' | 'command' | 'startup',
+    targetFolder?: vscode.WorkspaceFolder,
+  ): Promise<void> => {
     if (runInProgress) {
       rerunRequested = true;
       return;
@@ -34,7 +44,7 @@ export function activate(context: vscode.ExtensionContext): void {
     try {
       do {
         rerunRequested = false;
-        await runCheck(trigger, diagnostics, output);
+        await runCheck(trigger, diagnostics, output, targetFolder);
       } while (rerunRequested);
     } finally {
       runInProgress = false;
@@ -42,16 +52,43 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   context.subscriptions.push(vscode.commands.registerCommand(modulateCommand, async () => {
-    await scheduleCheck('command');
+    const activeDoc = vscode.window.activeTextEditor?.document;
+    const folder = activeDoc ? vscode.workspace.getWorkspaceFolder(activeDoc.uri) : undefined;
+    await scheduleCheck('command', folder);
   }));
 
-  context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(async (document) => {
-    if (document.languageId !== 'php') {
+  context.subscriptions.push(vscode.workspace.onDidSaveTextDocument((document) => {
+    if (document.languageId !== 'php' || shouldIgnoreSavedPath(document.uri.fsPath)) {
       return;
     }
 
-    await scheduleCheck('save');
+    const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+    const config = vscode.workspace.getConfiguration('modulate', folder?.uri);
+    const debounceMs = Math.max(0, config.get<number>('debounceMs', 400));
+
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+    }
+
+    debounceTimer = setTimeout(() => {
+      debounceTimer = undefined;
+      void scheduleCheck('save', folder);
+    }, debounceMs);
   }));
+
+  context.subscriptions.push(vscode.languages.registerCodeActionsProvider(
+    { language: 'php', scheme: 'file' },
+    new ModulateCodeActionProvider(),
+    { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] },
+  ));
+
+  context.subscriptions.push({
+    dispose: () => {
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+      }
+    },
+  });
 
   void scheduleCheck('startup');
 }
@@ -60,12 +97,58 @@ export function deactivate(): void {
   // No explicit cleanup required; subscriptions are disposed by VS Code.
 }
 
+class ModulateCodeActionProvider implements vscode.CodeActionProvider {
+  provideCodeActions(
+    _document: vscode.TextDocument,
+    _range: vscode.Range | vscode.Selection,
+    context: vscode.CodeActionContext,
+  ): vscode.CodeAction[] {
+    const actions: vscode.CodeAction[] = [];
+
+    for (const diagnostic of context.diagnostics) {
+      if (diagnostic.source !== diagnosticSource) {
+        continue;
+      }
+
+      const action = new vscode.CodeAction(
+        'Modulate: Re-run architecture check',
+        vscode.CodeActionKind.QuickFix,
+      );
+      action.command = {
+        command: modulateCommand,
+        title: 'Run Modulate Architecture Check',
+      };
+      action.diagnostics = [diagnostic];
+      actions.push(action);
+      break;
+    }
+
+    return actions;
+  }
+}
+
+function resolveLaravelWorkspaceFolder(preferred?: vscode.WorkspaceFolder): vscode.WorkspaceFolder | undefined {
+  if (preferred && fs.existsSync(path.join(preferred.uri.fsPath, 'artisan'))) {
+    return preferred;
+  }
+
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  for (const folder of folders) {
+    if (fs.existsSync(path.join(folder.uri.fsPath, 'artisan'))) {
+      return folder;
+    }
+  }
+
+  return preferred ?? folders[0];
+}
+
 async function runCheck(
   trigger: 'save' | 'command' | 'startup',
   diagnostics: vscode.DiagnosticCollection,
   output: vscode.OutputChannel,
+  preferredFolder?: vscode.WorkspaceFolder,
 ): Promise<void> {
-  const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+  const workspaceFolder = resolveLaravelWorkspaceFolder(preferredFolder);
 
   if (!workspaceFolder) {
     diagnostics.clear();
@@ -99,23 +182,30 @@ async function runCheck(
   try {
     const config = vscode.workspace.getConfiguration('modulate', workspaceFolder.uri);
     const configuredCommand = config.get<string>('command', DEFAULT_COMMAND);
-    const useAst = config.get<boolean>('useAst', false);
+    const useAst = config.get<boolean>('useAst', true);
     const timeoutMs = config.get<number>('timeoutMs', 30000);
     commandOutput = await runModulateCheck(workspaceFolder.uri.fsPath, configuredCommand, useAst, timeoutMs);
   } catch (error) {
     diagnostics.clear();
     const message = error instanceof Error ? error.message : String(error);
     output.appendLine(`modulate:check failed: ${message}`);
-    void vscode.window.showErrorMessage(`Modulate check failed: ${message}`);
+    if (trigger === 'command') {
+      void vscode.window.showErrorMessage(`Modulate check failed: ${message}`);
+    }
     return;
   }
 
-  const violations = parseCheckOutput(commandOutput);
-  applyDiagnostics(diagnostics, workspaceFolder.uri.fsPath, violations);
+  const findings = parseCheckOutput(commandOutput);
+  applyDiagnostics(diagnostics, workspaceFolder.uri.fsPath, findings);
 
   if (trigger === 'command') {
-    if (violations.length > 0) {
-      void vscode.window.showInformationMessage(`Modulate reported ${violations.length} violation(s).`);
+    const errorCount = findings.filter((item) => item.severity !== 'warning').length;
+    const warningCount = findings.length - errorCount;
+
+    if (findings.length > 0) {
+      void vscode.window.showInformationMessage(
+        `Modulate reported ${errorCount} violation(s) and ${warningCount} warning(s).`,
+      );
       return;
     }
 
@@ -184,6 +274,18 @@ function looksLikeNoViolationOutput(output: string): boolean {
     || normalized.includes('"violations": []');
 }
 
+function diagnosticRange(uri: vscode.Uri, line: number, column: number): vscode.Range {
+  const startColumn = Math.max(0, column - 1);
+  const openDoc = vscode.workspace.textDocuments.find((doc) => doc.uri.fsPath === uri.fsPath);
+  if (openDoc && line < openDoc.lineCount) {
+    const lineText = openDoc.lineAt(line).text;
+    const endColumn = Math.max(startColumn + 1, lineText.length);
+    return new vscode.Range(new vscode.Position(line, startColumn), new vscode.Position(line, endColumn));
+  }
+
+  return new vscode.Range(new vscode.Position(line, startColumn), new vscode.Position(line, startColumn + 1));
+}
+
 function applyDiagnostics(
   collection: vscode.DiagnosticCollection,
   workspaceRoot: string,
@@ -196,15 +298,15 @@ function applyDiagnostics(
   for (const violation of violations) {
     const absoluteFile = resolveViolationFilePath(violation.file, workspaceRoot);
     const uri = vscode.Uri.file(absoluteFile);
-
     const line = Math.max(0, violation.line - 1);
-    const startColumn = Math.max(0, violation.column - 1);
-    const endColumn = startColumn + 1;
+    const severity = violation.severity === 'warning'
+      ? vscode.DiagnosticSeverity.Warning
+      : vscode.DiagnosticSeverity.Error;
 
     const diagnostic = new vscode.Diagnostic(
-      new vscode.Range(new vscode.Position(line, startColumn), new vscode.Position(line, endColumn)),
+      diagnosticRange(uri, line, violation.column),
       formatViolationMessage(violation),
-      vscode.DiagnosticSeverity.Error,
+      severity,
     );
 
     diagnostic.source = diagnosticSource;

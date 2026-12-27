@@ -8,8 +8,8 @@ A Laravel package that scaffolds a clean modular monolith architecture — with 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Status: Stable](https://img.shields.io/badge/status-stable-brightgreen)](https://packagist.org/packages/hussiensulyman/modulate)
-[![PHP: ^8.2](https://img.shields.io/badge/PHP-%5E8.2-777BB4)](https://php.net)
-[![Laravel: ^10|^11|^12](https://img.shields.io/badge/Laravel-%5E10%7C%5E11%7C%5E12-FF2D20)](https://laravel.com)
+[![PHP: ^8.2](https://img.shields.io/badge/PHP-%5E8.2%20(tested%20to%208.6)-777BB4)](https://php.net)
+[![Laravel: ^10|^11|^12|^13](https://img.shields.io/badge/Laravel-%5E10%7C%5E11%7C%5E12%7C%5E13-FF2D20)](https://laravel.com)
 [![Packagist Version](https://img.shields.io/packagist/v/hussiensulyman/modulate)](https://packagist.org/packages/hussiensulyman/modulate)
 [![Packagist Downloads](https://img.shields.io/packagist/dt/hussiensulyman/modulate)](https://packagist.org/packages/hussiensulyman/modulate)
 [![Tests](https://github.com/hussiensulyman/modulate/actions/workflows/tests.yml/badge.svg)](https://github.com/hussiensulyman/modulate/actions/workflows/tests.yml)
@@ -43,8 +43,8 @@ Each module owns its routes, models, migrations, services, events, and tests. Mo
 
 ## Requirements
 
-- PHP 8.2+
-- Laravel 10, 11, or 12
+- PHP 8.2+ (tested through PHP 8.6)
+- Laravel 10, 11, 12, or 13 (Laravel 13 requires PHP 8.3+)
 
 ---
 
@@ -178,6 +178,8 @@ php artisan modulate:make Course --api-only --add=actions,dtos --skip=resources
 php artisan modulate:install        # publish config and stubs
 php artisan modulate:publish-stubs  # re-publish stubs only (after package upgrade)
 php artisan modulate:init           # clean up Laravel boilerplate for a fresh project
+php artisan modulate:cache          # compile discovered module providers into bootstrap/cache/modulate.php
+php artisan modulate:clear          # clear the compiled module provider manifest
 ```
 
 ### Scaffolding
@@ -211,15 +213,18 @@ php artisan modulate:move {Name} {NewPath} [--dry-run]
 ### Health & integrity
 
 ```bash
-php artisan modulate:health                     # verify all modules load without errors
+php artisan modulate:health [--no-resolve]      # verify module providers, bindings, routes, migrations & tests
 php artisan modulate:check                      # detect coupling, cycles & policy violations
-php artisan modulate:check --use-ast            # run AST-powered deep static analysis
+php artisan modulate:check --use-ast            # run AST-powered deep static analysis (default)
+php artisan modulate:check --no-ast             # force regex fallback mode
 php artisan modulate:check --json               # machine-readable JSON output for IDE/tools
 php artisan modulate:check --format=sarif       # SARIF 2.1.0 output for GitHub Code Scanning
 php artisan modulate:check --generate-baseline  # freeze legacy violations in modulate-baseline.json
+php artisan modulate:check --prune-baseline     # remove stale baseline entries
+php artisan modulate:check --fail-on-stale-baseline  # fail CI on stale baseline entries
 php artisan modulate:lint --ci                  # CI alias with GitHub Actions annotations
 php artisan modulate:graph [--format=mermaid]   # visualize dependency graph (ascii/dot/html/mermaid)
-php artisan modulate:doctor                     # audit installed packages for compatibility
+php artisan modulate:doctor [--all] [--strict]  # audit direct (or all) Composer packages for compatibility
 ```
 
 ### CI with GitHub Actions
@@ -240,17 +245,16 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           tools: composer:v2
 
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Run Modulate lint
-        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.3.6
+        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
         with:
           working-directory: ./
-          config-path: config/modulate.php
           fail-on-violations: 'true'
 ```
 

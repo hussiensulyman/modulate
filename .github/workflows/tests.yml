@@ -18,11 +18,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3', '8.4']
-        laravel: ['10.*', '11.*', '12.*']
+        php: ['8.2', '8.3', '8.4', '8.5', '8.6']
+        laravel: ['10.*', '11.*', '12.*', '13.*']
         exclude:
           - php: '8.4'
             laravel: '10.*'
+          - php: '8.5'
+            laravel: '10.*'
+          - php: '8.6'
+            laravel: '10.*'
+          - php: '8.5'
+            laravel: '11.*'
+          - php: '8.6'
+            laravel: '11.*'
+          - php: '8.6'
+            laravel: '12.*'
+          - php: '8.2'
+            laravel: '13.*'
 
     steps:
       - name: Checkout
@@ -50,18 +62,26 @@ jobs:
             ${{ runner.os }}-composer-
 
       - name: Set Laravel/Testbench constraints
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel }}
         run: |
-          if [ "${{ matrix.laravel }}" = "10.*" ]; then
+          if [ "$LARAVEL_VERSION" = "10.*" ]; then
+            # Laravel 10 is past security support; allow installing for backward-compat matrix testing only.
             composer config policy.advisories.block false
             composer require --no-update "illuminate/support:10.*"
             composer require --dev --no-update "orchestra/testbench:^8.0"
-          elif [ "${{ matrix.laravel }}" = "11.*" ]; then
+          elif [ "$LARAVEL_VERSION" = "11.*" ]; then
+            # Laravel 11 transitive dev dependencies may trigger advisories on older locked branches.
             composer config policy.advisories.block false
             composer require --no-update "illuminate/support:11.*"
             composer require --dev --no-update "orchestra/testbench:^9.0"
-          else
+          elif [ "$LARAVEL_VERSION" = "12.*" ]; then
             composer require --no-update "illuminate/support:12.*"
             composer require --dev --no-update "orchestra/testbench:^10.0"
+          else
+            composer require --no-update "illuminate/support:13.*"
+            composer require --dev --no-update "orchestra/testbench:^11.0"
+            composer require --dev --no-update "pestphp/pest:^3.0|^4.0"
           fi
 
       - name: Install dependencies
@@ -71,18 +91,61 @@ jobs:
         run: composer run coverage:check
 
       - name: Run Pest with coverage
-        run: ./vendor/bin/pest --coverage-clover=coverage.xml --fail-on-warning --fail-on-risky --fail-on-deprecation
+        env:
+          PHP_VERSION: ${{ matrix.php }}
+          LARAVEL_VERSION: ${{ matrix.laravel }}
+        run: |
+          if [ "$PHP_VERSION" = "8.5" ] && [ "$LARAVEL_VERSION" = "12.*" ]; then
+            # orchestra/testbench-core on Laravel 12 still references PDO::MYSQL_ATTR_SSL_CA (deprecated in PHP 8.5).
+            ./vendor/bin/pest --coverage-clover=coverage.xml --fail-on-warning --fail-on-risky
+          else
+            ./vendor/bin/pest --coverage-clover=coverage.xml --fail-on-warning --fail-on-risky --fail-on-deprecation
+          fi
 
       - name: Run ViolationScanner lint filter
-        run: ./vendor/bin/pest --filter ViolationScanner --fail-on-warning --fail-on-risky --fail-on-deprecation
+        env:
+          PHP_VERSION: ${{ matrix.php }}
+          LARAVEL_VERSION: ${{ matrix.laravel }}
+        run: |
+          if [ "$PHP_VERSION" = "8.5" ] && [ "$LARAVEL_VERSION" = "12.*" ]; then
+            ./vendor/bin/pest --filter ViolationScanner --fail-on-warning --fail-on-risky
+          else
+            ./vendor/bin/pest --filter ViolationScanner --fail-on-warning --fail-on-risky --fail-on-deprecation
+          fi
 
       - name: Upload coverage to Codecov
         if: ${{ env.CODECOV_TOKEN != '' }}
         uses: codecov/codecov-action@v4
         with:
           files: coverage.xml
-          token: ${{ env.CODECOV_TOKEN }}
+          token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
+
+  windows:
+    name: Windows (PHP 8.4 / Laravel 13)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+
+      - name: Configure Laravel 13
+        run: |
+          composer require --no-update "illuminate/support:13.*"
+          composer require --dev --no-update "orchestra/testbench:^11.0"
+          composer require --dev --no-update "pestphp/pest:^3.0|^4.0"
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Run Pest
+        run: ./vendor/bin/pest --fail-on-warning --fail-on-risky
 
   vscode-extension:
     name: VS Code Extension (Node 22)
@@ -112,7 +175,7 @@ jobs:
         run: npm test
 
   code-quality:
-    name: Code Quality (PHPStan & Pint)
+    name: Code Quality (Composer, PHPStan, Pint & Actionlint)
     runs-on: ubuntu-latest
 
     steps:
@@ -138,6 +201,9 @@ jobs:
             ${{ runner.os }}-composer-quality-
             ${{ runner.os }}-composer-
 
+      - name: Validate composer.json
+        run: composer validate --strict
+
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
 
@@ -146,3 +212,10 @@ jobs:
 
       - name: Check formatting with Laravel Pint
         run: composer run format:check
+
+      - name: Run actionlint
+        run: |
+          if ! command -v actionlint >/dev/null 2>&1; then
+            go install github.com/rhysd/actionlint/cmd/actionlint@latest
+          fi
+          actionlint -ignore 'SC2016' .github/workflows/*.yml .github/actions/*/*.yml

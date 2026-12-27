@@ -20,6 +20,8 @@ class CheckCommand extends Command
         {--json : Output machine-readable JSON for IDEs and tooling}
         {--format=table : Output format: table, json, sarif}
         {--generate-baseline : Save current violations to modulate-baseline.json}
+        {--prune-baseline : Remove stale entries that no longer match any violation}
+        {--fail-on-stale-baseline : Fail when baseline contains entries that no longer match any violation}
         {--baseline= : Path to a baseline JSON file (auto-loads modulate-baseline.json if present)}
         {--no-baseline : Ignore any existing baseline file}';
 
@@ -180,19 +182,53 @@ class CheckCommand extends Command
         }
 
         $suppressedCount = 0;
+        $staleEntries = [];
         if (! (bool) $this->option('no-baseline')) {
             if ($explicitBaseline !== null && ! is_file($baselinePath)) {
-                $this->components->error(sprintf('Baseline file not found: %s', $explicitBaseline));
+                $missingMsg = sprintf('Baseline file not found: %s', $explicitBaseline);
+                if ($format === 'json') {
+                    $this->line((string) json_encode(['violations' => [], 'error' => $missingMsg], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+                } elseif ($format === 'sarif') {
+                    $this->line($this->renderSarif([], $missingMsg));
+                } else {
+                    $this->components->error($missingMsg);
+                }
 
                 return self::FAILURE;
             }
 
             if (is_file($baselinePath)) {
-                $filtered = $baselineHelper->filter($normalized, $baselinePath);
-                $normalized = $filtered['violations'];
-                $suppressedCount = $filtered['suppressed'];
+                try {
+                    if ((bool) $this->option('prune-baseline')) {
+                        $pruned = $baselineHelper->prune($normalized, $baselinePath);
+                        $this->components->info(sprintf(
+                            'Pruned %d stale baseline entry/entries (%d violation(s) kept) in [%s].',
+                            $pruned['pruned'],
+                            $pruned['kept'],
+                            $this->toRelativePath($baselinePath)
+                        ));
+                    }
+
+                    $filtered = $baselineHelper->filter($normalized, $baselinePath);
+                    $normalized = $filtered['violations'];
+                    $suppressedCount = $filtered['suppressed'];
+                    $staleEntries = $filtered['stale'];
+                } catch (\RuntimeException $error) {
+                    if ($format === 'json') {
+                        $this->line((string) json_encode(['violations' => [], 'error' => $error->getMessage()], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+                    } elseif ($format === 'sarif') {
+                        $this->line($this->renderSarif([], $error->getMessage()));
+                    } else {
+                        $this->components->error($error->getMessage());
+                    }
+
+                    return self::FAILURE;
+                }
             }
         }
+
+        $failOnStale = (bool) $this->option('fail-on-stale-baseline');
+        $hasStaleFailure = $failOnStale && $staleEntries !== [];
 
         $heuristicWarnings = array_map(function (array $warning): array {
             $warning['file'] = $this->toRelativePath($warning['file']);
@@ -205,23 +241,40 @@ class CheckCommand extends Command
             if ($heuristicWarnings !== []) {
                 $payload['warnings'] = $heuristicWarnings;
             }
+            if ($staleEntries !== []) {
+                $payload['stale_baseline'] = $staleEntries;
+            }
 
             $this->line((string) json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
-            return $normalized === [] ? self::SUCCESS : self::FAILURE;
+            return ($normalized === [] && ! $hasStaleFailure) ? self::SUCCESS : self::FAILURE;
         }
 
         if ($format === 'sarif') {
             $this->line($this->renderSarif($normalized));
 
-            return $normalized === [] ? self::SUCCESS : self::FAILURE;
+            return ($normalized === [] && ! $hasStaleFailure) ? self::SUCCESS : self::FAILURE;
         }
 
         foreach ($heuristicWarnings as $warning) {
             $this->components->warn(sprintf('%s (%s:%d)', $warning['message'], $warning['file'], $warning['line']));
         }
 
+        if ($staleEntries !== []) {
+            $staleCount = array_sum(array_map(static fn (array $item): int => $item['count'], $staleEntries));
+            $staleMsg = sprintf('%d stale baseline entry/entries no longer match any violation. Run with --prune-baseline to clean up.', $staleCount);
+            if ($hasStaleFailure) {
+                $this->components->error($staleMsg);
+            } else {
+                $this->components->warn($staleMsg);
+            }
+        }
+
         if ($normalized === []) {
+            if ($hasStaleFailure) {
+                return self::FAILURE;
+            }
+
             if ($suppressedCount > 0) {
                 $this->components->info(sprintf('No new violations detected (%d baselined violation(s) suppressed).', $suppressedCount));
             } else {

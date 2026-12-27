@@ -15,6 +15,8 @@ class LintCommand extends Command
         {--json : Output machine-readable JSON for IDEs and tooling}
         {--format=table : Output format: table, json, sarif}
         {--generate-baseline : Save current violations to modulate-baseline.json}
+        {--prune-baseline : Remove stale entries that no longer match any violation}
+        {--fail-on-stale-baseline : Fail when baseline contains entries that no longer match any violation}
         {--baseline= : Path to a baseline JSON file (auto-loads modulate-baseline.json if present)}
         {--no-baseline : Ignore any existing baseline file}';
 
@@ -29,6 +31,8 @@ class LintCommand extends Command
             '--json' => (bool) $this->option('json'),
             '--format' => (string) ($this->option('format') ?: 'table'),
             '--generate-baseline' => (bool) $this->option('generate-baseline'),
+            '--prune-baseline' => (bool) $this->option('prune-baseline'),
+            '--fail-on-stale-baseline' => (bool) $this->option('fail-on-stale-baseline'),
             '--no-baseline' => (bool) $this->option('no-baseline'),
         ];
 

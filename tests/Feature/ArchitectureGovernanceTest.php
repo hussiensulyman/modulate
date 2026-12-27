@@ -187,7 +187,7 @@ PHP
         );
         $this->files->put(
             app_path('Modules/Alpha/AlphaServiceProvider.php'),
-            "<?php\n\nnamespace App\\Modules\\Alpha;\n\nclass AlphaServiceProvider\n{\n    public function register(): void\n    {\n        AlphaServiceInterface::class;\n    }\n}\n"
+            "<?php\n\nnamespace App\\Modules\\Alpha;\n\nclass AlphaServiceProvider\n{\n    public function register(): void\n    {\n        \$this->app->bind(AlphaServiceInterface::class, AlphaService::class);\n    }\n}\n"
         );
 
         [$exit, $decoded] = $this->callJsonCommand('modulate:check');
@@ -274,7 +274,7 @@ PHP
         $this->files->ensureDirectoryExists($beta.'/Services');
 
         $this->files->put($alpha.'/Contracts/AlphaGateway.php', "<?php\nnamespace App\\Modules\\Alpha\\Contracts;\ninterface AlphaGateway {}\n");
-        $this->files->put($alpha.'/AlphaServiceProvider.php', "<?php\nnamespace App\\Modules\\Alpha;\nclass AlphaServiceProvider { public function register(): void { AlphaGateway::class; } }\n");
+        $this->files->put($alpha.'/AlphaServiceProvider.php', "<?php\nnamespace App\\Modules\\Alpha;\nclass AlphaServiceProvider { public function register(): void { \$this->app->bind(AlphaGateway::class, AlphaService::class); } }\n");
         $this->files->put($alpha.'/Services/AlphaService.php', "<?php\nnamespace App\\Modules\\Alpha\\Services;\nuse App\\Modules\\Beta\\Contracts\\PaymentGateway;\nclass AlphaService {}\n");
 
         $this->files->put($beta.'/Contracts/PaymentGateway.php', "<?php\nnamespace App\\Modules\\Beta\\Contracts;\ninterface PaymentGateway {}\n");
@@ -320,11 +320,11 @@ PHP
         $this->files->ensureDirectoryExists($beta.'/Contracts');
         $this->files->ensureDirectoryExists($beta.'/Services');
 
-        $this->files->put($alpha.'/AlphaServiceProvider.php', "<?php\nnamespace App\\Modules\\Alpha;\nclass AlphaServiceProvider { public function register(): void { AlphaServiceInterface::class; } }\n");
+        $this->files->put($alpha.'/AlphaServiceProvider.php', "<?php\nnamespace App\\Modules\\Alpha;\nclass AlphaServiceProvider { public function register(): void { \$this->app->bind(AlphaServiceInterface::class, AlphaService::class); } }\n");
         $this->files->put($alpha.'/Contracts/AlphaServiceInterface.php', "<?php\nnamespace App\\Modules\\Alpha\\Contracts;\ninterface AlphaServiceInterface {}\n");
         $this->files->put($alpha.'/Services/AlphaService.php', "<?php\nnamespace App\\Modules\\Alpha\\Services;\nuse App\\Modules\\Beta\\Contracts\\BetaServiceInterface;\nclass AlphaService {}\n");
 
-        $this->files->put($beta.'/BetaServiceProvider.php', "<?php\nnamespace App\\Modules\\Beta;\nclass BetaServiceProvider { public function register(): void { BetaServiceInterface::class; } }\n");
+        $this->files->put($beta.'/BetaServiceProvider.php', "<?php\nnamespace App\\Modules\\Beta;\nclass BetaServiceProvider { public function register(): void { \$this->app->bind(BetaServiceInterface::class, BetaService::class); } }\n");
         $this->files->put($beta.'/Contracts/BetaServiceInterface.php', "<?php\nnamespace App\\Modules\\Beta\\Contracts;\ninterface BetaServiceInterface {}\n");
         $this->files->put($beta.'/Services/BetaService.php', "<?php\nnamespace App\\Modules\\Beta\\Services;\nuse App\\Modules\\Alpha\\Contracts\\AlphaServiceInterface;\nclass BetaService {}\n");
     }
@@ -337,7 +337,7 @@ PHP
         $this->files->ensureDirectoryExists($auth.'/Contracts');
         $this->files->ensureDirectoryExists($billing.'/Services');
 
-        $this->files->put($auth.'/AuthServiceProvider.php', "<?php\nnamespace App\\Modules\\Auth;\nclass AuthServiceProvider { public function register(): void { UserServiceInterface::class; } }\n");
+        $this->files->put($auth.'/AuthServiceProvider.php', "<?php\nnamespace App\\Modules\\Auth;\nclass AuthServiceProvider { public function register(): void { \$this->app->bind(UserServiceInterface::class, UserService::class); } }\n");
         $this->files->put($auth.'/Contracts/UserServiceInterface.php', "<?php\nnamespace App\\Modules\\Auth\\Contracts;\ninterface UserServiceInterface {}\n");
 
         $this->files->put($billing.'/BillingServiceProvider.php', "<?php\nnamespace App\\Modules\\Billing;\nclass BillingServiceProvider {}\n");

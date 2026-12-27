@@ -11,6 +11,22 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.4.0] — 2026-12-27
+
+- feat: add **Laravel 13** (`illuminate/support:^13.0`, `orchestra/testbench:^11.0`, `symfony/finder:^8.0`, `pestphp/pest:^4.0`) and **PHP 8.5 / 8.6** support in `composer.json` and CI matrix (plus a Windows CI job, `composer validate --strict`, and `actionlint`)
+- feat: add `modulate:cache` and `modulate:clear` commands compiling discovered providers to `bootstrap/cache/modulate.php` (`ProviderManifest`), wired into Laravel 11+ `optimizes()`, bringing total commands to **29**
+- perf: replace 15 redundant `NodeFinder` traversals and full-repo AST retention with single-pass streaming `ModuleScanPipeline` (`NameResolver` + `ViolationNodeVisitor` + `DependencyGraphNodeVisitor`), releasing each file's AST immediately after traversal and reusing loaded file contents for additive custom regex rules
+- perf: replace `Finder` command discovery in `ModulateServiceProvider` with an explicit `COMMANDS` registry, bind `ModuleContext` as a container singleton, and warn on invalid `discovery` values or Laravel 10 `check_on_optimize`
+- feat: close static-analysis blind spots — detect `auth()` helper, `Config::*` facade and `config([...])` array syntax, `Schema::table()`, `DB::connection()->table()`, fluent `->join()`, SQL table aliases (`courses as c`), expanded Eloquent static methods, `use function`/`const`, raw SQL heuristic warnings, implicit Eloquent model tables + `Str::plural()` in `TableOwnershipResolver`, and AST-based `findMissingBindings()` (ignoring comments and bare `use` imports)
+- feat: upgrade `DependencyGraph` to track cross-module `Contracts/` edges, `EventClass::dispatch*()`, `Event::dispatch(new ...)`, `__invoke()`, union-typed listener params, `Event::listen()`, and module-owned dispatched events
+- feat: upgrade `modulate:extract` with module-owned events, inbound contract consumers, inbound event subscribers, AST-parsed contract method signatures, expanded FK detection (`constrained()`, `foreignUuid`, `foreignUlid`, `foreignIdFor`), dynamic migration paths, and recursive test counts
+- feat: add `--prune-baseline`, `--fail-on-stale-baseline`, and explicit malformed-JSON errors in `ViolationBaseline` / `modulate:check` / `modulate:lint`
+- fix: polish `modulate:health` (nested `Contracts/*` FQCNs, full container `'router'` swap, `--no-resolve`), `modulate:doctor` (direct `composer.json` `require` default + `--all`), and `modulate:make-*` (overwrite protection with `--force`, PHP reserved-keyword validation, `MakeServiceCommand` suffix fix + binding reminder)
+- feat: upgrade VS Code extension to `v0.2.0` (multi-root workspace lookup, 400ms save debounce, excluded-path skip, warning-severity squiggles, full-line ranges when open, Quick Fix re-run code action, `modulate.useAst` default `true`, 8 unit tests, gitignore compiled `dist/`)
+- chore: add OSS governance files (`SECURITY.md`, GitHub issue/PR templates, `dependabot.yml`) and sync docs/website to `v1.4.0`
+
+---
+
 ## [1.3.6] — 2026-12-27
 
 - security: pass all inputs via `env:` instead of direct `${{ inputs.* }}` interpolation inside `.github/actions/modulate-lint/action.yml` to prevent shell injection

@@ -6,6 +6,19 @@ Modulate follows [Semantic Versioning](https://semver.org). Breaking API changes
 
 ---
 
+## v1.3.x → v1.4.0
+
+No breaking API changes. **Laravel 13** and **PHP 8.5 / 8.6** are now supported alongside Laravel 10–12 and PHP 8.2–8.4.
+
+New optional capabilities and behavioral improvements:
+- Run `php artisan modulate:cache` during deployment (automatic with `php artisan optimize` on Laravel 11+) to eliminate per-request provider filesystem scanning; clear with `php artisan modulate:clear`.
+- Expanded AST/regex detection (`auth()`, `Config::*`, `config([...])`, table aliases, `Schema::table`, implicit Eloquent tables, AST `findMissingBindings()`, `Contracts/` cross-module edges, `::dispatch()`, `__invoke()`) may surface real violations that earlier versions missed — freeze legacy debt with `php artisan modulate:check --generate-baseline` and prune fixed debt with `--prune-baseline`.
+- `modulate:doctor` now defaults to direct `require` packages from `composer.json`; pass `--all` to scan all transitive vendor packages.
+- `modulate:make-*` artifact generators now refuse to overwrite existing files unless `--force` (`-f`) is passed.
+- VS Code extension `v0.2.0` defaults `modulate.useAst` to `true`, adds `modulate.debounceMs` (`400`), and displays heuristic DB warnings as yellow squiggles.
+
+---
+
 ## v1.3.5 → v1.3.6
 
 - Composite GitHub Action `config-path` now defaults to `''` (empty) so zero-config repos work without publishing `config/modulate.php`. Pass `config-path: config/modulate.php` explicitly only if you want an override.

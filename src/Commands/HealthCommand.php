@@ -30,7 +30,9 @@ class HealthCommand extends Command
         'tests',
     ];
 
-    protected $signature = 'modulate:health {--json : Output machine-readable JSON}';
+    protected $signature = 'modulate:health
+        {--json : Output machine-readable JSON}
+        {--no-resolve : Verify container bindings exist without instantiating services via make()}';
 
     protected $description = 'Verify each module provider, bindings, routes, migrations, and tests.';
 
@@ -171,16 +173,29 @@ class HealthCommand extends Command
 
             if ($bindingOk) {
                 $contractsFolder = $analyzer->contractsFolder();
-                foreach ($analyzer->moduleContracts($module) as $contract) {
-                    $fqcn = $analyzer->moduleNamespace($module).'\\'.$contractsFolder.'\\'.$contract;
+                $shouldResolve = ! (bool) $this->option('no-resolve');
+                foreach ($analyzer->moduleContractClasses($module) as $contractInfo) {
+                    $contract = $contractInfo['short'];
+                    $fqcn = $contractInfo['fqcn'];
 
                     if (
                         ! str_contains($providerContent, $contract.'::class')
                         && ! str_contains($providerContent, '\\'.$contractsFolder.'\\'.$contract)
+                        && ! str_contains($providerContent, $fqcn)
                     ) {
                         $bindingOk = false;
                         $errors[] = sprintf('Missing binding reference for %s in %sServiceProvider.', $contract, $module);
                         break;
+                    }
+
+                    if (! $shouldResolve) {
+                        if (! $this->laravel->bound($fqcn)) {
+                            $bindingOk = false;
+                            $errors[] = sprintf('Contract %s is not bound in the container.', $contract);
+                            break;
+                        }
+
+                        continue;
                     }
 
                     try {
@@ -279,8 +294,13 @@ class HealthCommand extends Command
     {
         $originalRouter = Route::getFacadeRoot();
         $container = $this->laravel instanceof Container ? $this->laravel : null;
+        $hadContainerRouter = $container !== null && $container->bound('router');
+        $originalContainerRouter = $hadContainerRouter ? $container->make('router') : null;
         $isolatedRouter = new Router(new Dispatcher($container), $container);
         Route::swap($isolatedRouter);
+        if ($container !== null) {
+            $container->instance('router', $isolatedRouter);
+        }
 
         try {
             foreach ($routeFiles as $routeFile) {
@@ -292,6 +312,9 @@ class HealthCommand extends Command
             return $error->getMessage();
         } finally {
             Route::swap($originalRouter);
+            if ($container !== null && $hadContainerRouter) {
+                $container->instance('router', $originalContainerRouter);
+            }
         }
     }
 

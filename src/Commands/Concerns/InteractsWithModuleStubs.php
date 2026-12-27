@@ -23,6 +23,55 @@ trait InteractsWithModuleStubs
         return Str::studly(trim($value));
     }
 
+    /**
+     * PHP reserved keywords that cannot be used as module or class identifiers.
+     *
+     * @var array<int, string>
+     */
+    private const RESERVED_KEYWORDS = [
+        'abstract', 'and', 'array', 'as', 'bool', 'break', 'callable', 'case', 'catch',
+        'class', 'clone', 'const', 'continue', 'declare', 'default', 'die', 'do', 'echo',
+        'else', 'elseif', 'empty', 'enddeclare', 'endfor', 'endforeach', 'endif',
+        'endswitch', 'endwhile', 'enum', 'eval', 'exit', 'extends', 'false', 'final',
+        'finally', 'float', 'fn', 'for', 'foreach', 'function', 'global', 'goto', 'if',
+        'implements', 'include', 'instanceof', 'insteadof', 'int', 'interface', 'isset',
+        'list', 'match', 'mixed', 'namespace', 'never', 'new', 'null', 'object', 'or',
+        'parent', 'print', 'private', 'protected', 'public', 'readonly', 'require',
+        'return', 'self', 'static', 'string', 'switch', 'throw', 'trait', 'true', 'try',
+        'unset', 'use', 'var', 'void', 'while', 'xor', 'yield',
+    ];
+
+    protected function validateIdentifier(string $value, string $label = 'Name'): ?string
+    {
+        if ($value === '') {
+            return sprintf('%s cannot be empty.', $label);
+        }
+
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $value) !== 1) {
+            return sprintf('%s [%s] is not a valid PHP identifier.', $label, $value);
+        }
+
+        if (in_array(strtolower($value), self::RESERVED_KEYWORDS, true)) {
+            return sprintf('%s [%s] is a reserved PHP keyword.', $label, $value);
+        }
+
+        return null;
+    }
+
+    protected function ensureWritableTarget(string $targetPath, bool $force): bool
+    {
+        if (is_file($targetPath) && ! $force) {
+            $this->components->error(sprintf(
+                'File [%s] already exists. Pass --force to overwrite it.',
+                str_replace(base_path().'/', '', $targetPath)
+            ));
+
+            return false;
+        }
+
+        return true;
+    }
+
     protected function moduleBasePath(string $moduleName): string
     {
         return ModuleContext::fromConfig()->modulePath($moduleName);

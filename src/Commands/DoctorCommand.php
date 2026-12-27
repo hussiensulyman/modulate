@@ -13,6 +13,7 @@ class DoctorCommand extends Command
     protected $signature = 'modulate:doctor
         {--compatibility= : Path to compatibility markdown file}
         {--installed= : Comma-separated installed package list override}
+        {--all : Scan all transitive Composer packages instead of direct composer.json dependencies}
         {--strict : Also fail when unknown packages are detected}
         {--json : Output machine-readable JSON}';
 
@@ -97,6 +98,14 @@ class DoctorCommand extends Command
             ))));
         }
 
+        // Default to direct require dependencies from composer.json to avoid flooding output with 100+ transitive deps.
+        if (! (bool) $this->option('all')) {
+            $direct = $this->directComposerDependencies();
+            if ($direct !== []) {
+                return $direct;
+            }
+        }
+
         if (class_exists(InstalledVersions::class)) {
             /** @var array<int, string> $packages */
             $packages = InstalledVersions::getInstalledPackages();
@@ -122,6 +131,38 @@ class DoctorCommand extends Command
             }
 
             $packages[] = strtolower($item['name']);
+        }
+
+        return array_values(array_unique($packages));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function directComposerDependencies(): array
+    {
+        $composerPath = base_path('composer.json');
+        if (! is_file($composerPath)) {
+            return [];
+        }
+
+        $decoded = json_decode((string) file_get_contents($composerPath), true);
+        if (! is_array($decoded) || ! isset($decoded['require']) || ! is_array($decoded['require'])) {
+            return [];
+        }
+
+        $packages = [];
+        foreach (array_keys($decoded['require']) as $package) {
+            if (! is_string($package)) {
+                continue;
+            }
+
+            $normalized = strtolower(trim($package));
+            if ($normalized === '' || $normalized === 'php' || str_starts_with($normalized, 'ext-') || str_starts_with($normalized, 'lib-')) {
+                continue;
+            }
+
+            $packages[] = $normalized;
         }
 
         return array_values(array_unique($packages));

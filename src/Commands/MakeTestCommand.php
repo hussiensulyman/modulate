@@ -17,7 +17,8 @@ class MakeTestCommand extends Command
         {--unit : Generate a unit test}
         {--feature : Generate a feature test (default)}
         {--e2e : Generate an HTTP E2E test}
-        {--dusk : Generate a Dusk browser test}';
+        {--dusk : Generate a Dusk browser test}
+        {--f|force : Overwrite existing file}';
 
     protected $description = 'Generate a Pest or PHPUnit test inside an existing module.';
 
@@ -25,6 +26,11 @@ class MakeTestCommand extends Command
     {
         $module = $this->moduleName((string) $this->argument('module'));
         $rawName = $this->moduleName((string) $this->argument('name'));
+        if (($error = $this->validateIdentifier($rawName, 'Test name')) !== null) {
+            $this->components->error($error);
+
+            return self::FAILURE;
+        }
 
         $modulePath = $this->moduleBasePath($module);
         if (! is_dir($modulePath)) {
@@ -51,11 +57,12 @@ class MakeTestCommand extends Command
             $stub = 'make/test-feature'.$suffix.'.stub';
         }
 
-        $this->writeFromStub(
-            $stub,
-            $modulePath.'/Tests/'.$subDir.'/'.$className.'.php',
-            $this->baseReplacements($module, $className)
-        );
+        $target = $modulePath.'/Tests/'.$subDir.'/'.$className.'.php';
+        if (! $this->ensureWritableTarget($target, (bool) $this->option('force'))) {
+            return self::FAILURE;
+        }
+
+        $this->writeFromStub($stub, $target, $this->baseReplacements($module, $className));
 
         $this->components->info(sprintf('Test [%s] generated in module [%s] (%s).', $className, $module, $subDir));
 

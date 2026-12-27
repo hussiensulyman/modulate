@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace Modulate\Support;
 
 use Illuminate\Support\Facades\Log;
+use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
+use PhpParser\Node\Stmt;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
 use Symfony\Component\Finder\Finder;
 
 class ViolationScanner
@@ -84,24 +91,65 @@ class ViolationScanner
         $usingAst = $this->useAst();
 
         if ($usingAst) {
-            $this->activeFileParser = $this->fileParser ?? new PhpFileParser;
-            $astViolations = $this->scanWithAst($modulesRoot, $defaultPatterns);
-            if ($astViolations !== null) {
-                $customViolations = $hasCustomRegexPatterns
-                    ? $this->scanWithRegex($modulesRoot, $customPatterns, [], true)
-                    : [];
-                $graph = DependencyGraph::build($this->context, true, $this->activeFileParser);
-                $this->activeFileParser = null;
+            if ($this->fileParser === null && class_exists(ParserFactory::class)) {
+                try {
+                    $pipeline = new ModuleScanPipeline;
+                    $result = $pipeline->run($this->context, retainContents: $hasCustomRegexPatterns);
+                    foreach ($result['warnings'] as $warning) {
+                        Log::warning($warning);
+                    }
 
-                return $this->deduplicateViolations(array_merge(
-                    $astViolations,
-                    $customViolations,
-                    $this->findMissingBindings($modulesRoot),
-                    $this->findCircularDependencies($graph),
-                    $this->findDisallowedDependencies($graph)
-                ));
+                    $this->lastScanMetadata['files_scanned'] = $result['files_scanned'];
+                    $this->lastScanMetadata['parsed_files'] = $result['parsed_files'];
+                    $this->lastScanMetadata['matched_namespace_files'] = $result['matched_namespace_files'];
+                    $this->lastScanMetadata['failed_files'] = count($result['failed_files']);
+                    $this->lastScanMetadata['heuristic_warnings'] = $result['heuristic_warnings'];
+
+                    $astViolations = $result['violations'];
+                    if ($result['failed_files'] !== []) {
+                        $astViolations = array_merge(
+                            $astViolations,
+                            $this->scanWithRegex($modulesRoot, $defaultPatterns, $result['failed_files'], true)
+                        );
+                    }
+
+                    $customViolations = $hasCustomRegexPatterns
+                        ? $this->scanContentsWithRegex($result['contents'], $customPatterns, $modules)
+                        : [];
+
+                    return $this->deduplicateViolations(array_merge(
+                        $astViolations,
+                        $customViolations,
+                        $this->findMissingBindings($modulesRoot),
+                        $this->findCircularDependencies($result['graph']),
+                        $this->findDisallowedDependencies($result['graph'])
+                    ));
+                } catch (\Throwable $error) {
+                    Log::warning(sprintf(
+                        'AST scan pipeline failed: %s. Falling back to regex scanning.',
+                        $error->getMessage()
+                    ));
+                }
+            } else {
+                $this->activeFileParser = $this->fileParser ?? new PhpFileParser;
+                $astViolations = $this->scanWithAst($modulesRoot, $defaultPatterns);
+                if ($astViolations !== null) {
+                    $customViolations = $hasCustomRegexPatterns
+                        ? $this->scanWithRegex($modulesRoot, $customPatterns, [], true)
+                        : [];
+                    $graph = DependencyGraph::build($this->context, true, $this->activeFileParser);
+                    $this->activeFileParser = null;
+
+                    return $this->deduplicateViolations(array_merge(
+                        $astViolations,
+                        $customViolations,
+                        $this->findMissingBindings($modulesRoot),
+                        $this->findCircularDependencies($graph),
+                        $this->findDisallowedDependencies($graph)
+                    ));
+                }
+                $this->activeFileParser = null;
             }
-            $this->activeFileParser = null;
         }
 
         $regexPatterns = $hasCustomRegexPatterns
@@ -233,84 +281,8 @@ class ViolationScanner
                 }
             }
 
-            foreach ($patterns as $definition) {
-                if (! preg_match_all($definition['pattern'], $content, $matches, PREG_OFFSET_CAPTURE)) {
-                    continue;
-                }
-
-                foreach ($matches[0] as $match) {
-                    [$text, $offset] = $match;
-                    $line = $this->lineNumberForOffset($content, (int) $offset);
-                    $column = $this->columnForOffset($content, (int) $offset);
-
-                    if ($definition['type'] === 'cross_module_db_query') {
-                        $dbResult = $this->evaluateDbQueryMatch($module, $text, $path, $line, $tableOwnership);
-                        if ($dbResult === null) {
-                            continue;
-                        }
-
-                        if ($dbResult['certainty'] === 'heuristic') {
-                            $this->lastScanMetadata['heuristic_warnings'][] = [
-                                'file' => $path,
-                                'line' => $line,
-                                'table' => $dbResult['table'],
-                                'owner' => $dbResult['owner'],
-                                'reason' => $dbResult['reason'],
-                                'message' => $dbResult['message'],
-                            ];
-
-                            continue;
-                        }
-
-                        $violations[] = [
-                            'type' => 'cross_module_db_query',
-                            'file' => $path,
-                            'line' => $line,
-                            'column' => $column,
-                            'target' => $dbResult['table'],
-                            'message' => $dbResult['message'],
-                            'fix' => $this->fixHintForType('cross_module_db_query'),
-                        ];
-
-                        continue;
-                    }
-
-                    if ($definition['type'] === 'cross_module_import') {
-                        $illegalRefs = $this->illegalImportReferences($module, $text);
-                        if ($illegalRefs === []) {
-                            continue;
-                        }
-
-                        foreach ($illegalRefs as $reference) {
-                            [$violationType, $violationMessage] = $this->classifyIllegalReference($reference);
-                            $violations[] = [
-                                'type' => $violationType,
-                                'file' => $path,
-                                'line' => $line,
-                                'column' => $column,
-                                'target' => $reference->className,
-                                'message' => $violationMessage,
-                                'fix' => $this->fixHintForType($violationType),
-                            ];
-                        }
-
-                        continue;
-                    }
-
-                    if ($this->shouldSkipMatch($definition['type'], $module, $text, $moduleNames)) {
-                        continue;
-                    }
-
-                    $violations[] = [
-                        'type' => $definition['type'],
-                        'file' => $path,
-                        'line' => $line,
-                        'column' => $column,
-                        'target' => $this->targetForRegexMatch($definition['type'], $text),
-                        'message' => $this->messageForMatch($definition['message'], $text),
-                        'fix' => $this->fixHintForType($definition['type']),
-                    ];
-                }
+            foreach ($this->applyRegexPatternsToContent($path, $module, $content, $patterns, $moduleNames, $tableOwnership) as $violation) {
+                $violations[] = $violation;
             }
         }
 
@@ -329,6 +301,128 @@ class ViolationScanner
     }
 
     /**
+     * Evaluate custom regex patterns against already-loaded file contents (zero extra disk reads).
+     *
+     * @param  array<string, string>  $contentsByPath
+     * @param  array<int, array{type: string, pattern: string, message: string}>  $patterns
+     * @param  array<int, string>  $moduleNames
+     * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
+     */
+    private function scanContentsWithRegex(array $contentsByPath, array $patterns, array $moduleNames): array
+    {
+        $violations = [];
+        $tableOwnership = new TableOwnershipResolver($this->context, $moduleNames);
+
+        foreach ($contentsByPath as $path => $content) {
+            $module = $this->context->moduleFromPath($path) ?? '';
+            $violations = array_merge(
+                $violations,
+                $this->applyRegexPatternsToContent($path, $module, $content, $patterns, $moduleNames, $tableOwnership)
+            );
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @param  array<int, array{type: string, pattern: string, message: string}>  $patterns
+     * @param  array<int, string>  $moduleNames
+     * @return array<int, array{type: string, file: string, line: int, column: int, target: string, message: string, fix: string}>
+     */
+    private function applyRegexPatternsToContent(
+        string $path,
+        string $module,
+        string $content,
+        array $patterns,
+        array $moduleNames,
+        TableOwnershipResolver $tableOwnership,
+    ): array {
+        $violations = [];
+
+        foreach ($patterns as $definition) {
+            if (! preg_match_all($definition['pattern'], $content, $matches, PREG_OFFSET_CAPTURE)) {
+                continue;
+            }
+
+            foreach ($matches[0] as $match) {
+                [$text, $offset] = $match;
+                $line = $this->lineNumberForOffset($content, (int) $offset);
+                $column = $this->columnForOffset($content, (int) $offset);
+
+                if ($definition['type'] === 'cross_module_db_query') {
+                    $dbResult = $this->evaluateDbQueryMatch($module, $text, $path, $line, $tableOwnership);
+                    if ($dbResult === null) {
+                        continue;
+                    }
+
+                    if ($dbResult['certainty'] === 'heuristic') {
+                        $this->lastScanMetadata['heuristic_warnings'][] = [
+                            'file' => $path,
+                            'line' => $line,
+                            'table' => $dbResult['table'],
+                            'owner' => $dbResult['owner'],
+                            'reason' => $dbResult['reason'],
+                            'message' => $dbResult['message'],
+                        ];
+
+                        continue;
+                    }
+
+                    $violations[] = [
+                        'type' => 'cross_module_db_query',
+                        'file' => $path,
+                        'line' => $line,
+                        'column' => $column,
+                        'target' => $dbResult['table'],
+                        'message' => $dbResult['message'],
+                        'fix' => $this->fixHintForType('cross_module_db_query'),
+                    ];
+
+                    continue;
+                }
+
+                if ($definition['type'] === 'cross_module_import') {
+                    $illegalRefs = $this->illegalImportReferences($module, $text);
+                    if ($illegalRefs === []) {
+                        continue;
+                    }
+
+                    foreach ($illegalRefs as $reference) {
+                        [$violationType, $violationMessage] = $this->classifyIllegalReference($reference);
+                        $violations[] = [
+                            'type' => $violationType,
+                            'file' => $path,
+                            'line' => $line,
+                            'column' => $column,
+                            'target' => $reference->className,
+                            'message' => $violationMessage,
+                            'fix' => $this->fixHintForType($violationType),
+                        ];
+                    }
+
+                    continue;
+                }
+
+                if ($this->shouldSkipMatch($definition['type'], $module, $text, $moduleNames)) {
+                    continue;
+                }
+
+                $violations[] = [
+                    'type' => $definition['type'],
+                    'file' => $path,
+                    'line' => $line,
+                    'column' => $column,
+                    'target' => $this->targetForRegexMatch($definition['type'], $text),
+                    'message' => $this->messageForMatch($definition['message'], $text),
+                    'fix' => $this->fixHintForType($definition['type']),
+                ];
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * @return array{certainty: 'certain'|'heuristic', table: string, owner: string, reason: string, message: string}|null
      */
     private function evaluateDbQueryMatch(
@@ -338,7 +432,7 @@ class ViolationScanner
         int $line,
         TableOwnershipResolver $tableOwnership,
     ): ?array {
-        if (! preg_match('/DB::table\(\s*[\"\']([a-z0-9_\.]+)[\"\']/i', $match, $parts)) {
+        if (! preg_match('/(?:DB|Schema)::table\(\s*[\"\']([^\"\']+)[\"\']/i', $match, $parts)) {
             return null;
         }
 
@@ -427,23 +521,23 @@ class ViolationScanner
         return [
             [
                 'type' => 'cross_module_import',
-                'pattern' => '/^\s*use\s+'.$baseNamespace.'\\\\[A-Za-z0-9_]+\\\\(?!'.$contractsPattern.'(?:\\\\|\s*;|[\s,}]|$))[^;]+;/m',
+                'pattern' => '/^\s*use\s+(?:(?:function|const)\s+)?'.$baseNamespace.'\\\\[A-Za-z0-9_]+\\\\(?!'.$contractsPattern.'(?:\\\\|\s*;|[\s,}]|$))[^;]+;/m',
                 'message' => 'Cross-module import detected outside '.$contractsFolder.'.',
             ],
             [
                 'type' => 'facade_bypass',
-                'pattern' => '/\bAuth::[A-Za-z_][A-Za-z0-9_]*\s*\(/',
-                'message' => 'Facade bypass detected: Auth facade used directly.',
+                'pattern' => '/\b(?:Auth::[A-Za-z_][A-Za-z0-9_]*|auth)\s*\(/',
+                'message' => 'Facade bypass detected: Auth facade or auth() helper used directly.',
             ],
             [
                 'type' => 'cross_module_config',
-                'pattern' => '/\bconfig\(\s*[\"\']([a-z0-9_\-]+)\.[^\"\']*[\"\']\s*\)/i',
+                'pattern' => '/\b(?:config\(\s*[\"\']([a-z0-9_\-]+)\.[^\"\']*[\"\']\s*\)|config\(\s*\[\s*[\"\']([a-z0-9_\-]+)\.[^\"\']*[\"\']\s*=>|Config::(?:get|string|integer|float|boolean|array|has|set)\(\s*[\"\']([a-z0-9_\-]+)\.[^\"\']*[\"\'])/i',
                 'message' => 'Cross-module config access detected.',
             ],
             [
                 'type' => 'cross_module_db_query',
-                'pattern' => '/\bDB::table\(\s*[\"\']([a-z0-9_\.]+)[\"\']\s*\)/i',
-                'message' => 'Cross-module DB query detected via DB::table().',
+                'pattern' => '/\b(?:DB|Schema)::table\(\s*[\"\']([^\"\']+)[\"\']/i',
+                'message' => 'Cross-module DB query detected via DB::table() / Schema::table().',
             ],
         ];
     }
@@ -470,9 +564,7 @@ class ViolationScanner
         }
 
         $importBody = trim($parts[1]);
-        if (str_starts_with($importBody, 'function ') || str_starts_with($importBody, 'const ')) {
-            return [];
-        }
+        $importBody = (string) preg_replace('/^(?:function|const)\s+/i', '', $importBody);
 
         $illegal = [];
 
@@ -482,8 +574,8 @@ class ViolationScanner
             $items = explode(',', $groupMatch[2]);
 
             foreach ($items as $item) {
-                $clean = trim($item);
-                if ($clean === '' || str_starts_with($clean, 'function ') || str_starts_with($clean, 'const ')) {
+                $clean = (string) preg_replace('/^(?:function|const)\s+/i', '', trim($item));
+                if ($clean === '') {
                     continue;
                 }
 
@@ -586,7 +678,7 @@ class ViolationScanner
             return 'Auth';
         }
 
-        if ($type === 'cross_module_config' && preg_match('/config\(\s*[\"\']([^\"\']+)[\"\']/i', $match, $parts)) {
+        if ($type === 'cross_module_config' && preg_match('/[\"\']([a-z0-9_\-]+\.[^\"\']*)[\"\']/i', $match, $parts)) {
             return $parts[1];
         }
 
@@ -614,7 +706,7 @@ class ViolationScanner
      */
     private function shouldSkipCrossModuleConfig(string $currentModule, string $match, array $moduleNames): bool
     {
-        if (! preg_match('/config\(\s*[\"\']([a-z0-9_\-]+)\./i', $match, $parts)) {
+        if (! preg_match('/[\"\']([a-z0-9_\-]+)\./i', $match, $parts)) {
             return true;
         }
 
@@ -703,6 +795,7 @@ class ViolationScanner
     {
         $violations = [];
         $contractsFolder = $this->context->contractsFolder();
+        $parser = $this->activeFileParser ?? (class_exists(ParserFactory::class) ? new PhpFileParser : null);
 
         $moduleFinder = (new Finder)
             ->directories()
@@ -720,6 +813,7 @@ class ViolationScanner
             }
 
             $providerContent = (string) file_get_contents($providerPath);
+            $boundInterfaces = $this->extractBoundInterfaces($providerPath, $providerContent, $parser);
             [$registerLine, $registerColumn] = $this->locateRegisterMethod($providerContent);
 
             $contractFinder = (new Finder)
@@ -730,38 +824,156 @@ class ViolationScanner
                 ->sortByName();
 
             foreach ($contractFinder as $contractFile) {
-                $contractContent = $contractFile->getContents();
+                $contractPath = ModuleContext::normalizePath($contractFile->getRealPath() ?: $contractFile->getPathname());
+                $interfaces = $this->extractInterfaceNames($contractPath, $contractFile->getContents(), $parser);
 
-                if (! preg_match('/\binterface\s+([A-Za-z0-9_]+)\b/', $contractContent, $interfaceMatch)) {
-                    continue;
+                foreach ($interfaces as $interfaceName) {
+                    if (isset($boundInterfaces[strtolower($interfaceName)])) {
+                        continue;
+                    }
+
+                    $violations[] = [
+                        'type' => 'missing_binding',
+                        'file' => ModuleContext::normalizePath($providerPath),
+                        'line' => $registerLine,
+                        'column' => $registerColumn,
+                        'target' => $interfaceName,
+                        'message' => sprintf(
+                            'Missing binding for contract %s in module %s provider.',
+                            $interfaceName,
+                            $moduleName
+                        ),
+                        'fix' => sprintf('Bind %s::class to its implementation inside %sServiceProvider::register().', $interfaceName, $moduleName),
+                    ];
                 }
-
-                $interfaceName = $interfaceMatch[1];
-
-                if (
-                    str_contains($providerContent, $interfaceName.'::class')
-                    || str_contains($providerContent, '\\'.$contractsFolder.'\\'.$interfaceName)
-                ) {
-                    continue;
-                }
-
-                $violations[] = [
-                    'type' => 'missing_binding',
-                    'file' => ModuleContext::normalizePath($providerPath),
-                    'line' => $registerLine,
-                    'column' => $registerColumn,
-                    'target' => $interfaceName,
-                    'message' => sprintf(
-                        'Missing binding for contract %s in module %s provider.',
-                        $interfaceName,
-                        $moduleName
-                    ),
-                    'fix' => sprintf('Bind %s::class to its implementation inside %sServiceProvider::register().', $interfaceName, $moduleName),
-                ];
             }
         }
 
         return $violations;
+    }
+
+    /**
+     * Extract interface short names bound in a module ServiceProvider via AST
+     * (ignoring comments and bare `use` imports), with comment-stripped regex fallback.
+     *
+     * @return array<string, true>
+     */
+    private function extractBoundInterfaces(string $providerPath, string $providerContent, ?PhpFileParser $parser): array
+    {
+        $bound = [];
+        $bindingMethods = ['bind', 'singleton', 'scoped', 'bindif', 'singletonif', 'scopedif', 'instance', 'extend'];
+
+        if ($parser !== null) {
+            $parsed = $parser->parse($providerPath, $providerContent);
+            if (is_array($parsed['ast'])) {
+                $finder = new NodeFinder;
+
+                // Method calls: $this->app->bind(FooInterface::class, ...), singleton(...), etc.
+                foreach ($finder->findInstanceOf($parsed['ast'], Expr\MethodCall::class) as $call) {
+                    if (! $call->name instanceof Identifier) {
+                        continue;
+                    }
+
+                    if (! in_array(strtolower($call->name->toString()), $bindingMethods, true)) {
+                        continue;
+                    }
+
+                    $firstArg = $call->args[0] ?? null;
+                    if (! $firstArg instanceof Arg) {
+                        continue;
+                    }
+
+                    $name = $this->interfaceShortNameFromExpr($firstArg->value);
+                    if ($name !== null) {
+                        $bound[strtolower($name)] = true;
+                    }
+                }
+
+                // Provider properties: public array $bindings = [...]; / $singletons = [...];
+                foreach ($finder->findInstanceOf($parsed['ast'], Stmt\Property::class) as $property) {
+                    foreach ($property->props as $prop) {
+                        if (! in_array(strtolower($prop->name->toString()), ['bindings', 'singletons'], true)) {
+                            continue;
+                        }
+
+                        if (! $prop->default instanceof Expr\Array_) {
+                            continue;
+                        }
+
+                        foreach ($prop->default->items as $item) {
+                            if ($item->key === null) {
+                                continue;
+                            }
+
+                            $name = $this->interfaceShortNameFromExpr($item->key);
+                            if ($name !== null) {
+                                $bound[strtolower($name)] = true;
+                            }
+                        }
+                    }
+                }
+
+                return $bound;
+            }
+        }
+
+        // Fallback: strip comments and match explicit binding calls / property maps.
+        $stripped = DependencyGraph::stripCommentsPreservingOffsets($providerContent);
+        if (preg_match_all('/\b(?:bind|singleton|scoped|bindIf|singletonIf|scopedIf|instance|extend)\s*\(\s*([\\\\A-Za-z0-9_]+)::class/i', $stripped, $matches)) {
+            foreach ($matches[1] as $className) {
+                $parts = explode('\\', $className);
+                $bound[strtolower(end($parts))] = true;
+            }
+        }
+
+        if (preg_match_all('/([\\\\A-Za-z0-9_]+)::class\s*=>/i', $stripped, $mapMatches)) {
+            foreach ($mapMatches[1] as $className) {
+                $parts = explode('\\', $className);
+                $bound[strtolower(end($parts))] = true;
+            }
+        }
+
+        return $bound;
+    }
+
+    private function interfaceShortNameFromExpr(Expr $expr): ?string
+    {
+        if ($expr instanceof Expr\ClassConstFetch && $expr->class instanceof Name) {
+            $name = $expr->name instanceof Identifier ? strtolower($expr->name->toString()) : '';
+            if ($name === 'class') {
+                return $expr->class->getLast();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function extractInterfaceNames(string $path, string $content, ?PhpFileParser $parser): array
+    {
+        if ($parser !== null) {
+            $parsed = $parser->parse($path, $content);
+            if (is_array($parsed['ast'])) {
+                $finder = new NodeFinder;
+                $names = [];
+                foreach ($finder->findInstanceOf($parsed['ast'], Stmt\Interface_::class) as $iface) {
+                    if ($iface->name instanceof Identifier) {
+                        $names[] = $iface->name->toString();
+                    }
+                }
+
+                return $names;
+            }
+        }
+
+        $stripped = DependencyGraph::stripCommentsPreservingOffsets($content);
+        if (preg_match_all('/\binterface\s+([A-Za-z0-9_]+)\b/', $stripped, $matches)) {
+            return $matches[1];
+        }
+
+        return [];
     }
 
     /**

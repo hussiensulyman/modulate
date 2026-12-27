@@ -206,6 +206,15 @@ final class ModuleContext
             return '';
         }
 
+        // Strip SQL aliases such as "payments as p" or "payments p".
+        $clean = (string) preg_replace('/\s+as\s+[a-z0-9_]+$/i', '', $clean);
+        $clean = (string) preg_replace('/\s+[a-z0-9_]+$/i', '', $clean);
+        $clean = trim($clean, " \t\n\r\0\x0B`\"'");
+
+        if ($clean === '') {
+            return '';
+        }
+
         $parts = explode('.', $clean);
 
         return end($parts);

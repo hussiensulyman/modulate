@@ -18,7 +18,7 @@ Thank you for your interest in contributing. This document explains how to get s
 
 - PHP 8.2+
 - Composer
-- Laravel 10, 11, or 12 (for testing inside a project)
+- Laravel 10, 11, 12, or 13 (for testing inside a project; Laravel 13 requires PHP 8.3+)
 
 ### Clone and install
 

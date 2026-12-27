@@ -7,6 +7,8 @@ namespace Modulate\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use Modulate\Support\ModuleAnalyzer;
+use Modulate\Support\ModuleContext;
+use Symfony\Component\Finder\Finder;
 
 class ExtractCommand extends Command
 {
@@ -18,7 +20,8 @@ class ExtractCommand extends Command
     public function handle(): int
     {
         $module = Str::studly((string) $this->argument('name'));
-        $analyzer = new ModuleAnalyzer;
+        $context = ModuleContext::fromConfig();
+        $analyzer = new ModuleAnalyzer($context);
         $modulePath = $analyzer->modulePath($module);
 
         if (! is_dir($modulePath)) {
@@ -29,7 +32,10 @@ class ExtractCommand extends Command
 
         $contracts = $analyzer->exposedContractsWithMethods($module);
         $contractDeps = $analyzer->contractDependencies($module);
+        $inboundConsumers = $analyzer->inboundContractConsumers($module);
         $eventDeps = $analyzer->eventDependencies($module);
+        $ownedEvents = $analyzer->ownedDispatchedEvents($module);
+        $inboundSubscribers = $analyzer->inboundEventListeners($module);
         $migrations = $analyzer->migrationFiles($module);
         $fkCandidates = $analyzer->foreignKeyCandidates($module);
 
@@ -56,6 +62,19 @@ class ExtractCommand extends Command
         }
 
         $this->newLine();
+        $this->line('Inbound contract consumers (other modules needing HTTP clients):');
+        if ($inboundConsumers === []) {
+            $this->line('  [ ] None detected');
+        } else {
+            foreach ($inboundConsumers as $consumer => $interfaces) {
+                foreach ($interfaces as $interface) {
+                    $this->line(sprintf('  [ ] %s consumes %s', $consumer, $interface));
+                    $this->line(sprintf('      -> Rebind %s in %s to HTTP client', $interface, $consumer));
+                }
+            }
+        }
+
+        $this->newLine();
         $this->line('Contracts this module depends on (need HTTP clients):');
         if ($contractDeps === []) {
             $this->line('  [ ] None detected');
@@ -70,9 +89,12 @@ class ExtractCommand extends Command
 
         $this->newLine();
         $this->line('Events this module fires (need message broker publishing):');
-        if ($eventDeps['fires'] === []) {
+        if ($ownedEvents === [] && $eventDeps['fires'] === []) {
             $this->line('  [ ] None detected');
         } else {
+            foreach ($ownedEvents as $owned) {
+                $this->line(sprintf('  [ ] %s (owned) -> topic: %s.%s', $owned['event'], strtolower($module), strtolower($owned['event'])));
+            }
             foreach ($eventDeps['fires'] as $edge) {
                 $this->line(sprintf('  [ ] %s -> topic: %s.%s', $edge['event'], strtolower($edge['target']), strtolower($edge['event'])));
             }
@@ -89,13 +111,32 @@ class ExtractCommand extends Command
         }
 
         $this->newLine();
+        $this->line('Inbound event subscribers (other modules needing broker consumers):');
+        if ($inboundSubscribers === []) {
+            $this->line('  [ ] None detected');
+        } else {
+            foreach ($inboundSubscribers as $subscriber => $events) {
+                foreach ($events as $event) {
+                    $this->line(sprintf('  [ ] %s listens to %s', $subscriber, $event));
+                }
+            }
+        }
+
+        $this->newLine();
         $this->line('Migrations to move:');
         if ($migrations === []) {
             $this->line('  [ ] No module migrations detected');
         } else {
-            $this->line(sprintf('  [ ] Modules/%s/Migrations/ -> <service>/database/migrations/', $module));
+            $basePrefix = rtrim(ModuleContext::normalizePath(base_path()), '/').'/';
+            $relMigrations = ModuleContext::normalizePath($modulePath.'/Migrations');
+            if (str_starts_with($relMigrations, $basePrefix)) {
+                $relMigrations = substr($relMigrations, strlen($basePrefix));
+            }
+            $this->line(sprintf('  [ ] %s/ -> <service>/database/migrations/', $relMigrations));
             foreach ($migrations as $migration) {
-                $this->line(sprintf('      - %s', str_replace(base_path().'/', '', $migration)));
+                $normMig = ModuleContext::normalizePath($migration);
+                $display = str_starts_with($normMig, $basePrefix) ? substr($normMig, strlen($basePrefix)) : $normMig;
+                $this->line(sprintf('      - %s', $display));
             }
         }
 
@@ -126,8 +167,8 @@ class ExtractCommand extends Command
                 continue;
             }
 
-            $tests = glob($suitePath.'/*.php') ?: [];
-            $this->line(sprintf('  [ ] Tests/%s/ (%d tests)', $suite, count($tests)));
+            $count = iterator_count((new Finder)->files()->name('*.php')->in($suitePath));
+            $this->line(sprintf('  [ ] Tests/%s/ (%d tests)', $suite, $count));
         }
 
         $this->line(str_repeat('=', 60));

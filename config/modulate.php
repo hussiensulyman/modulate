@@ -10,8 +10,13 @@ return [
 
     // 'auto'   — scan modules path and register all providers
     // 'manual' — only register providers listed below
-    // Both modes always register providers listed in 'providers'
+    // 'hybrid' — deprecated alias of 'auto' (removed in v2.0)
+    // All modes always register providers listed in 'providers'
     'discovery' => 'auto',
+
+    // Optional path to compiled provider manifest written by `php artisan modulate:cache`.
+    // Defaults to bootstrap/cache/modulate.php when null.
+    'cache_path' => null,
 
     'providers' => [
         // \App\Modules\Legacy\LegacyServiceProvider::class,
@@ -42,7 +47,7 @@ return [
     'use_ast' => true,
 
     // Architecture linting belongs in CI by default. Set to true to opt in to
-    // running modulate:check during php artisan optimize.
+    // running modulate:check during php artisan optimize (Laravel 11+).
     'check_on_optimize' => false,
 
     // Optional module dependency allowlist matrix.

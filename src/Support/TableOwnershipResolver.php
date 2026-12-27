@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modulate\Support;
 
+use Illuminate\Support\Str;
 use Symfony\Component\Finder\Finder;
 
 final class TableOwnershipResolver
@@ -14,13 +15,18 @@ final class TableOwnershipResolver
     private array $modelTables = [];
 
     /**
+     * @var array<string, array<int, string>>
+     */
+    private array $implicitModelTables = [];
+
+    /**
      * @param  array<int, string>  $moduleNames
      */
     public function __construct(
         private readonly ModuleContext $context,
         private readonly array $moduleNames,
     ) {
-        $this->modelTables = $this->discoverModelTables();
+        $this->discoverModelTables();
     }
 
     /**
@@ -68,15 +74,38 @@ final class TableOwnershipResolver
             ];
         }
 
+        $implicitOwners = $this->implicitModelTables[$normalized] ?? [];
+        if ($implicitOwners !== []) {
+            if ($this->containsModule($implicitOwners, $currentModule)) {
+                return null;
+            }
+
+            if (count($implicitOwners) === 1) {
+                return [
+                    'owner' => $implicitOwners[0],
+                    'certainty' => 'certain',
+                    'reason' => 'implicit Eloquent model table',
+                ];
+            }
+
+            return [
+                'owner' => implode(', ', $implicitOwners),
+                'certainty' => 'heuristic',
+                'reason' => 'multiple models infer this table name',
+            ];
+        }
+
         $exactMatches = [];
         $prefixMatches = [];
 
         foreach ($this->moduleNames as $moduleName) {
             $snake = $this->snakeCase($moduleName);
-            if ($normalized === $snake || $normalized === $snake.'s') {
+            $plural = Str::plural($snake);
+            if ($normalized === $snake || $normalized === $plural || $normalized === $snake.'s') {
                 $exactMatches[] = $moduleName;
             } elseif (
                 str_starts_with($normalized, $snake.'_')
+                || str_starts_with($normalized, $plural.'_')
                 || str_starts_with($normalized, $snake.'s_')
             ) {
                 $prefixMatches[] = $moduleName;
@@ -118,12 +147,10 @@ final class TableOwnershipResolver
         return null;
     }
 
-    /**
-     * @return array<string, array<int, string>>
-     */
-    private function discoverModelTables(): array
+    private function discoverModelTables(): void
     {
-        $map = [];
+        $explicit = [];
+        $implicit = [];
 
         foreach ($this->moduleNames as $moduleName) {
             $modelsPath = $this->context->modulePath($moduleName).'/Models';
@@ -134,28 +161,45 @@ final class TableOwnershipResolver
             $finder = (new Finder)
                 ->files()
                 ->name('*.php')
+                ->notName('*.blade.php')
                 ->in($modelsPath)
                 ->sortByName();
 
             foreach ($finder as $file) {
-                $content = $file->getContents();
-                if (! preg_match('/protected\s+(?:\??string\s+)?\$table\s*=\s*[\'"]([a-zA-Z0-9_\.]+)[\'"]\s*;/', $content, $match)) {
+                $rawContent = $file->getContents();
+                $content = DependencyGraph::stripCommentsPreservingOffsets($rawContent);
+
+                if (preg_match('/protected\s+(?:\??string\s+)?\$table\s*=\s*[\'"]([a-zA-Z0-9_\.]+)[\'"]\s*;/', $content, $match)) {
+                    $table = ModuleContext::normalizeTableName($match[1]);
+                    if ($table !== '') {
+                        $explicit[$table] ??= [];
+                        if (! in_array($moduleName, $explicit[$table], true)) {
+                            $explicit[$table][] = $moduleName;
+                        }
+                    }
+
                     continue;
                 }
 
-                $table = ModuleContext::normalizeTableName($match[1]);
-                if ($table === '') {
-                    continue;
-                }
-
-                $map[$table] ??= [];
-                if (! in_array($moduleName, $map[$table], true)) {
-                    $map[$table][] = $moduleName;
+                // Infer standard Eloquent table name when class explicitly extends an Eloquent base.
+                if (preg_match('/\bclass\s+([A-Za-z_][A-Za-z0-9_]*)\s+extends\s+([\\\\A-Za-z_][\\\\A-Za-z0-9_]*)/', $content, $classMatch)) {
+                    $baseParts = explode('\\', $classMatch[2]);
+                    $baseShort = end($baseParts);
+                    if (in_array($baseShort, ['Model', 'Authenticatable', 'Pivot', 'BaseModel'], true)) {
+                        $inferred = Str::snake(Str::pluralStudly($classMatch[1]));
+                        if ($inferred !== '') {
+                            $implicit[$inferred] ??= [];
+                            if (! in_array($moduleName, $implicit[$inferred], true)) {
+                                $implicit[$inferred][] = $moduleName;
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        return $map;
+        $this->modelTables = $explicit;
+        $this->implicitModelTables = $implicit;
     }
 
     /**

@@ -13,7 +13,8 @@ class MakeActionCommand extends Command
 
     protected $signature = 'modulate:make-action
         {module : Existing module name}
-        {name : Action class name}';
+        {name : Action class name}
+        {--f|force : Overwrite existing file}';
 
     protected $description = 'Generate a single-responsibility action class inside an existing module.';
 
@@ -21,6 +22,11 @@ class MakeActionCommand extends Command
     {
         $module = $this->moduleName((string) $this->argument('module'));
         $className = $this->moduleName((string) $this->argument('name'));
+        if (($error = $this->validateIdentifier($className, 'Action name')) !== null) {
+            $this->components->error($error);
+
+            return self::FAILURE;
+        }
 
         $modulePath = $this->moduleBasePath($module);
         if (! is_dir($modulePath)) {
@@ -29,11 +35,12 @@ class MakeActionCommand extends Command
             return self::FAILURE;
         }
 
-        $this->writeFromStub(
-            'make/action.stub',
-            $modulePath.'/Actions/'.$className.'.php',
-            $this->baseReplacements($module, $className)
-        );
+        $target = $modulePath.'/Actions/'.$className.'.php';
+        if (! $this->ensureWritableTarget($target, (bool) $this->option('force'))) {
+            return self::FAILURE;
+        }
+
+        $this->writeFromStub('make/action.stub', $target, $this->baseReplacements($module, $className));
 
         $this->components->info(sprintf('Action [%s] generated in module [%s].', $className, $module));
 

@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Modulate\Support;
 
 use Illuminate\Support\Str;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Stmt;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
+use PhpParser\PrettyPrinter\Standard as PrettyPrinter;
 use Symfony\Component\Finder\Finder;
 
 class ModuleAnalyzer
@@ -75,6 +80,8 @@ class ModuleAnalyzer
     }
 
     /**
+     * Return contract interface short names discovered in the module's contracts folder.
+     *
      * @return array<int, string>
      */
     public function moduleContracts(string $module): array
@@ -94,12 +101,130 @@ class ModuleAnalyzer
         $contracts = [];
 
         foreach ($finder as $file) {
-            if (preg_match('/\binterface\s+([A-Za-z0-9_]+)\b/', $file->getContents(), $match)) {
-                $contracts[] = $match[1];
+            $stripped = DependencyGraph::stripCommentsPreservingOffsets($file->getContents());
+            if (preg_match_all('/\binterface\s+([A-Za-z0-9_]+)\b/', $stripped, $matches)) {
+                foreach ($matches[1] as $name) {
+                    $contracts[] = $name;
+                }
             }
         }
 
-        return $contracts;
+        return array_values(array_unique($contracts));
+    }
+
+    /**
+     * Return full contract FQCNs (including nested sub-namespaces inside Contracts/).
+     *
+     * @return array<int, array{short: string, fqcn: string}>
+     */
+    public function moduleContractClasses(string $module): array
+    {
+        $contractsPath = $this->modulePath($module).'/'.$this->contractsFolder();
+        if (! is_dir($contractsPath)) {
+            return [];
+        }
+
+        $defaultNs = $this->moduleNamespace($module).'\\'.str_replace('/', '\\', $this->contractsFolder());
+        $finder = (new Finder)
+            ->files()
+            ->name('*.php')
+            ->notName('*.blade.php')
+            ->in($contractsPath)
+            ->sortByName();
+
+        $classes = [];
+        $seen = [];
+
+        foreach ($finder as $file) {
+            $stripped = DependencyGraph::stripCommentsPreservingOffsets($file->getContents());
+            $ns = $defaultNs;
+            if (preg_match('/^\s*namespace\s+([^;]+);/m', $stripped, $nsMatch)) {
+                $ns = ltrim(trim($nsMatch[1]), '\\');
+            }
+
+            if (preg_match_all('/\binterface\s+([A-Za-z0-9_]+)\b/', $stripped, $matches)) {
+                foreach ($matches[1] as $short) {
+                    $fqcn = $ns.'\\'.$short;
+                    if (isset($seen[$fqcn])) {
+                        continue;
+                    }
+                    $seen[$fqcn] = true;
+                    $classes[] = ['short' => $short, 'fqcn' => $fqcn];
+                }
+            }
+        }
+
+        return $classes;
+    }
+
+    /**
+     * Same-module domain events dispatched by $module (needed for broker publishing during extraction).
+     *
+     * @return array<int, array{event: string, class: string, file: string, line: int, column: int}>
+     */
+    public function ownedDispatchedEvents(string $module): array
+    {
+        return $this->dependencyGraph()->ownedDispatchedEvents($module);
+    }
+
+    /**
+     * Other modules that depend on $module's published contracts.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function inboundContractConsumers(string $module): array
+    {
+        $consumers = [];
+
+        foreach ($this->discoverModules() as $other) {
+            if (strcasecmp($other, $module) === 0) {
+                continue;
+            }
+
+            $deps = $this->contractDependencies($other);
+            foreach ($deps as $target => $contracts) {
+                if (strcasecmp($target, $module) === 0 && $contracts !== []) {
+                    $consumers[$other] = $contracts;
+                }
+            }
+        }
+
+        ksort($consumers);
+
+        return $consumers;
+    }
+
+    /**
+     * Other modules that listen to domain events owned by $module.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function inboundEventListeners(string $module): array
+    {
+        $subscribers = [];
+
+        foreach ($this->discoverModules() as $other) {
+            if (strcasecmp($other, $module) === 0) {
+                continue;
+            }
+
+            $events = $this->eventDependencies($other);
+            $matched = [];
+            foreach ($events['listens'] as $edge) {
+                if (strcasecmp($edge['target'], $module) === 0) {
+                    $matched[] = $edge['event'];
+                }
+            }
+
+            if ($matched !== []) {
+                sort($matched);
+                $subscribers[$other] = array_values(array_unique($matched));
+            }
+        }
+
+        ksort($subscribers);
+
+        return $subscribers;
     }
 
     /**
@@ -223,30 +348,59 @@ class ModuleAnalyzer
             ->in($contractsPath)
             ->sortByName();
 
+        $parser = class_exists(ParserFactory::class) ? ($this->fileParser ?? new PhpFileParser) : null;
+        $printer = $parser !== null ? new PrettyPrinter : null;
+        $nodeFinder = $parser !== null ? new NodeFinder : null;
         $contracts = [];
 
         foreach ($finder as $file) {
+            $path = ModuleContext::normalizePath($file->getRealPath() ?: $file->getPathname());
             $content = $file->getContents();
-            if (! preg_match('/\binterface\s+([A-Za-z0-9_]+)\b/', $content, $interfaceMatch)) {
+
+            if ($parser !== null) {
+                $parsed = $parser->parse($path, $content);
+                if (is_array($parsed['ast'])) {
+                    foreach ($nodeFinder->findInstanceOf($parsed['ast'], Stmt\Interface_::class) as $iface) {
+                        if (! $iface->name instanceof Identifier) {
+                            continue;
+                        }
+
+                        $methods = [];
+                        foreach ($iface->getMethods() as $method) {
+                            $params = array_map(
+                                static fn ($param): string => $printer->prettyPrint([$param]),
+                                $method->params
+                            );
+                            $returnType = $method->returnType !== null
+                                ? ': '.$printer->prettyPrint([$method->returnType])
+                                : '';
+                            $sig = sprintf('%s(%s)%s', $method->name->toString(), implode(', ', $params), $returnType);
+                            $methods[] = preg_replace('/\s+/', ' ', $sig) ?? $sig;
+                        }
+
+                        $contracts[$iface->name->toString()] = $methods;
+                    }
+
+                    continue;
+                }
+            }
+
+            $stripped = DependencyGraph::stripCommentsPreservingOffsets($content);
+            if (! preg_match('/\binterface\s+([A-Za-z0-9_]+)\b/', $stripped, $interfaceMatch)) {
                 continue;
             }
 
             $methods = [];
             preg_match_all(
-                '/public\s+function\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)\s*:\s*([^;{]+)\s*;/m',
-                $content,
+                '/(?:public\s+)?function\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)(?:\s*:\s*([^;{]+))?\s*;/ms',
+                $stripped,
                 $methodMatches,
                 PREG_SET_ORDER
             );
 
             foreach ($methodMatches as $methodMatch) {
-                $signature = sprintf(
-                    '%s(%s): %s',
-                    $methodMatch[1],
-                    trim($methodMatch[2]),
-                    trim($methodMatch[3])
-                );
-
+                $returnPart = isset($methodMatch[3]) && trim($methodMatch[3]) !== '' ? ': '.trim($methodMatch[3]) : '';
+                $signature = sprintf('%s(%s)%s', $methodMatch[1], trim($methodMatch[2]), $returnPart);
                 $methods[] = preg_replace('/\s+/', ' ', $signature) ?? $signature;
             }
 
@@ -288,21 +442,43 @@ class ModuleAnalyzer
         $candidates = [];
 
         foreach ($this->migrationFiles($module) as $path) {
-            $content = (string) file_get_contents($path);
+            $content = DependencyGraph::stripCommentsPreservingOffsets((string) file_get_contents($path));
 
+            // foreignId/foreignUuid/foreignUlid('col')->constrained('table'?)
             preg_match_all(
-                "/foreignId\\('([A-Za-z0-9_]+)'\\)\\s*->\\s*constrained\\('([A-Za-z0-9_]+)'\\)/",
+                '/(?:foreignId|foreignUuid|foreignUlid)\(\s*[\'"]([A-Za-z0-9_]+)[\'"]\s*\)\s*->\s*constrained\(\s*(?:[\'"]([A-Za-z0-9_]+)[\'"])?\s*\)/',
                 $content,
                 $matches,
                 PREG_SET_ORDER
             );
 
             foreach ($matches as $match) {
-                $candidates[] = sprintf('%s -> %s.id', $match[1], $match[2]);
+                $column = $match[1];
+                $table = isset($match[2])
+                    ? $match[2]
+                    : Str::plural((string) preg_replace('/_id$/', '', $column));
+                $candidates[] = sprintf('%s -> %s.id', $column, $table);
             }
 
+            // foreignIdFor(User::class)
             preg_match_all(
-                "/foreign\\('([A-Za-z0-9_]+)'\\).*?->on\\('([A-Za-z0-9_]+)'\\)/s",
+                '/foreignIdFor\(\s*([\\\\A-Za-z0-9_]+)::class(?:\s*,\s*[\'"]([A-Za-z0-9_]+)[\'"])?\s*\)/',
+                $content,
+                $idForMatches,
+                PREG_SET_ORDER
+            );
+
+            foreach ($idForMatches as $match) {
+                $parts = explode('\\', $match[1]);
+                $modelShort = end($parts);
+                $column = $match[2] ?? Str::snake($modelShort).'_id';
+                $table = Str::snake(Str::pluralStudly($modelShort));
+                $candidates[] = sprintf('%s -> %s.id', $column, $table);
+            }
+
+            // Legacy foreign('col')->references('id')->on('table')
+            preg_match_all(
+                '/foreign\(\s*[\'"]([A-Za-z0-9_]+)[\'"]\s*\).*?->on\(\s*[\'"]([A-Za-z0-9_]+)[\'"]\s*\)/s',
                 $content,
                 $legacyMatches,
                 PREG_SET_ORDER

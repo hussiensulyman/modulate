@@ -4,47 +4,38 @@ Modulate ships a reusable composite GitHub Action at:
 
 `.github/actions/modulate-lint/action.yml`
 
-This action runs `php artisan modulate:lint --ci` and supports both installation methods:
-
-- Packagist (`composer require hussiensulyman/modulate`)
-- Composer path repository (local package path)
-
-As long as `composer install` has completed in CI, the action behavior is identical.
+This action runs `php artisan modulate:lint --ci --use-ast` under `bash -eo pipefail` (with `set +e`/`set -e` guarding soft-fail mode and all inputs passed via `env:` to prevent script injection). It works identically whether Modulate is installed from Packagist (`composer require hussiensulyman/modulate`) or a Composer path repository, as long as `composer install` has completed.
 
 ## Inputs
 
 - `working-directory` (default: `./`)
-- `config-path` (default: `config/modulate.php`)
-- `fail-on-violations` (default: `true`)
+- `config-path` (default: `''` — empty uses `config/modulate.php` automatically if published, or package defaults without failing zero-config repos)
+- `fail-on-violations` (default: `'true'`)
 
-## Manual Validation Checklist
+## Usage
 
-1. Validate action syntax with `actionlint`.
-
-```bash
-actionlint
-```
-
-2. Run in a sample Laravel project with intentional violations.
+Blocking mode (recommended for CI):
 
 ```yaml
-- name: Run Modulate lint (expect failure)
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.0.0
+- name: Run Modulate lint
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
 ```
 
-Expected result: workflow step exits with code `1`.
-
-3. Run again in a clean sample project.
-
-Expected result: workflow step exits with code `0`.
-
-4. Optional non-blocking mode:
+Optional non-blocking mode while migrating a legacy monolith:
 
 ```yaml
 - name: Run Modulate lint (non-blocking)
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.0.0
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
   with:
     fail-on-violations: 'false'
 ```
 
-Expected result: warnings are emitted, but the step succeeds.
+Custom config file override:
+
+```yaml
+- name: Run Modulate lint (custom config)
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
+  with:
+    working-directory: ./backend
+    config-path: config/modulate.php
+```

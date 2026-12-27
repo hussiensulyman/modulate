@@ -2,7 +2,7 @@
 
 This document tracks the line-by-line audit of `hussiensulyman/modulate`, comparing all Markdown documentation (`README.md`, `docs/*.md`, `extensions/vscode-modulate/README.md`) against the PHP/TypeScript implementation (`src/`, `config/`, `stubs/`, `extensions/`, `.github/`).
 
-> **Status Update:** All **31 tracked items** — all 24 audit findings (`A-01`–`A-12`, `B-01`–`B-08`, `C-01`–`C-04`) AND all 7 roadmap capabilities (`R-01`–`R-07`) — have been **implemented and test-verified** (76 Pest tests / 438 assertions + 6 VS Code extension tests passing).
+> **Status Update:** All **31 tracked items** — all 24 audit findings (`A-01`–`A-12`, `B-01`–`B-08`, `C-01`–`C-04`) AND all 7 roadmap capabilities (`R-01`–`R-07`) — have been **implemented and test-verified**. See `docs/CHANGELOG.md` for subsequent `v1.3.x` and `v1.4.0` improvements (130 Pest tests / 778 assertions + 8 VS Code extension tests passing).
 
 ---
 

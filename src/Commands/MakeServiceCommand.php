@@ -13,7 +13,8 @@ class MakeServiceCommand extends Command
 
     protected $signature = 'modulate:make-service
         {module : Existing module name}
-        {name : Service base name}';
+        {name : Service base name}
+        {--f|force : Overwrite existing files}';
 
     protected $description = 'Generate a service class and its contract interface in an existing module.';
 
@@ -21,6 +22,11 @@ class MakeServiceCommand extends Command
     {
         $module = $this->moduleName((string) $this->argument('module'));
         $name = $this->moduleName((string) $this->argument('name'));
+        if (($error = $this->validateIdentifier($name, 'Service name')) !== null) {
+            $this->components->error($error);
+
+            return self::FAILURE;
+        }
 
         $modulePath = $this->moduleBasePath($module);
         if (! is_dir($modulePath)) {
@@ -29,21 +35,21 @@ class MakeServiceCommand extends Command
             return self::FAILURE;
         }
 
-        $serviceClass = $name.'Service';
+        $force = (bool) $this->option('force');
+        $serviceClass = str_ends_with($name, 'Service') ? $name : $name.'Service';
         $contractClass = $serviceClass.'Interface';
+        $serviceTarget = $modulePath.'/Services/'.$serviceClass.'.php';
+        $contractTarget = $modulePath.'/'.$this->contractsFolder().'/'.$contractClass.'.php';
 
-        $this->writeFromStub(
-            'make/service.stub',
-            $modulePath.'/Services/'.$serviceClass.'.php',
-            $this->baseReplacements($module, $serviceClass)
-        );
-        $this->writeFromStub(
-            'make/contract.stub',
-            $modulePath.'/'.$this->contractsFolder().'/'.$contractClass.'.php',
-            $this->baseReplacements($module, $contractClass)
-        );
+        if (! $this->ensureWritableTarget($serviceTarget, $force) || ! $this->ensureWritableTarget($contractTarget, $force)) {
+            return self::FAILURE;
+        }
+
+        $this->writeFromStub('make/service.stub', $serviceTarget, $this->baseReplacements($module, $serviceClass));
+        $this->writeFromStub('make/contract.stub', $contractTarget, $this->baseReplacements($module, $contractClass));
 
         $this->components->info(sprintf('Service [%s] generated in module [%s].', $serviceClass, $module));
+        $this->components->warn(sprintf('Remember to bind %s::class => %s::class in %sServiceProvider::register().', $contractClass, $serviceClass, $module));
 
         return self::SUCCESS;
     }

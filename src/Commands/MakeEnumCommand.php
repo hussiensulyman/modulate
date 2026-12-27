@@ -13,7 +13,8 @@ class MakeEnumCommand extends Command
 
     protected $signature = 'modulate:make-enum
         {module : Existing module name}
-        {name : Enum name}';
+        {name : Enum name}
+        {--f|force : Overwrite existing file}';
 
     protected $description = 'Generate a PHP backed enum inside an existing module.';
 
@@ -21,6 +22,11 @@ class MakeEnumCommand extends Command
     {
         $module = $this->moduleName((string) $this->argument('module'));
         $className = $this->moduleName((string) $this->argument('name'));
+        if (($error = $this->validateIdentifier($className, 'Enum name')) !== null) {
+            $this->components->error($error);
+
+            return self::FAILURE;
+        }
 
         $modulePath = $this->moduleBasePath($module);
         if (! is_dir($modulePath)) {
@@ -29,11 +35,12 @@ class MakeEnumCommand extends Command
             return self::FAILURE;
         }
 
-        $this->writeFromStub(
-            'make/enum.stub',
-            $modulePath.'/Enums/'.$className.'.php',
-            $this->baseReplacements($module, $className)
-        );
+        $target = $modulePath.'/Enums/'.$className.'.php';
+        if (! $this->ensureWritableTarget($target, (bool) $this->option('force'))) {
+            return self::FAILURE;
+        }
+
+        $this->writeFromStub('make/enum.stub', $target, $this->baseReplacements($module, $className));
 
         $this->components->info(sprintf('Enum [%s] generated in module [%s].', $className, $module));
 
