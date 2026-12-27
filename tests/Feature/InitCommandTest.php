@@ -186,9 +186,17 @@ class InitCommandTest extends TestCase
         $this->assertStringContainsString('Module routes are automatically loaded', $apiForced);
 
         $backupDirs = glob(storage_path('modulate-init-backup-*')) ?: [];
+        sort($backupDirs);
         $this->assertNotEmpty($backupDirs);
-        $this->assertFileExists($backupDirs[0].'/routes/web.php');
-        $this->assertStringContainsString("Route::get('/', fn () => 'ok');", (string) file_get_contents($backupDirs[0].'/routes/web.php'));
+        $webBackup = null;
+        foreach (array_reverse($backupDirs) as $dir) {
+            if (is_file($dir.'/routes/web.php')) {
+                $webBackup = $dir.'/routes/web.php';
+                break;
+            }
+        }
+        $this->assertNotNull($webBackup, 'Expected a routes/web.php backup inside '.implode(', ', $backupDirs));
+        $this->assertStringContainsString("Route::get('/', fn () => 'ok');", (string) file_get_contents($webBackup));
     }
 
     public function test_init_preserves_existing_user_model_and_skips_second_run_without_force(): void
