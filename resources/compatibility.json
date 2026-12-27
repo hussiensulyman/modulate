@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "packages": [
+    {
+      "package": "laravel/telescope",
+      "status": "compatible",
+      "notes": "Telescope runs independently of module structure and works out of the box.",
+      "action": "-"
+    },
+    {
+      "package": "barryvdh/laravel-debugbar",
+      "status": "compatible",
+      "notes": "Debugbar automatically collects module routes, queries, and events.",
+      "action": "-"
+    },
+    {
+      "package": "laravel/horizon",
+      "status": "compatible",
+      "notes": "Horizon monitors queued jobs from any module namespace without extra setup.",
+      "action": "-"
+    },
+    {
+      "package": "spatie/laravel-activitylog",
+      "status": "compatible",
+      "notes": "Activitylog works with Eloquent models inside modules without extra setup.",
+      "action": "-"
+    },
+    {
+      "package": "spatie/laravel-backup",
+      "status": "compatible",
+      "notes": "Backup operates at the database and filesystem level independently of modules.",
+      "action": "-"
+    },
+    {
+      "package": "laravel/sanctum",
+      "status": "needs-setup",
+      "notes": "Sanctum may reference App\\Models\\User when running strict module isolation.",
+      "action": "Add HasApiTokens to User model in Auth module"
+    },
+    {
+      "package": "spatie/laravel-permission",
+      "status": "needs-setup",
+      "notes": "Permission needs HasRoles trait on Auth module User model.",
+      "action": "Add HasRoles trait to User model in Auth module"
+    },
+    {
+      "package": "laravel/breeze",
+      "status": "needs-setup",
+      "notes": "Breeze scaffolds controllers and views into default Laravel app/ locations.",
+      "action": "Move generated Auth controllers and views into Auth module"
+    },
+    {
+      "package": "laravel/jetstream",
+      "status": "needs-setup",
+      "notes": "Jetstream scaffolds actions, models, and views into default Laravel locations.",
+      "action": "Move generated auth files into Auth module and update User references"
+    },
+    {
+      "package": "laravel/fortify",
+      "status": "needs-setup",
+      "notes": "Fortify actions and User model references should point to the Auth module.",
+      "action": "Move Fortify actions into Auth module and verify config/auth.php"
+    },
+    {
+      "package": "filament/filament",
+      "status": "needs-setup",
+      "notes": "Filament generates resources under app/Filament by default.",
+      "action": "Register module resource directories in your Filament PanelProvider"
+    },
+    {
+      "package": "livewire/livewire",
+      "status": "needs-setup",
+      "notes": "Livewire discovers components under App\\Livewire by default.",
+      "action": "Register module Livewire components in each module ServiceProvider"
+    },
+    {
+      "package": "laravel/scout",
+      "status": "needs-setup",
+      "notes": "Scout Searchable trait should be attached to models inside owning modules.",
+      "action": "Add Searchable trait to module models and publish config/scout.php"
+    },
+    {
+      "package": "laravel/socialite",
+      "status": "needs-setup",
+      "notes": "Socialite callbacks should live inside the Auth module.",
+      "action": "Place OAuth controllers and routes inside Auth module"
+    },
+    {
+      "package": "laravel/cashier",
+      "status": "needs-setup",
+      "notes": "Cashier Billable trait interacts with the User model or Billing module model.",
+      "action": "Configure Cashier customer model in config/cashier.php or Auth/Billing module"
+    }
+  ]
+}

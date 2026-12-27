@@ -18,12 +18,26 @@ final class ModuleContext
      */
     public const DEFAULT_INFRASTRUCTURE_MODULES = ['Shared'];
 
+    /**
+     * @var array<int, string>
+     */
+    public const DEFAULT_INFRASTRUCTURE_ALLOWED_NAMESPACES = [
+        'DTOs',
+        'Enums',
+        'Exceptions',
+        'Traits',
+        'Http',
+        'Support',
+        'ValueObjects',
+    ];
+
     private readonly string $root;
 
     /**
      * @param  array<string, string>  $tableOwnership
      * @param  array<int, string>  $excludePaths
      * @param  array<int, string>  $infrastructureModules
+     * @param  array<int, string>  $infrastructureAllowedNamespaces
      */
     public function __construct(
         private readonly string $rawRoot,
@@ -33,6 +47,7 @@ final class ModuleContext
         private readonly array $tableOwnership = [],
         private readonly array $excludePaths = self::DEFAULT_EXCLUDE_PATHS,
         private readonly array $infrastructureModules = self::DEFAULT_INFRASTRUCTURE_MODULES,
+        private readonly array $infrastructureAllowedNamespaces = self::DEFAULT_INFRASTRUCTURE_ALLOWED_NAMESPACES,
     ) {
         $this->root = self::normalizePath($rawRoot);
     }
@@ -111,6 +126,26 @@ final class ModuleContext
             $infrastructureModules = self::DEFAULT_INFRASTRUCTURE_MODULES;
         }
 
+        $rawInfraAllowed = config('modulate.infrastructure_allowed_namespaces', self::DEFAULT_INFRASTRUCTURE_ALLOWED_NAMESPACES);
+        if (is_array($rawInfraAllowed)) {
+            $infrastructureAllowedNamespaces = [];
+            foreach ($rawInfraAllowed as $entry) {
+                if (! is_string($entry)) {
+                    continue;
+                }
+
+                $trimmed = trim($entry, " \t\n\r\0\x0B\\/");
+                if ($trimmed === '') {
+                    continue;
+                }
+
+                $infrastructureAllowedNamespaces[] = $trimmed;
+            }
+            $infrastructureAllowedNamespaces = array_values(array_unique($infrastructureAllowedNamespaces));
+        } else {
+            $infrastructureAllowedNamespaces = self::DEFAULT_INFRASTRUCTURE_ALLOWED_NAMESPACES;
+        }
+
         return new self(
             rawRoot: $rawRoot,
             namespace: $namespace,
@@ -119,6 +154,7 @@ final class ModuleContext
             tableOwnership: $tableOwnership,
             excludePaths: $excludePaths,
             infrastructureModules: $infrastructureModules,
+            infrastructureAllowedNamespaces: $infrastructureAllowedNamespaces,
         );
     }
 
@@ -235,6 +271,7 @@ final class ModuleContext
             tableOwnership: $this->tableOwnership,
             excludePaths: $this->excludePaths,
             infrastructureModules: $this->infrastructureModules,
+            infrastructureAllowedNamespaces: $this->infrastructureAllowedNamespaces,
         );
     }
 
@@ -304,16 +341,27 @@ final class ModuleContext
     }
 
     /**
-     * Single source of truth for cross-module import legality:
+     * @return array<int, string>
+     */
+    public function infrastructureAllowedNamespaces(): array
+    {
+        return $this->infrastructureAllowedNamespaces;
+    }
+
+    /**
+     * Single source of truth for v2 cross-module import legality:
      * - Same module: legal
      * - Contracts folder: legal
      * - Events namespace: legal
-     * - Infrastructure modules (default: Shared): legal except Models and Services
+     * - Infrastructure modules (default: Shared): legal only for allowlisted sub-namespaces
      * - Everything else: violation
      */
     public function isLegalCrossModuleReference(ModuleReference $reference): bool
     {
-        return $reference->isLegalCrossModuleReference($this->infrastructureModules);
+        return $reference->isLegalCrossModuleReference(
+            $this->infrastructureModules,
+            $this->infrastructureAllowedNamespaces,
+        );
     }
 
     public function modulePath(string $module): string

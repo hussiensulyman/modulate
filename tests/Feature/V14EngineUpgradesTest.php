@@ -238,8 +238,8 @@ PHP
         );
         $this->files->put($base.'/Routes/routes.php', "<?php\n");
 
-        $this->artisan('modulate:health', ['--no-resolve' => true])->assertExitCode(0);
-        $this->artisan('modulate:health')
+        $this->artisan('modulate:health')->assertExitCode(0);
+        $this->artisan('modulate:health', ['--resolve' => true])
             ->expectsOutputToContain('SHOULD_NOT_RUN_WITH_NO_RESOLVE')
             ->assertExitCode(1);
     }

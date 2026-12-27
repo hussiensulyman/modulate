@@ -24,12 +24,13 @@ class LintCommand extends Command
 
     public function handle(): int
     {
+        $rawFormat = $this->option('format');
         $arguments = [
             '--ci' => (bool) $this->option('ci'),
             '--use-ast' => (bool) $this->option('use-ast'),
             '--no-ast' => (bool) $this->option('no-ast'),
             '--json' => (bool) $this->option('json'),
-            '--format' => (string) ($this->option('format') ?: 'table'),
+            '--format' => is_string($rawFormat) && $rawFormat !== '' ? $rawFormat : 'table',
             '--generate-baseline' => (bool) $this->option('generate-baseline'),
             '--prune-baseline' => (bool) $this->option('prune-baseline'),
             '--fail-on-stale-baseline' => (bool) $this->option('fail-on-stale-baseline'),

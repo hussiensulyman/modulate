@@ -10,7 +10,6 @@ return [
 
     // 'auto'   — scan modules path and register all providers
     // 'manual' — only register providers listed below
-    // 'hybrid' — deprecated alias of 'auto' (removed in v2.0)
     // All modes always register providers listed in 'providers'
     'discovery' => 'auto',
 
@@ -47,7 +46,7 @@ return [
     'use_ast' => true,
 
     // Architecture linting belongs in CI by default. Set to true to opt in to
-    // running modulate:check during php artisan optimize (Laravel 11+).
+    // running modulate:check during php artisan optimize.
     'check_on_optimize' => false,
 
     // Optional module dependency allowlist matrix.
@@ -60,10 +59,21 @@ return [
     // Example: ['payments' => 'Payment', 'subscription_items' => 'Subscription']
     'table_ownership' => [],
 
-    // Infrastructure modules whose non-Model / non-Service primitives (DTOs, Exceptions,
-    // Enums, Traits, Http base classes, Support helpers) may be imported by other modules,
-    // and which are not required to have Routes/, Migrations/, or Tests/ in modulate:health.
+    // Infrastructure modules exempt from Routes/, Migrations/, and Tests/ requirements in modulate:health.
     'infrastructure_modules' => ['Shared'],
+
+    // Sub-namespaces inside infrastructure modules that other modules are allowed to import directly.
+    // Anything outside this allowlist (e.g. Shared\Actions, Shared\Controllers, Shared\Models, Shared\Services)
+    // is reported as a cross-module coupling violation.
+    'infrastructure_allowed_namespaces' => [
+        'DTOs',
+        'Enums',
+        'Exceptions',
+        'Traits',
+        'Http',
+        'Support',
+        'ValueObjects',
+    ],
 
     // Health check directory requirements for non-infrastructure modules.
     'module_migrations' => true,

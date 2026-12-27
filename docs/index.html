@@ -27,7 +27,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.4.1</span>
+        <span class="brand-version">v2.0.0</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -64,7 +64,7 @@
       <div class="container">
         <div class="hero-header-grid">
           <div class="hero-title-col hero-stagger">
-            <div class="hero-spec-line">hussiensulyman/modulate · PHP ^8.2 (tested to 8.6) · Laravel 10–13 · MIT</div>
+            <div class="hero-spec-line">hussiensulyman/modulate · PHP ^8.3 (tested to 8.6) · Laravel 11–13 · MIT</div>
             <h1>Modular monoliths for Laravel.</h1>
             <p class="hero-lead">
               Keep a single deployable Laravel application without letting controllers and models collapse into tangled dependencies. Modulate scaffolds strict vertical modules, enforces boundaries via single-pass AST analysis, and keeps a clean extraction path to microservices when scale demands it.
@@ -73,8 +73,8 @@
 
           <div class="hero-action-col hero-stagger">
             <div class="install-bar">
-              <code><span class="prompt">$</span>composer require hussiensulyman/modulate:^1.0</code>
-              <button type="button" class="copy-btn" data-copy="composer require hussiensulyman/modulate:^1.0">Copy</button>
+              <code><span class="prompt">$</span>composer require hussiensulyman/modulate:^2.0</code>
+              <button type="button" class="copy-btn" data-copy="composer require hussiensulyman/modulate:^2.0">Copy</button>
             </div>
             <div class="hero-install-next">
               <p class="hero-next-cmds">
@@ -452,19 +452,19 @@
               <span class="feature-idx idx-cobalt">02</span>
               <h3>Single-pass AST &amp; Governance scanner</h3>
               <a href="architecture.html#violation-engine">Scanner rules →</a>
-              <p><code>modulate:check</code> and <code>modulate:lint</code> run a single-pass streaming <code>ModuleScanPipeline</code> (<code>--no-ast</code> fallback) catching coupling, cycles, <code>auth()</code>/<code>Config::</code>/SQL alias leaks, and policy breaches with JSON, SARIF 2.1, CI annotations, and <code>--prune-baseline</code>.</p>
+              <p><code>modulate:check</code> and <code>modulate:lint</code> run a single-pass streaming <code>ModuleScanPipeline</code> (<code>--no-ast</code> fallback) catching coupling, Tarjan SCC cycles, <code>auth()</code>/<code>Config::</code>/SQL alias leaks, and policy breaches with JSON, SARIF 2.1, CI annotations, and <code>--prune-baseline</code>.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-emerald">03</span>
               <h3>Health checks &amp; multi-format graphs</h3>
               <a href="commands.html">See outputs →</a>
-              <p><code>modulate:health</code> (<code>--no-resolve</code> option) verifies providers, nested contracts, isolated routes, migrations, and tests without calling <code>boot()</code>. <code>modulate:graph</code> tracks <code>Contracts/</code> &amp; modern events across ASCII, DOT, XSS-safe SVG HTML, and Mermaid.</p>
+              <p><code>modulate:health</code> (side-effect-free <code>bound()</code> default; opt-in <code>--resolve</code>) verifies providers, nested contracts, isolated routes, migrations, and tests without calling <code>boot()</code>. <code>modulate:graph</code> adds <code>--include-violations</code> and a zoom/pan/search SVG template.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-amber">04</span>
               <h3>GitHub Action, Doctor &amp; VS Code v0.2</h3>
               <a href="guides.html#tooling">Tooling →</a>
-              <p>Includes the hardened <code>modulate-lint</code> GitHub Action, 15-package auditing via <code>modulate:doctor</code> (direct <code>require</code> default, <code>--all</code> flag), and VS Code <code>v0.2.0</code> with multi-root lookup, Workspace Trust, warnings squiggles, Quick Fix, and 400ms debounce.</p>
+              <p>Includes the hardened <code>modulate-lint</code> GitHub Action, 15-package auditing via <code>modulate:doctor</code> (default <code>resources/compatibility.json</code>, direct <code>require</code>, <code>--all</code> flag), and VS Code <code>v0.2.0</code> with multi-root lookup, Workspace Trust, warnings squiggles, Quick Fix, and 400ms debounce.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-petrol">05</span>
@@ -579,7 +579,7 @@
             <div class="roadmap-meta">
               <span class="roadmap-ver-badge ver-v14">v1.4 · Completed</span>
               <span class="roadmap-theme">Laravel 13, PHP 8.5/8.6 &amp; Performance</span>
-              <span class="roadmap-status">Latest published: v1.4.1</span>
+              <span class="roadmap-status">Shipped in v1.4.0–v1.4.1</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
@@ -594,16 +594,16 @@
 
           <div class="roadmap-row" data-roadmap-version="v2.0">
             <div class="roadmap-meta">
-              <span class="roadmap-ver-badge ver-v20">v2.0 · Planned</span>
-              <span class="roadmap-theme">Next Major (Breaking)</span>
-              <span class="roadmap-status">Breaking platform &amp; strict boundary upgrades</span>
+              <span class="roadmap-ver-badge ver-v20">v2.0 · Completed</span>
+              <span class="roadmap-theme">Major Baseline &amp; Strict Mode</span>
+              <span class="roadmap-status">Latest release: v2.0.0</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
-                <li><span class="roadmap-dot">→</span><span>Raise baseline to <strong>PHP ^8.3</strong> and <strong>Laravel 11–13</strong> (dropping PHP 8.2 &amp; Laravel 10) and upgrade PHPStan to <strong>Level 8</strong>.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Remove deprecated <code>discovery: 'hybrid'</code> mode and enforce strict <code>infrastructure_allowed_namespaces</code> for <code>Shared/</code>.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Upgrade cycle detection to <strong>Tarjan O(V+E) SCC</strong>, add <code>--include-violations</code>, and extract a zoom/pan/search HTML graph template.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Switch <code>modulate:doctor</code> default to structured <code>resources/compatibility.json</code> and make <code>modulate:health</code> side-effect-free (opt-in <code>--resolve</code>).</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Raised baseline to <strong>PHP ^8.3</strong> and <strong>Laravel 11–13</strong> (dropped PHP 8.2 &amp; Laravel 10) and upgraded PHPStan to <strong>Level 8</strong>.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Removed deprecated <code>discovery: 'hybrid'</code> mode and enforced strict <code>infrastructure_allowed_namespaces</code> for <code>Shared/</code>.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Upgraded cycle detection to <strong>Tarjan O(V+E) SCC</strong>, added <code>--include-violations</code>, and extracted <code>resources/graph-template.html</code> with zoom/pan/search.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Switched <code>modulate:doctor</code> default to structured <code>resources/compatibility.json</code> and made <code>modulate:health</code> side-effect-free (opt-in <code>--resolve</code>).</span></li>
               </ul>
               <span class="roadmap-cmd">$ composer require hussiensulyman/modulate:^2.0</span>
             </div>
@@ -616,7 +616,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong class="footer-brand">Modulate v1.4.1</strong>
+        <strong class="footer-brand">Modulate v2.0.0</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

@@ -72,7 +72,8 @@ class InitCommand extends Command
         $this->updatedFiles = [];
         $this->skippedFiles = [];
         $this->backedUpFiles = [];
-        $this->skip = $this->parseSkip((string) ($this->option('skip') ?? ''));
+        $rawSkip = $this->option('skip');
+        $this->skip = $this->parseSkip(is_string($rawSkip) ? $rawSkip : '');
 
         if ($this->dryRun) {
             $this->line('Running in dry-run mode. No files will be modified.');

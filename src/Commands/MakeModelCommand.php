@@ -22,8 +22,8 @@ class MakeModelCommand extends Command
 
     public function handle(): int
     {
-        $module = $this->moduleName((string) $this->argument('module'));
-        $className = $this->moduleName((string) $this->argument('name'));
+        $module = $this->moduleName($this->stringArgument('module'));
+        $className = $this->moduleName($this->stringArgument('name'));
         if (($error = $this->validateIdentifier($className, 'Model name')) !== null) {
             $this->components->error($error);
 

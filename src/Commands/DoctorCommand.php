@@ -11,7 +11,7 @@ use Modulate\Support\CompatibilityScanner;
 class DoctorCommand extends Command
 {
     protected $signature = 'modulate:doctor
-        {--compatibility= : Path to compatibility markdown file}
+        {--compatibility= : Path to compatibility JSON or markdown file}
         {--installed= : Comma-separated installed package list override}
         {--all : Scan all transitive Composer packages instead of direct composer.json dependencies}
         {--strict : Also fail when unknown packages are detected}
@@ -30,9 +30,11 @@ class DoctorCommand extends Command
             return self::FAILURE;
         }
 
-        $markdown = (string) file_get_contents($compatibilityPath);
+        $raw = (string) file_get_contents($compatibilityPath);
         $scanner = new CompatibilityScanner($this);
-        $compatibility = $scanner->parseCompatibilityList($markdown);
+        $compatibility = str_ends_with(strtolower($compatibilityPath), '.json')
+            ? $scanner->parseCompatibilityJson($raw)
+            : $scanner->parseCompatibilityList($raw);
         $results = $scanner->checkInstalledPackages($installed, $compatibility);
 
         if ($results === []) {
@@ -174,6 +176,16 @@ class DoctorCommand extends Command
 
         if (is_string($option) && trim($option) !== '') {
             return $option;
+        }
+
+        $projectJson = base_path('resources/compatibility.json');
+        if (is_file($projectJson)) {
+            return $projectJson;
+        }
+
+        $bundledJson = dirname(__DIR__, 2).'/resources/compatibility.json';
+        if (is_file($bundledJson)) {
+            return $bundledJson;
         }
 
         $projectPath = base_path('docs/compatibility.md');

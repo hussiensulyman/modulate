@@ -6,9 +6,44 @@ Modulate follows [Semantic Versioning](https://semver.org). Breaking API changes
 
 ---
 
+## v1.4.x → v2.0.0
+
+### Breaking Changes
+
+1. **Minimum PHP & Laravel versions raised:**
+   - PHP `^8.3` required (PHP 8.2 dropped)
+   - Laravel `^11.0 | ^12.0 | ^13.0` required (Laravel 10 dropped)
+   - Update your Composer constraint to `hussiensulyman/modulate:^2.0`.
+2. **Strict `modulate.discovery` validation:**
+   - Deprecated `'hybrid'` mode is removed. Set `'discovery'` to `'auto'` or `'manual'`. Any other value throws `\InvalidArgumentException`.
+3. **Strict `infrastructure_allowed_namespaces` allowlist:**
+   - Cross-module imports from `Shared` (or custom `infrastructure_modules`) are now restricted to `['DTOs', 'Enums', 'Exceptions', 'Traits', 'Http', 'Support', 'ValueObjects']`.
+   - If your app imports other sub-namespaces (e.g., `Shared\Helpers`), add them to `infrastructure_allowed_namespaces` in `config/modulate.php` or freeze legacy imports with `php artisan modulate:check --generate-baseline`.
+4. **Side-effect-free `modulate:health` default:**
+   - `modulate:health` now verifies `$app->bound()` without invoking constructors via `make()`.
+   - Replace `--no-resolve` with nothing (now the default), and pass `--resolve` in integration pipelines where you explicitly want full DI instantiation checks.
+5. **Compatibility registry switched to JSON:**
+   - `modulate:doctor` now loads `resources/compatibility.json` by default. Custom Markdown files still work via `--compatibility=path/to/compatibility.md`.
+
+### New Features
+- Tarjan's $O(V + E)$ SCC cycle detection with capped elementary cycle output (`maxCycles = 50`).
+- `modulate:graph --include-violations` overlays illegal cross-module import edges.
+- Extracted `resources/graph-template.html` adds zoom, drag-pan, module search, and dynamic `viewBox` scaling.
+- PHPStan upgraded to **Level 8**.
+
+```bash
+composer require hussiensulyman/modulate:^2.0
+php artisan modulate:publish-stubs --force
+php artisan modulate:cache
+php artisan modulate:check --prune-baseline
+php artisan modulate:health --resolve
+```
+
+---
+
 ## v1.4.0 → v1.4.1
 
-Patch release fixing GitHub Actions CI (`actionlint` `$PATH` lookup and Windows `shell: bash` Composer constraints + `GitHubActionTest` guard) and completing documentation/website parity across `v1.4.x` with UI/UX enhancements (global `Ctrl+K`/`Cmd+K` Command Palette, zero-FOUC system-aware dark mode, deep-linking, and section jump bars). No code or config changes are required.
+Patch release fixing GitHub Actions CI (`actionlint` `$PATH`/workflow target, Windows `shell: bash` + `ext-fileinfo` + path normalization, and `InitCommandTest` backup race) and completing documentation/website parity across `v1.4.x` with UI/UX enhancements (global `Ctrl+K`/`Cmd+K` Command Palette, zero-FOUC system-aware dark mode, deep-linking, and section jump bars). No code or config changes are required.
 
 ---
 

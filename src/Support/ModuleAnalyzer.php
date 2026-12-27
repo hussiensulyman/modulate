@@ -244,11 +244,13 @@ class ModuleAnalyzer
     }
 
     /**
-     * Detect directed circular contract dependencies across modules (e.g. A -> B -> A).
+     * Detect directed circular contract dependencies across modules using Tarjan's
+     * O(V + E) strongly connected components algorithm followed by capped elementary
+     * cycle extraction per SCC (preventing exponential blowup on dense legacy graphs).
      *
      * @return array<int, array<int, string>>
      */
-    public function detectCircularDependencies(): array
+    public function detectCircularDependencies(int $maxCycles = 50): array
     {
         $modules = $this->discoverModules();
         $adjacency = [];
@@ -258,14 +260,105 @@ class ModuleAnalyzer
             sort($adjacency[$module]);
         }
 
+        $sccs = $this->tarjanStronglyConnectedComponents($modules, $adjacency);
         $cycles = [];
         $seenCycles = [];
 
-        foreach ($modules as $start) {
-            $this->dfsCycles($start, $start, [$start], [], $adjacency, $cycles, $seenCycles);
+        foreach ($sccs as $component) {
+            if (count($component) < 2) {
+                continue;
+            }
+
+            sort($component);
+            $componentSet = array_fill_keys($component, true);
+            $subAdjacency = [];
+            foreach ($component as $node) {
+                $subAdjacency[$node] = array_values(array_filter(
+                    $adjacency[$node] ?? [],
+                    static fn (string $n): bool => isset($componentSet[$n])
+                ));
+            }
+
+            foreach ($component as $start) {
+                if (count($cycles) >= $maxCycles) {
+                    break 2;
+                }
+
+                $this->dfsCyclesCapped($start, $start, [$start], [], $subAdjacency, $cycles, $seenCycles, $maxCycles);
+            }
         }
 
         return $cycles;
+    }
+
+    /**
+     * Compute strongly connected components in O(V + E) using Tarjan's algorithm.
+     *
+     * @param  array<int, string>  $nodes
+     * @param  array<string, array<int, string>>  $adjacency
+     * @return array<int, array<int, string>>
+     */
+    private function tarjanStronglyConnectedComponents(array $nodes, array $adjacency): array
+    {
+        $index = 0;
+        /** @var array<string, int> $indices */
+        $indices = [];
+        /** @var array<string, int> $lowlink */
+        $lowlink = [];
+        /** @var array<int, string> $stack */
+        $stack = [];
+        /** @var array<string, bool> $onStack */
+        $onStack = [];
+        /** @var array<int, array<int, string>> $components */
+        $components = [];
+
+        $strongConnect = static function (string $v) use (
+            &$strongConnect,
+            &$index,
+            &$indices,
+            &$lowlink,
+            &$stack,
+            &$onStack,
+            &$components,
+            $adjacency
+        ): void {
+            $indices[$v] = $index;
+            $lowlink[$v] = $index;
+            $index++;
+            $stack[] = $v;
+            $onStack[$v] = true;
+
+            foreach ($adjacency[$v] ?? [] as $w) {
+                if (! isset($indices[$w])) {
+                    $strongConnect($w);
+                    $lowlink[$v] = min($lowlink[$v], $lowlink[$w]);
+                } elseif (($onStack[$w] ?? false) === true) {
+                    $lowlink[$v] = min($lowlink[$v], $indices[$w]);
+                }
+            }
+
+            if ($lowlink[$v] === $indices[$v]) {
+                $component = [];
+                do {
+                    $w = array_pop($stack);
+                    if ($w === null) {
+                        break;
+                    }
+                    $onStack[$w] = false;
+                    $component[] = $w;
+                } while ($w !== $v);
+
+                $components[] = $component;
+            }
+        };
+
+        foreach ($nodes as $node) {
+            if (! isset($indices[$node])) {
+                $strongConnect($node);
+            }
+        }
+
+        return $components;
     }
 
     /**
@@ -275,18 +368,27 @@ class ModuleAnalyzer
      * @param  array<int, array<int, string>>  $cycles
      * @param  array<string, bool>  $seenCycles
      */
-    private function dfsCycles(
+    private function dfsCyclesCapped(
         string $start,
         string $current,
         array $path,
         array $visitedOnPath,
         array $adjacency,
         array &$cycles,
-        array &$seenCycles
+        array &$seenCycles,
+        int $maxCycles,
     ): void {
+        if (count($cycles) >= $maxCycles) {
+            return;
+        }
+
         $visitedOnPath[$current] = true;
 
         foreach ($adjacency[$current] ?? [] as $neighbor) {
+            if (count($cycles) >= $maxCycles) {
+                return;
+            }
+
             if ($neighbor === $start && count($path) >= 2) {
                 $canonical = $this->canonicalizeCycle($path);
                 $signature = implode(' -> ', $canonical);
@@ -302,9 +404,14 @@ class ModuleAnalyzer
                 continue;
             }
 
+            // Only follow nodes lexicographically >= $start to avoid redundant rotations.
+            if (strcmp($neighbor, $start) < 0) {
+                continue;
+            }
+
             $nextPath = $path;
             $nextPath[] = $neighbor;
-            $this->dfsCycles($start, $neighbor, $nextPath, $visitedOnPath, $adjacency, $cycles, $seenCycles);
+            $this->dfsCyclesCapped($start, $neighbor, $nextPath, $visitedOnPath, $adjacency, $cycles, $seenCycles, $maxCycles);
         }
     }
 

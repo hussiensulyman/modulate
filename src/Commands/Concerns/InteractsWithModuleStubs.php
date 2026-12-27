@@ -23,6 +23,20 @@ trait InteractsWithModuleStubs
         return Str::studly(trim($value));
     }
 
+    protected function stringArgument(string $key): string
+    {
+        $value = $this->argument($key);
+
+        return is_string($value) ? $value : '';
+    }
+
+    protected function stringOption(string $key, string $default = ''): string
+    {
+        $value = $this->option($key);
+
+        return is_string($value) ? $value : $default;
+    }
+
     /**
      * PHP reserved keywords that cannot be used as module or class identifiers.
      *

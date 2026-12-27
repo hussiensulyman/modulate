@@ -354,7 +354,7 @@
       linkHref: 'architecture.html#scaffold-builder',
       filename: 'Terminal (new project)',
       lang: 'bash',
-      code: `composer require hussiensulyman/modulate:^1.0
+      code: `composer require hussiensulyman/modulate:^2.0
 php artisan modulate:install
 php artisan modulate:init --dry-run
 php artisan modulate:init
@@ -375,7 +375,7 @@ php artisan modulate:cache`,
       linkHref: 'guides.html#migration',
       filename: 'Terminal (existing app)',
       lang: 'bash',
-      code: `composer require hussiensulyman/modulate:^1.0
+      code: `composer require hussiensulyman/modulate:^2.0
 php artisan modulate:install
 php artisan modulate:make Billing
 php artisan modulate:check --use-ast --generate-baseline
@@ -1121,7 +1121,7 @@ php artisan modulate:graph --format=mermaid`,
       ],
       filename: 'Terminal',
       lang: 'bash',
-      code: `composer require hussiensulyman/modulate:^1.0
+      code: `composer require hussiensulyman/modulate:^2.0
 php artisan modulate:install
 
 # Legacy app/Http/Controllers and routes/ keep working untouched.
@@ -1176,7 +1176,7 @@ php artisan modulate:check --use-ast`,
       filename: '.github/workflows/modulate.yml',
       lang: 'yaml',
       code: `- name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.1
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v2.0.0
   with:
     working-directory: ./
     fail-on-violations: 'true'`,
@@ -1377,6 +1377,9 @@ php artisan modulate:check --use-ast`,
      8. Audit Report Page: Severity Bar + Compact Filter Controls
      ======================================================================== */
   function resolveAuditMeta(item) {
+    if (item.id.startsWith('V-')) {
+      return { version: 'v2.0.0', audited: '2026-12-27', fixed: '2026-12-27' };
+    }
     if (item.id.startsWith('H-')) {
       return { version: 'v1.4.x', audited: '2026-12-27', fixed: '2026-12-27' };
     }

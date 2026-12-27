@@ -29,9 +29,10 @@ class CheckCommand extends Command
 
     public function handle(): int
     {
+        $rawFormat = $this->option('format');
         $format = (bool) $this->option('json')
             ? 'json'
-            : strtolower((string) ($this->option('format') ?: 'table'));
+            : strtolower(is_string($rawFormat) && $rawFormat !== '' ? $rawFormat : 'table');
 
         if (! in_array($format, ['table', 'json', 'sarif'], true)) {
             $this->components->error(sprintf('Invalid format [%s]. Allowed: table, json, sarif.', $format));

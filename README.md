@@ -8,8 +8,8 @@ A Laravel package that scaffolds a clean modular monolith architecture — with 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Status: Stable](https://img.shields.io/badge/status-stable-brightgreen)](https://packagist.org/packages/hussiensulyman/modulate)
-[![PHP: ^8.2](https://img.shields.io/badge/PHP-%5E8.2%20(tested%20to%208.6)-777BB4)](https://php.net)
-[![Laravel: ^10|^11|^12|^13](https://img.shields.io/badge/Laravel-%5E10%7C%5E11%7C%5E12%7C%5E13-FF2D20)](https://laravel.com)
+[![PHP: ^8.3](https://img.shields.io/badge/PHP-%5E8.3%20(tested%20to%208.6)-777BB4)](https://php.net)
+[![Laravel: ^11|^12|^13](https://img.shields.io/badge/Laravel-%5E11%7C%5E12%7C%5E13-FF2D20)](https://laravel.com)
 [![Packagist Version](https://img.shields.io/packagist/v/hussiensulyman/modulate)](https://packagist.org/packages/hussiensulyman/modulate)
 [![Packagist Downloads](https://img.shields.io/packagist/dt/hussiensulyman/modulate)](https://packagist.org/packages/hussiensulyman/modulate)
 [![Tests](https://github.com/hussiensulyman/modulate/actions/workflows/tests.yml/badge.svg)](https://github.com/hussiensulyman/modulate/actions/workflows/tests.yml)
@@ -43,15 +43,15 @@ Each module owns its routes, models, migrations, services, events, and tests. Mo
 
 ## Requirements
 
-- PHP 8.2+ (tested through PHP 8.6)
-- Laravel 10, 11, 12, or 13 (Laravel 13 requires PHP 8.3+)
+- PHP 8.3+ (tested through PHP 8.6)
+- Laravel 11, 12, or 13
 
 ---
 
 ## Installation
 
 ```bash
-composer require hussiensulyman/modulate:^1.0
+composer require hussiensulyman/modulate:^2.0
 ```
 
 ### New project
@@ -213,7 +213,7 @@ php artisan modulate:move {Name} {NewPath} [--dry-run]
 ### Health & integrity
 
 ```bash
-php artisan modulate:health [--no-resolve]      # verify module providers, bindings, routes, migrations & tests
+php artisan modulate:health [--resolve]         # verify providers & bindings (opt-in make() with --resolve)
 php artisan modulate:check                      # detect coupling, cycles & policy violations
 php artisan modulate:check --use-ast            # run AST-powered deep static analysis (default)
 php artisan modulate:check --no-ast             # force regex fallback mode
@@ -223,7 +223,7 @@ php artisan modulate:check --generate-baseline  # freeze legacy violations in mo
 php artisan modulate:check --prune-baseline     # remove stale baseline entries
 php artisan modulate:check --fail-on-stale-baseline  # fail CI on stale baseline entries
 php artisan modulate:lint --ci                  # CI alias with GitHub Actions annotations
-php artisan modulate:graph [--format=mermaid]   # visualize dependency graph (ascii/dot/html/mermaid)
+php artisan modulate:graph [--format=mermaid] [--include-violations]  # visualize dependency graph
 php artisan modulate:doctor [--all] [--strict]  # audit direct (or all) Composer packages for compatibility
 ```
 
@@ -252,7 +252,7 @@ jobs:
         run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Run Modulate lint
-        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.1
+        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v2.0.0
         with:
           working-directory: ./
           fail-on-violations: 'true'
@@ -317,7 +317,7 @@ app/Modules/Shared/
 
 **Rule:** Shared contains no business logic, no routes, and no module-specific code — only infrastructure primitives.
 
-**Cross-module coupling rule:** same-module references, `Contracts/`, `Events/`, and non-`Models`/non-`Services` primitives from `infrastructure_modules` (default: `['Shared']`) are legal. `Models/` and `Services/` inside `Shared` (and any non-Contract, non-Event internal class in other modules) remain violations enforced identically by both regex and AST scanners (`use_ast` defaults to `true`).
+**Cross-module coupling rule:** same-module references, `Contracts/`, `Events/`, and allowlisted sub-namespaces in `infrastructure_allowed_namespaces` (default: `DTOs`, `Enums`, `Exceptions`, `Traits`, `Http`, `Support`, `ValueObjects`) inside `infrastructure_modules` (default: `['Shared']`) are legal. Everything else (including `Shared/Actions`, `Shared/Models`, `Shared/Services`, and any internal class in other modules) is flagged identically by both regex and AST scanners.
 
 ---
 

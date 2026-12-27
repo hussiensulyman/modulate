@@ -48,7 +48,7 @@ class MakeCommand extends Command
 
     public function handle(): int
     {
-        $moduleName = $this->moduleName((string) $this->argument('name'));
+        $moduleName = $this->moduleName($this->stringArgument('name'));
         if (($error = $this->validateIdentifier($moduleName, 'Module name')) !== null) {
             $this->components->error($error);
 
@@ -62,8 +62,8 @@ class MakeCommand extends Command
             return self::FAILURE;
         }
 
-        $add = $this->csvOptionList((string) ($this->option('add') ?? ''));
-        $skip = $this->csvOptionList((string) ($this->option('skip') ?? ''));
+        $add = $this->csvOptionList($this->stringOption('add'));
+        $skip = $this->csvOptionList($this->stringOption('skip'));
         $minimal = (bool) $this->option('minimal');
         $apiOnly = (bool) $this->option('api-only');
 

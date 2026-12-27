@@ -19,7 +19,8 @@ class ExtractCommand extends Command
 
     public function handle(): int
     {
-        $module = Str::studly((string) $this->argument('name'));
+        $rawName = $this->argument('name');
+        $module = Str::studly(is_string($rawName) ? $rawName : '');
         $context = ModuleContext::fromConfig();
         $analyzer = new ModuleAnalyzer($context);
         $modulePath = $analyzer->modulePath($module);

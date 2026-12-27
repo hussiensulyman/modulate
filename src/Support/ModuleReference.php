@@ -38,14 +38,17 @@ final readonly class ModuleReference
     }
 
     /**
-     * Single predicate implementing Modulate's cross-module coupling rule:
-     * same-module references, Contracts, Events, and non-Model/non-Service primitives
-     * from infrastructure modules (default: Shared) are legal.
+     * Single predicate implementing Modulate's v2 cross-module coupling rule:
+     * same-module references, Contracts, Events, and allowlisted sub-namespaces
+     * inside infrastructure modules (default: Shared) are legal.
      *
      * @param  array<int, string>  $infrastructureModules
+     * @param  array<int, string>  $allowedInfrastructureNamespaces
      */
-    public function isLegalCrossModuleReference(array $infrastructureModules = ['Shared']): bool
-    {
+    public function isLegalCrossModuleReference(
+        array $infrastructureModules = ['Shared'],
+        array $allowedInfrastructureNamespaces = ['DTOs', 'Enums', 'Exceptions', 'Traits', 'Http', 'Support', 'ValueObjects'],
+    ): bool {
         if ($this->isSameModule || $this->isContract() || $this->isEvent()) {
             return true;
         }
@@ -54,8 +57,21 @@ final readonly class ModuleReference
             return false;
         }
 
+        $isInfra = false;
         foreach ($infrastructureModules as $infra) {
             if (strcasecmp($infra, $this->module) === 0) {
+                $isInfra = true;
+                break;
+            }
+        }
+
+        if (! $isInfra) {
+            return false;
+        }
+
+        $firstSegment = explode('\\', $this->relativeClass, 2)[0];
+        foreach ($allowedInfrastructureNamespaces as $allowed) {
+            if (strcasecmp($allowed, $firstSegment) === 0) {
                 return true;
             }
         }

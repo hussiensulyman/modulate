@@ -317,7 +317,7 @@ Verifies each module's provider, contract bindings, routes, migrations, and test
 
 ```bash
 php artisan modulate:health
-php artisan modulate:health --no-resolve  # verify container bindings exist without calling make()
+php artisan modulate:health --resolve  # instantiate bound contracts via make() to verify constructor DI
 php artisan modulate:health --json
 ```
 
@@ -402,7 +402,7 @@ php artisan modulate:doctor --installed=laravel/sanctum --installed=laravel/bree
 
 | Option | Effect |
 |---|---|
-| `--compatibility=` | Custom path to a compatibility markdown file (defaults to project `docs/compatibility.md`, falling back to Modulate's bundled copy) |
+| `--compatibility=` | Custom path to a compatibility JSON or Markdown file (defaults to project/bundled `resources/compatibility.json`) |
 | `--installed=*` | Override detected Composer packages with one or more explicit package names |
 | `--all` | Scan all transitive Composer packages instead of direct `composer.json` `require` dependencies |
 | `--strict` | Fail with exit code `1` when unknown packages are detected (by default, `needs-setup` exits `1` and `unknown` warns) |
@@ -505,8 +505,7 @@ return [
 
     // 'auto'   — scan modules path and register all providers
     // 'manual' — only register providers listed below
-    // 'hybrid' — deprecated alias of 'auto' (removed in v2.0)
-    // All modes always register providers listed in 'providers'
+    // All modes always register providers listed in 'providers' (invalid values throw InvalidArgumentException)
     'discovery' => 'auto',
 
     // Optional path to compiled provider manifest written by `php artisan modulate:cache`.
@@ -556,10 +555,13 @@ return [
     // Overrides model $table inspection and naming convention heuristics.
     'table_ownership' => [],
 
-    // Infrastructure modules whose non-Model / non-Service primitives (DTOs, Exceptions,
-    // Enums, Traits, Http base classes, Support helpers) may be imported across modules,
-    // and which are not required to have Routes/, Migrations/, or Tests/ in modulate:health.
+    // Infrastructure modules exempt from Routes/, Migrations/, and Tests/ requirements in modulate:health.
     'infrastructure_modules' => ['Shared'],
+
+    // Sub-namespaces inside infrastructure modules that other modules may import directly.
+    'infrastructure_allowed_namespaces' => [
+        'DTOs', 'Enums', 'Exceptions', 'Traits', 'Http', 'Support', 'ValueObjects',
+    ],
 
     // Health check directory requirements for non-infrastructure modules.
     'module_migrations' => true,

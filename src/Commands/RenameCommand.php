@@ -22,8 +22,10 @@ class RenameCommand extends Command
 
     public function handle(): int
     {
-        $from = Str::studly((string) $this->argument('from'));
-        $to = Str::studly((string) $this->argument('to'));
+        $rawFrom = $this->argument('from');
+        $rawTo = $this->argument('to');
+        $from = Str::studly(is_string($rawFrom) ? $rawFrom : '');
+        $to = Str::studly(is_string($rawTo) ? $rawTo : '');
         $dryRun = (bool) $this->option('dry-run');
 
         if ($from === '' || $to === '' || $from === $to) {

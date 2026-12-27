@@ -20,8 +20,8 @@ class MakeEventCommand extends Command
 
     public function handle(): int
     {
-        $module = $this->moduleName((string) $this->argument('module'));
-        $eventClass = $this->moduleName((string) $this->argument('name'));
+        $module = $this->moduleName($this->stringArgument('module'));
+        $eventClass = $this->moduleName($this->stringArgument('name'));
         if (($error = $this->validateIdentifier($eventClass, 'Event name')) !== null) {
             $this->components->error($error);
 

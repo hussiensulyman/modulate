@@ -16,9 +16,9 @@ Thank you for your interest in contributing. This document explains how to get s
 
 ### Requirements
 
-- PHP 8.2+ (tested through PHP 8.6)
+- PHP 8.3+ (tested through PHP 8.6)
 - Composer
-- Laravel 10, 11, 12, or 13 (for testing inside a project; Laravel 13 requires PHP 8.3+)
+- Laravel 11, 12, or 13 (for testing inside a project)
 - Node.js 22+ (when modifying `extensions/vscode-modulate/`)
 
 ### Clone and install
@@ -34,7 +34,7 @@ composer install
 ```bash
 composer validate --no-check-lock --strict
 ./vendor/bin/pest
-composer run analyse       # PHPStan Level 6
+composer run analyse       # PHPStan Level 8
 composer run format:check  # Laravel Pint
 ```
 

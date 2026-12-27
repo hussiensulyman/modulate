@@ -27,7 +27,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.4.1</span>
+        <span class="brand-version">v2.0.0</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -320,17 +320,17 @@
           </div>
           <div class="compare-col">
             <div class="compare-head-row">
-              <span class="compare-kicker">discovery: 'hybrid'</span>
-              <span class="tag tag-amber">Deprecated</span>
+              <span class="compare-kicker">modulate:cache (v1.4+)</span>
+              <span class="tag tag-emerald">Compiled</span>
             </div>
-            <h3>Alias of 'auto' (v1.x only)</h3>
-            <p class="muted-text text-sm">Kept as a backward-compatible alias in <code>v1.4.x</code> and slated for removal in <code>v2.0</code>. Both <code>auto</code> and <code>manual</code> already register explicit <code>providers</code>.</p>
+            <h3>Compiled provider manifest</h3>
+            <p class="muted-text text-sm">Compiles discovered providers into <code>bootstrap/cache/modulate.php</code> (configurable via <code>cache_path</code>) to skip per-request filesystem scans. Deprecated <code>'hybrid'</code> mode was removed in <code>v2.0.0</code>.</p>
           </div>
         </div>
 
         <div class="callout callout-spaced">
-          <strong>Compiled Provider Manifest (<code>v1.4.0+</code>)</strong>
-          <span>Compile discovered providers into <code>bootstrap/cache/modulate.php</code> (configurable via <code>cache_path</code>) to skip per-request filesystem scans. Clear with <code>php artisan modulate:clear</code>. Both commands are automatically hooked into <code>php artisan optimize</code> / <code>optimize:clear</code> on Laravel 11+.</span>
+          <strong>Strict Mode Validation (<code>v2.0.0</code>)</strong>
+          <span>Any <code>modulate.discovery</code> value outside <code>['auto', 'manual']</code> now throws <code>\InvalidArgumentException</code>. Clear cached manifests with <code>php artisan modulate:clear</code> (hooked into <code>optimize</code> / <code>optimize:clear</code>).</span>
           <div class="install-bar mt-xs">
             <code><span class="prompt">$</span>php artisan modulate:cache</code>
             <button type="button" class="copy-btn" data-copy="php artisan modulate:cache">Copy</button>
@@ -403,9 +403,9 @@
               </tr>
               <tr data-rule-row="governance">
                 <td><strong>Circular Dependency</strong></td>
-                <td><span class="tag tag-emerald">DFS Graph</span></td>
-                <td><span class="tag tag-emerald">DFS Graph</span></td>
-                <td>Detects directed contract cycles (e.g. <code>Alpha -&gt; Beta -&gt; Alpha</code>) in both <code>modulate:check</code> and <code>modulate:graph</code>.</td>
+                <td><span class="tag tag-emerald">Tarjan SCC</span></td>
+                <td><span class="tag tag-emerald">Tarjan SCC</span></td>
+                <td>Detects strongly connected contract cycles in <code>O(V + E)</code> time (capped at 50 elementary cycles) across <code>modulate:check</code> and <code>modulate:graph</code>.</td>
               </tr>
               <tr data-rule-row="governance">
                 <td><strong>Disallowed Dependency Policy</strong></td>
@@ -423,7 +423,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong class="footer-brand">Modulate v1.4.1</strong>
+        <strong class="footer-brand">Modulate v2.0.0</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

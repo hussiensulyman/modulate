@@ -22,8 +22,10 @@ class MoveCommand extends Command
 
     public function handle(): int
     {
-        $module = Str::studly((string) $this->argument('name'));
-        $targetArgument = trim((string) $this->argument('target'));
+        $rawName = $this->argument('name');
+        $rawTarget = $this->argument('target');
+        $module = Str::studly(is_string($rawName) ? $rawName : '');
+        $targetArgument = trim(is_string($rawTarget) ? $rawTarget : '');
         $dryRun = (bool) $this->option('dry-run');
 
         if ($module === '' || $targetArgument === '') {

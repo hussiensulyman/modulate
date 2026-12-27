@@ -17,6 +17,44 @@ class CompatibilityScanner
     }
 
     /**
+     * Parse structured JSON compatibility registry (v2 default format).
+     *
+     * @return array<string, array{package: string, status: string, notes: string, action: string}>
+     */
+    public function parseCompatibilityJson(string $json): array
+    {
+        $decoded = json_decode($json, true);
+        if (! is_array($decoded)) {
+            throw new \RuntimeException(sprintf('Invalid compatibility JSON: %s', json_last_error_msg()));
+        }
+
+        $items = isset($decoded['packages']) && is_array($decoded['packages'])
+            ? $decoded['packages']
+            : $decoded;
+
+        $entries = [];
+        foreach ($items as $item) {
+            if (! is_array($item) || ! isset($item['package']) || ! is_string($item['package'])) {
+                continue;
+            }
+
+            $package = strtolower(trim($item['package']));
+            if ($package === '') {
+                continue;
+            }
+
+            $entries[$package] = [
+                'package' => $package,
+                'status' => $this->normalizeStatus(isset($item['status']) && is_string($item['status']) ? $item['status'] : 'unknown'),
+                'notes' => isset($item['notes']) && is_string($item['notes']) ? trim($item['notes']) : 'No additional notes.',
+                'action' => isset($item['action']) && is_string($item['action']) ? trim($item['action']) : '-',
+            ];
+        }
+
+        return $entries;
+    }
+
+    /**
      * @return array<string, array{package: string, status: string, notes: string, action: string}>
      */
     public function parseCompatibilityList(string $markdown): array

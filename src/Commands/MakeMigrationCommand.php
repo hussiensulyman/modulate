@@ -20,8 +20,8 @@ class MakeMigrationCommand extends Command
 
     public function handle(): int
     {
-        $module = $this->moduleName((string) $this->argument('module'));
-        $name = Str::snake((string) $this->argument('name'));
+        $module = $this->moduleName($this->stringArgument('module'));
+        $name = Str::snake($this->stringArgument('name'));
 
         $modulePath = $this->moduleBasePath($module);
         if (! is_dir($modulePath)) {

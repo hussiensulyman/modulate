@@ -241,7 +241,7 @@ PHP
 
         $this->app->offsetUnset(OutputStyle::class);
         $buffer = new BufferedOutput;
-        $exit = Artisan::call('modulate:health', [], $buffer);
+        $exit = Artisan::call('modulate:health', ['--resolve' => true], $buffer);
         $output = $buffer->fetch();
 
         $this->assertSame(1, $exit);
@@ -249,7 +249,7 @@ PHP
 
         $this->app->offsetUnset(OutputStyle::class);
         $jsonBuffer = new BufferedOutput;
-        $jsonExit = Artisan::call('modulate:health', ['--json' => true], $jsonBuffer);
+        $jsonExit = Artisan::call('modulate:health', ['--json' => true, '--resolve' => true], $jsonBuffer);
         $payload = json_decode($jsonBuffer->fetch(), true, 512, JSON_THROW_ON_ERROR);
 
         $this->assertSame(1, $jsonExit);

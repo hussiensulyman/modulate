@@ -27,7 +27,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.4.1</span>
+        <span class="brand-version">v2.0.0</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -316,7 +316,7 @@ jobs:
           tools: composer:v2
       - run: composer install --prefer-dist --no-interaction
       - name: Run Modulate lint
-        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.1
+        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v2.0.0
         with:
           working-directory: ./
           fail-on-violations: 'true'</code></pre>
@@ -394,7 +394,7 @@ jobs:
         <div class="section-head">
           <div>
             <h2>Custom paths, namespaces &amp; diagnostics</h2>
-            <p>Introduced in <code>v1.3.0</code> via centralized <code>ModuleContext</code> resolution and extended in <code>v1.4.0</code> with compiled provider caching (<code>cache_path</code>) and Laravel 13 / PHP 8.5–8.6 compatibility.</p>
+            <p>Introduced in <code>v1.3.0</code> via centralized <code>ModuleContext</code> resolution, extended in <code>v1.4.0</code> with compiled provider caching (<code>cache_path</code>), and updated in <code>v2.0.0</code> for PHP <code>8.3–8.6</code> / Laravel <code>11–13</code>.</p>
           </div>
         </div>
 
@@ -435,7 +435,7 @@ jobs:
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong class="footer-brand">Modulate v1.4.1</strong>
+        <strong class="footer-brand">Modulate v2.0.0</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

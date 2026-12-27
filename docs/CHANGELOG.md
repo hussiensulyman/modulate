@@ -11,10 +11,27 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [2.0.0] — 2026-12-27
+
+### Breaking Changes
+- **platform:** drop PHP 8.2 and Laravel 10 — require **PHP `^8.3`** (tested up to `8.6`), **Laravel `^11.0|^12.0|^13.0`**, `symfony/finder: ^7.0|^8.0`, `orchestra/testbench: ^9.0|^10.0|^11.0`, and `pestphp/pest: ^3.0|^4.0`
+- **discovery:** remove deprecated `'hybrid'` mode; invalid `modulate.discovery` values outside `['auto', 'manual']` now throw `\InvalidArgumentException`
+- **shared boundaries:** introduce `infrastructure_allowed_namespaces` (`['DTOs', 'Enums', 'Exceptions', 'Traits', 'Http', 'Support', 'ValueObjects']`) — importing `Shared\Actions`, `Shared\Controllers`, `Shared\Repositories`, etc. is now a violation unless explicitly allowlisted
+- **health:** make `modulate:health` side-effect-free by default (`$app->bound()` only); pass `--resolve` to instantiate bound contracts via `make()` (replaces `--no-resolve`)
+- **doctor:** switch bundled compatibility registry default to structured JSON (`resources/compatibility.json`); Markdown files remain supported when passed via `--compatibility=*.md`
+
+### Added & Changed
+- **graph:** upgrade `ModuleAnalyzer::detectCircularDependencies()` to **Tarjan's $O(V + E)$ SCC algorithm** with capped elementary cycle extraction (`maxCycles = 50`)
+- **graph:** add `--include-violations` to `modulate:graph` across ASCII, DOT, Mermaid, and HTML outputs
+- **graph:** extract HTML/SVG viewer into `resources/graph-template.html` with wheel zoom, drag-to-pan, module search filter, dynamic `viewBox` scaling, and cycle highlighting
+- **quality:** upgrade PHPStan static analysis from **Level 6 to Level 8** (0 errors) and remove the Laravel 10 `ignoreErrors` rule
+
+---
+
 ## [1.4.1] — 2026-12-27
 
-- fix(ci): add `$(go env GOPATH)/bin` to `$PATH` before invoking `actionlint` in the `Code Quality` job (fixes exit code 127)
-- fix(ci): run `Windows (PHP 8.4 / Laravel 13)` Composer/Pest steps under `shell: bash` using wildcard constraints (`13.*`, `11.*`) so `cmd.exe` does not strip `^` or split on `|`, and guard the POSIX bash execution test in `GitHubActionTest` on Windows
+- fix(ci): add `$(go env GOPATH)/bin` to `$PATH` and scope `actionlint` to `.github/workflows/*.yml` (fixes exit 127 and `SC2155`)
+- fix(ci): run `Windows (PHP 8.4 / Laravel 13)` Composer/Pest steps under `shell: bash` with `ext-fileinfo` and wildcard constraints (`13.*`, `11.*`), normalize Windows path separators in `ModuleContext`, `DeleteCommand`, `RenameCommand`, and `MoveCommand`, guard the POSIX bash test in `GitHubActionTest`, and eliminate the 1-second backup timestamp race in `InitCommandTest`
 - docs: sync `README.md`, `docs/commands.md`, `docs/architecture.md`, `docs/microservices-extraction.md`, `docs/CONTRIBUTING.md`, `docs/github-action.md`, and `docs/UPGRADING.md` with `v1.4.x` (`cache_path`, `modulate:cache`/`modulate:clear`, single-pass `ModuleScanPipeline`, `ModulateServiceProvider::COMMANDS` registry, `--force` overwrite guards, `modulate:extract` inbound consumers/events, and `SECURITY.md`)
 - docs(site): complete `v1.4.x` parity across all 7 GitHub Pages pages (`All (29)` commands, `v1.3`/`v1.4` roadmap rows & filters, `v1.4.x` audit cycle `H-01`–`H-12`, restored `v1.3.4` changelog entry, accurate changelog type tags/filters, `cache_path` & `table_ownership` config rows, and fixed `audit.html` typo)
 - feat(site): add global `Ctrl+K`/`Cmd+K` Command Palette (`<dialog>`), system-aware zero-FOUC dark mode, URL deep-linking, universal code copy buttons + toast notifications, sticky section jump bars, Expand/Collapse All toggles, Back-to-Top button, `:focus-visible` focus rings, and undefined CSS shadow variable fix

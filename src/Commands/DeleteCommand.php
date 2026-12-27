@@ -20,7 +20,8 @@ class DeleteCommand extends Command
 
     public function handle(): int
     {
-        $module = Str::studly((string) $this->argument('name'));
+        $rawName = $this->argument('name');
+        $module = Str::studly(is_string($rawName) ? $rawName : '');
         $dryRun = (bool) $this->option('dry-run');
 
         if ($module === '') {

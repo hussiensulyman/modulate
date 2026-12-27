@@ -587,6 +587,7 @@
       ['allowed_dependencies', 'Per-module dependency allowlist matrix'],
       ['table_ownership', 'Explicit DB::table() module ownership map'],
       ['infrastructure_modules', 'Shared/infrastructure modules (default: [Shared])'],
+      ['infrastructure_allowed_namespaces', 'Allowlisted sub-namespaces inside Shared/ (v2.0)'],
     ].map(([key, sub]) => ({
       group: 'Config Keys',
       title: `config('modulate.${key}')`,

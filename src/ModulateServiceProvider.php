@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modulate;
 
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Modulate\Commands\CacheCommand;
 use Modulate\Commands\CheckCommand;
@@ -112,17 +111,13 @@ class ModulateServiceProvider extends ServiceProvider
 
         $checkOnOptimize = (bool) config('modulate.check_on_optimize', false);
 
-        if (method_exists($this, 'optimizes')) {
-            $this->optimizes(
-                optimize: 'modulate:cache',
-                clear: 'modulate:clear',
-            );
+        $this->optimizes(
+            optimize: 'modulate:cache',
+            clear: 'modulate:clear',
+        );
 
-            if ($checkOnOptimize) {
-                $this->optimizes(optimize: 'modulate:check');
-            }
-        } elseif ($checkOnOptimize && $this->app->runningInConsole()) {
-            Log::warning('modulate.check_on_optimize requires Laravel 11+ ServiceProvider::optimizes() and is ignored on Laravel 10.');
+        if ($checkOnOptimize) {
+            $this->optimizes(optimize: 'modulate:check');
         }
     }
 
@@ -146,13 +141,11 @@ class ModulateServiceProvider extends ServiceProvider
         $providers = (array) config('modulate.providers', []);
         $discoveryMode = (string) config('modulate.discovery', 'auto');
 
-        if (! in_array($discoveryMode, ['auto', 'manual', 'hybrid'], true)) {
-            Log::warning(sprintf(
-                'Unknown modulate.discovery mode [%s]. Expected "auto" or "manual"; falling back to manual providers only.',
+        if (! in_array($discoveryMode, ['auto', 'manual'], true)) {
+            throw new \InvalidArgumentException(sprintf(
+                'Invalid modulate.discovery mode [%s]. Expected "auto" or "manual".',
                 $discoveryMode
             ));
-
-            return array_values(array_unique($providers));
         }
 
         if ($discoveryMode === 'manual') {

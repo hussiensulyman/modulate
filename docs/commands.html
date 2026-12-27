@@ -27,7 +27,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.4.1</span>
+        <span class="brand-version">v2.0.0</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -119,7 +119,7 @@
           </div>
         </div>
 
-        <p id="config-count" class="mono-caption mb-sm">Showing 19 of 19 config keys</p>
+        <p id="config-count" class="mono-caption mb-sm">Showing 20 of 20 config keys</p>
 
         <div class="data-table-wrap">
           <table class="data-table">
@@ -144,7 +144,7 @@
               <tr>
                 <td><code>discovery</code></td>
                 <td><code>'auto'</code></td>
-                <td><code>'auto'</code> scans modules + registers <code>providers</code>; <code>'manual'</code> registers only <code>providers</code>; <code>'hybrid'</code> is a deprecated alias of <code>'auto'</code> (removed in v2.0).</td>
+                <td><code>'auto'</code> scans modules + registers <code>providers</code>; <code>'manual'</code> registers only <code>providers</code>. Invalid values throw <code>\InvalidArgumentException</code> (<code>'hybrid'</code> removed in <code>v2.0.0</code>).</td>
               </tr>
               <tr>
                 <td><code>cache_path</code></td>
@@ -179,7 +179,12 @@
               <tr>
                 <td><code>infrastructure_modules</code></td>
                 <td><code>['Shared']</code></td>
-                <td>Modules whose non-<code>Models</code>/non-<code>Services</code> primitives may be imported across modules and which are exempt from <code>Routes/</code>, <code>Migrations/</code>, and <code>Tests/</code> health checks.</td>
+                <td>Infrastructure modules exempt from <code>Routes/</code>, <code>Migrations/</code>, and <code>Tests/</code> health checks.</td>
+              </tr>
+              <tr>
+                <td><code>infrastructure_allowed_namespaces</code></td>
+                <td><code>['DTOs', 'Enums', 'Exceptions', 'Traits', 'Http', 'Support', 'ValueObjects']</code></td>
+                <td>Allowlisted sub-namespaces inside infrastructure modules that other modules may import directly (<code>v2.0.0</code>).</td>
               </tr>
               <tr>
                 <td><code>module_migrations</code></td>
@@ -268,6 +273,9 @@ return [
         // 'payments' =&gt; 'Payment',
     ],
     'infrastructure_modules' =&gt; ['Shared'],
+    'infrastructure_allowed_namespaces' =&gt; [
+        'DTOs', 'Enums', 'Exceptions', 'Traits', 'Http', 'Support', 'ValueObjects',
+    ],
     'module_migrations' =&gt; true,
     'module_routes' =&gt; true,
     'module_tests' =&gt; true,
@@ -281,7 +289,7 @@ return [
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong class="footer-brand">Modulate v1.4.1</strong>
+        <strong class="footer-brand">Modulate v2.0.0</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

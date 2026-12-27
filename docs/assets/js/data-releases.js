@@ -1,6 +1,23 @@
 /* Modulate Docs — Releases & Upgrade Guides Data (loaded only on releases.html) */
 window.MODULATE_RELEASES = {
   upgradePaths: {
+    'v14-to-v20': {
+      badge: 'Major release (breaking)',
+      title: 'Upgrading from v1.4.x to v2.0.0',
+      desc: 'Drops PHP 8.2 & Laravel 10, enforces strict discovery and Shared sub-namespace allowlists, switches health checks to side-effect-free bound() by default, uses JSON compatibility registry, Tarjan SCC cycles, and PHPStan Level 8.',
+      bullets: [
+        'Upgrade runtime to PHP 8.3+ and Laravel 11, 12, or 13; require hussiensulyman/modulate:^2.0.',
+        'Replace discovery=hybrid with auto or manual (invalid values throw InvalidArgumentException).',
+        'Review infrastructure_allowed_namespaces if modules import Shared sub-namespaces outside DTOs/Enums/Exceptions/Traits/Http/Support/ValueObjects.',
+        'Pass --resolve to modulate:health if you want constructor DI instantiation via make().',
+      ],
+      filename: 'Upgrade to v2.0.0',
+      code: `composer require hussiensulyman/modulate:^2.0
+php artisan modulate:publish-stubs --force
+php artisan modulate:cache
+php artisan modulate:check --prune-baseline
+php artisan modulate:health --resolve`,
+    },
     'v13-to-v14': {
       badge: 'Zero breaking changes',
       title: 'Upgrading from v1.3.x to v1.4.x',
@@ -62,9 +79,21 @@ php artisan modulate:check`,
   },
   releases: [
     {
-      version: 'v1.4.1',
+      version: 'v2.0.0',
       date: '2026-12-27',
       badge: { label: 'Latest', cls: 'tag-emerald' },
+      entries: [
+        { type: 'breaking', text: 'Dropped PHP 8.2 & Laravel 10; requires PHP ^8.3 (tested to 8.6) and Laravel 11, 12, or 13.' },
+        { type: 'breaking', text: 'Removed deprecated hybrid discovery mode (throws InvalidArgumentException on invalid values) and added strict infrastructure_allowed_namespaces allowlist for Shared.' },
+        { type: 'breaking', text: 'Switched modulate:health to side-effect-free bound() checks by default (opt-in --resolve for make()) and switched modulate:doctor default registry to resources/compatibility.json.' },
+        { type: 'feat', text: 'Upgraded cycle detection to Tarjan O(V+E) SCC with capped elementary cycles, added --include-violations to modulate:graph, and extracted resources/graph-template.html with zoom/pan/search.' },
+        { type: 'quality', text: 'Upgraded PHPStan static analysis from Level 6 to Level 8 (0 errors).' },
+      ],
+    },
+    {
+      version: 'v1.4.1',
+      date: '2026-12-27',
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
         { type: 'fix', text: 'Fixed GitHub Actions actionlint lookup by prepending $(go env GOPATH)/bin to $PATH, scoping actionlint to .github/workflows/*.yml, and fixing SC2155.' },
         { type: 'fix', text: 'Fixed Windows (PHP 8.4 / Laravel 13) CI job with shell: bash, wildcard constraints (13.*, 11.*), ext-fileinfo, and normalized Windows path separators in ModuleContext, DeleteCommand, RenameCommand, and MoveCommand.' },

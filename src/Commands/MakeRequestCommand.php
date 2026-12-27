@@ -20,8 +20,8 @@ class MakeRequestCommand extends Command
 
     public function handle(): int
     {
-        $module = $this->moduleName((string) $this->argument('module'));
-        $rawName = $this->moduleName((string) $this->argument('name'));
+        $module = $this->moduleName($this->stringArgument('module'));
+        $rawName = $this->moduleName($this->stringArgument('name'));
         if (($error = $this->validateIdentifier($rawName, 'Request name')) !== null) {
             $this->components->error($error);
 

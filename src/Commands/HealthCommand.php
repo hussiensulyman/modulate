@@ -32,7 +32,7 @@ class HealthCommand extends Command
 
     protected $signature = 'modulate:health
         {--json : Output machine-readable JSON}
-        {--no-resolve : Verify container bindings exist without instantiating services via make()}';
+        {--resolve : Instantiate bound contracts via container make() to verify constructor DI}';
 
     protected $description = 'Verify each module provider, bindings, routes, migrations, and tests.';
 
@@ -173,7 +173,7 @@ class HealthCommand extends Command
 
             if ($bindingOk) {
                 $contractsFolder = $analyzer->contractsFolder();
-                $shouldResolve = ! (bool) $this->option('no-resolve');
+                $shouldResolve = (bool) $this->option('resolve');
                 foreach ($analyzer->moduleContractClasses($module) as $contractInfo) {
                     $contract = $contractInfo['short'];
                     $fqcn = $contractInfo['fqcn'];

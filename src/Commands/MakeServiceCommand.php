@@ -20,8 +20,8 @@ class MakeServiceCommand extends Command
 
     public function handle(): int
     {
-        $module = $this->moduleName((string) $this->argument('module'));
-        $name = $this->moduleName((string) $this->argument('name'));
+        $module = $this->moduleName($this->stringArgument('module'));
+        $name = $this->moduleName($this->stringArgument('name'));
         if (($error = $this->validateIdentifier($name, 'Service name')) !== null) {
             $this->components->error($error);
 
