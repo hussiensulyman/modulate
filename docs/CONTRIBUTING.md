@@ -27,6 +27,7 @@ Thank you for your interest in contributing. This document explains how to get s
 git clone https://github.com/hussiensulyman/modulate.git
 cd modulate
 composer install
+composer run hooks:install  # Enables .githooks/commit-msg
 ```
 
 ### Run tests & quality checks
@@ -128,15 +129,18 @@ Stubs live in `stubs/modulate/`. Available placeholders:
 
 ## Commit Style
 
-Use [Conventional Commits](https://www.conventionalcommits.org/):
+Use unscoped [Conventional Commits](https://www.conventionalcommits.org/) with no em dashes and a short bullet body. Enable the local hook once with `composer run hooks:install` (`.githooks/commit-msg`). CI also checks every commit on pushes and pull requests via `scripts/validate-commit-msg.php`.
+
+Allowed prefixes: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `ci:`, `perf:`, `build:`, `style:` (no scopes like `docs(site):` and no `release:` prefix).
 
 ```
 feat: add modulate:make-contract command
-fix: resolve stub path on Windows
-docs: update migration guide
-refactor: extract StubPublisher to its own class
-test: add feature test for --api-only flag
+
+• Add MakeContractCommand extending Illuminate\Console\Command
+• Add contract stub and feature test coverage
 ```
+
+Both `• ` and `- ` bullet prefixes are accepted in the body. Indented continuation lines (2+ spaces) and standard Git trailers (`Co-authored-by:`, `Signed-off-by:`, `Reviewed-by:`, `BREAKING CHANGE:`, `Refs:`, `Fixes:`, `Closes:`) are also allowed. Merge commits, `Revert "..."`, and Dependabot commits in CI are exempt.
 
 ---
 

@@ -1,4 +1,6 @@
 /.github export-ignore
+/.githooks export-ignore
+/scripts export-ignore
 /extensions export-ignore
 /tests export-ignore
 /docs/*.html export-ignore

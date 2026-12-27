@@ -96,6 +96,7 @@
               <pre><code id="contrib-setup-cmd" data-lang="bash">git clone https://github.com/hussiensulyman/modulate.git
 cd modulate
 composer install
+composer run hooks:install
 
 # Validate manifest, run Pest, PHPStan &amp; Pint
 composer validate --no-check-lock --strict
@@ -301,7 +302,7 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
         <div class="section-head">
           <div>
             <h2>Commit style &amp; PR pre-flight</h2>
-            <p>Modulate uses Conventional Commits with concise bullet lines summarizing concrete file and behavior changes.</p>
+            <p>Modulate enforces unscoped Conventional Commits with no em dashes and concise bullet lines, both locally via <code>composer run hooks:install</code> (<code>.githooks/commit-msg</code>) and in CI via <code>scripts/validate-commit-msg.php</code>.</p>
           </div>
         </div>
 
@@ -394,8 +395,8 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
                 <label class="pr-check-label">
                   <input type="checkbox" data-pr-check>
                   <span>
-                    <span class="pr-check-title">Conventional Commit message used</span>
-                    <span class="pr-check-sub">Prefixed with <code>feat:</code>, <code>fix:</code>, <code>docs:</code>, <code>refactor:</code>, <code>test:</code>, or <code>ci:</code>.</span>
+                    <span class="pr-check-title">Commit convention passes locally &amp; in CI</span>
+                    <span class="pr-check-sub">Enable <code>composer run hooks:install</code>; use unscoped prefixes (<code>feat:</code>, <code>fix:</code>, <code>docs:</code>, <code>chore:</code>, <code>test:</code>, <code>ci:</code>), no em dashes, and a <code>• </code> or <code>- </code> bullet body.</span>
                   </span>
                 </label>
               </li>
