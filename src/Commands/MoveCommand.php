@@ -53,17 +53,18 @@ class MoveCommand extends Command
             return self::FAILURE;
         }
 
+        $basePrefix = rtrim(str_replace('\\', '/', base_path()), '/').'/';
         $oldNamespace = $context->moduleNamespace($module);
         $newNamespace = $this->namespaceFromPath($targetPath);
-        $oldRelPath = ltrim(str_replace(base_path().'/', '', $sourcePath), '/');
-        $newRelPath = ltrim(str_replace(base_path().'/', '', $targetPath), '/');
+        $oldRelPath = ltrim(str_replace($basePrefix, '', str_replace('\\', '/', $sourcePath)), '/');
+        $newRelPath = ltrim(str_replace($basePrefix, '', str_replace('\\', '/', $targetPath)), '/');
 
         $patterns = $this->replacementPatterns($oldNamespace, $newNamespace, $oldRelPath, $newRelPath);
         $rewriteFiles = $this->filesNeedingRewrite($patterns);
 
         $this->components->info(sprintf('Files to rewrite: %d', count($rewriteFiles)));
         foreach ($rewriteFiles as $path) {
-            $this->line('- '.str_replace(base_path().'/', '', $path));
+            $this->line('- '.str_replace($basePrefix, '', str_replace('\\', '/', $path)));
         }
 
         $this->line(sprintf('- move %s -> %s', $sourcePath, $targetPath));

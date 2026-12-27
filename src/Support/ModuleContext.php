@@ -179,7 +179,7 @@ final class ModuleContext
         // Resolve symlinked parent directories even when the target file does not yet exist.
         $current = $resolved;
         $tail = [];
-        while ($current !== '/' && preg_match('/^[A-Za-z]:\/?$/', $current) !== 1) {
+        while ($current !== '/' && $current !== '\\' && preg_match('/^[A-Za-z]:\/?$/', $current) !== 1) {
             $parentReal = @realpath($current);
             if ($parentReal !== false) {
                 $base = rtrim(str_replace('\\', '/', $parentReal), '/');
@@ -187,7 +187,7 @@ final class ModuleContext
                 return $tail === [] ? ($base === '' ? '/' : $base) : $base.'/'.implode('/', array_reverse($tail));
             }
 
-            $next = dirname($current);
+            $next = str_replace('\\', '/', dirname($current));
             if ($next === $current) {
                 break;
             }

@@ -38,8 +38,9 @@ class DeleteCommand extends Command
 
         $warnings = $this->collectDependencyWarnings($module);
 
+        $basePrefix = rtrim(str_replace('\\', '/', base_path()), '/').'/';
         $this->line('Files/directories to delete:');
-        $this->line('- '.str_replace(base_path().'/', '', $path));
+        $this->line('- '.str_replace($basePrefix, '', str_replace('\\', '/', $path)));
 
         if ($warnings !== []) {
             $this->newLine();
@@ -47,7 +48,7 @@ class DeleteCommand extends Command
             foreach ($warnings as $warning) {
                 $this->line(sprintf(
                     '- %s:%d %s',
-                    str_replace(base_path().'/', '', $warning['file']),
+                    str_replace($basePrefix, '', str_replace('\\', '/', $warning['file'])),
                     $warning['line'],
                     $warning['excerpt']
                 ));

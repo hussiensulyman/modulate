@@ -56,9 +56,10 @@ class RenameCommand extends Command
         $patterns = $this->replacementPatterns($from, $to);
         $filesToRewrite = $this->filesNeedingRewrite($patterns);
 
+        $basePrefix = rtrim(str_replace('\\', '/', base_path()), '/').'/';
         $this->components->info(sprintf('Files to rewrite: %d', count($filesToRewrite)));
         foreach ($filesToRewrite as $path) {
-            $this->line('- '.str_replace(base_path().'/', '', $path));
+            $this->line('- '.str_replace($basePrefix, '', str_replace('\\', '/', $path)));
         }
 
         if ($dryRun) {
