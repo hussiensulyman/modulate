@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try{var t=localStorage.getItem('modulate-docs-theme-v4'),s=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t==='dark'||t==='light'?t:s);document.querySelector('meta[name="color-scheme"]').content=t==='dark'||t==='light'?t:'light dark';}catch(e){}</script>
   <title>Modulate | Modular Monolith Toolkit for Laravel</title>
   <meta name="description" content="A Laravel package for modular monolith architecture with enforced boundaries, self-contained modules, AST violation checking, and a clean microservices extraction path.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +27,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.4.0</span>
+        <span class="brand-version">v1.4.1</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -390,31 +392,31 @@
               <span class="feature-idx idx-accent">01</span>
               <h3>29 Artisan commands</h3>
               <a href="commands.html">Reference →</a>
-              <p>Bootstrap projects with <code>modulate:init</code>, scaffold modules and granular artifacts (<code>make-controller</code>, <code>make-model</code>, <code>make-dto</code>, <code>make-action</code>, <code>make-policy</code>, <code>make-enum</code>, <code>make-test</code>), and manage modules safely with <code>--dry-run</code>.</p>
+              <p>Bootstrap projects with <code>modulate:init</code>, cache providers with <code>modulate:cache</code>/<code>modulate:clear</code>, scaffold modules and 9 granular artifacts (with <code>--force</code> overwrite guards), and refactor safely with <code>--dry-run</code>.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-cobalt">02</span>
-              <h3>Regex, AST &amp; Governance scanner</h3>
+              <h3>Single-pass AST &amp; Governance scanner</h3>
               <a href="architecture.html#violation-engine">Scanner rules →</a>
-              <p><code>modulate:check</code> and <code>modulate:lint</code> catch coupling violations, circular dependencies, and <code>allowed_dependencies</code> policy breaches, with JSON, SARIF 2.1, CI annotations, and <code>modulate-baseline.json</code> baselines.</p>
+              <p><code>modulate:check</code> and <code>modulate:lint</code> run a single-pass streaming <code>ModuleScanPipeline</code> (<code>--no-ast</code> fallback) catching coupling, cycles, <code>auth()</code>/<code>Config::</code>/SQL alias leaks, and policy breaches with JSON, SARIF 2.1, CI annotations, and <code>--prune-baseline</code>.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-emerald">03</span>
               <h3>Health checks &amp; multi-format graphs</h3>
               <a href="commands.html">See outputs →</a>
-              <p><code>modulate:health</code> verifies each module's provider, contract bindings, routes, migrations, and tests, without calling <code>boot()</code>. <code>modulate:graph</code> exports ASCII, Graphviz DOT, interactive SVG HTML, and Mermaid flowcharts.</p>
+              <p><code>modulate:health</code> (<code>--no-resolve</code> option) verifies providers, nested contracts, isolated routes, migrations, and tests without calling <code>boot()</code>. <code>modulate:graph</code> tracks <code>Contracts/</code> &amp; modern events across ASCII, DOT, XSS-safe SVG HTML, and Mermaid.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-amber">04</span>
-              <h3>GitHub Action, Doctor &amp; VS Code</h3>
+              <h3>GitHub Action, Doctor &amp; VS Code v0.2</h3>
               <a href="guides.html#tooling">Tooling →</a>
-              <p>Includes the reusable <code>modulate-lint</code> GitHub Action, 15-package compatibility auditing via <code>modulate:doctor</code>, and the VS Code extension supporting Sail, Docker, and custom PHP runners.</p>
+              <p>Includes the hardened <code>modulate-lint</code> GitHub Action, 15-package auditing via <code>modulate:doctor</code> (direct <code>require</code> default, <code>--all</code> flag), and VS Code <code>v0.2.0</code> with multi-root lookup, Workspace Trust, warnings squiggles, Quick Fix, and 400ms debounce.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-petrol">05</span>
               <h3>Microservices extraction checklist</h3>
               <a href="guides.html#extraction">Blueprint →</a>
-              <p><code>modulate:extract</code> inspects a module and generates a tailored checklist of HTTP endpoints, client adapters, broker topics, migrations, foreign keys, and rollback steps.</p>
+              <p><code>modulate:extract</code> inspects AST-parsed contract signatures, inbound contract consumers, module-owned events, inbound event subscribers, expanded FK macros, migrations, and rollback steps.</p>
             </div>
           </div>
 
@@ -448,6 +450,8 @@ php artisan modulate:check --use-ast</code></pre>
               <button type="button" data-roadmap-filter="all" aria-pressed="true">All</button>
               <button type="button" data-roadmap-filter="v1.1" aria-pressed="false">v1.1</button>
               <button type="button" data-roadmap-filter="v1.2" aria-pressed="false">v1.2</button>
+              <button type="button" data-roadmap-filter="v1.3" aria-pressed="false">v1.3</button>
+              <button type="button" data-roadmap-filter="v1.4" aria-pressed="false">v1.4</button>
               <button type="button" data-roadmap-filter="v2.0" aria-pressed="false">v2.0</button>
             </div>
             <a class="btn btn-primary" href="audit.html">Open Full Audit Report →</a>
@@ -476,16 +480,50 @@ php artisan modulate:check --use-ast</code></pre>
             <div class="roadmap-meta">
               <span class="roadmap-ver-badge ver-v12">v1.2 · Completed</span>
               <span class="roadmap-theme">Laravel 12, Generators &amp; Governance</span>
-              <span class="roadmap-status">Shipped through v1.4.0 (Laravel 13 &amp; PHP 8.5/8.6 ready)</span>
+              <span class="roadmap-status">7 of 7 governance milestones shipped</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
                 <li><span class="roadmap-dot">✓</span><span>Shipped 9 scoped generators (<code>make-controller</code>, <code>make-model</code>, <code>make-dto</code>, <code>make-action</code>, <code>make-request</code>, <code>make-resource</code>, <code>make-policy</code>, <code>make-enum</code>, <code>make-test</code>) and full Laravel 12 CI support.</span></li>
                 <li><span class="roadmap-dot">✓</span><span>Shipped <code>--format=mermaid</code> in <code>modulate:graph</code> and SARIF 2.1.0 (<code>--format=sarif</code>) in <code>modulate:check</code> and <code>modulate:lint</code>.</span></li>
                 <li><span class="roadmap-dot">✓</span><span>Shipped DFS circular dependency detection, declarative <code>allowed_dependencies</code> module policies, and line-agnostic <code>modulate-baseline.json</code> baselines.</span></li>
-                <li><span class="roadmap-dot">✓</span><span>Shipped centralized <code>ModuleContext</code> for custom paths/namespaces, safe autoload-only <code>modulate:health</code>, <code>table_ownership</code> resolution, and <code>-v</code> scan diagnostics (<code>v1.3.0</code>).</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Added PHPStan Level 6, Laravel Pint formatting, and VS Code runner settings (<code>modulate.command</code>, <code>modulate.useAst</code>).</span></li>
+              </ul>
+              <span class="roadmap-cmd">$ php artisan modulate:graph --format=mermaid</span>
+            </div>
+          </div>
+
+          <div class="roadmap-row" data-roadmap-version="v1.3">
+            <div class="roadmap-meta">
+              <span class="roadmap-ver-badge ver-v13">v1.3 · Completed</span>
+              <span class="roadmap-theme">Production Hardening &amp; Security</span>
+              <span class="roadmap-status">v1.3.0 – v1.3.6 shipped</span>
+            </div>
+            <div class="roadmap-content">
+              <ul class="roadmap-items">
+                <li><span class="roadmap-dot">✓</span><span>Shipped centralized <code>ModuleContext</code> for custom paths/namespaces, symlink normalization, and <code>table_ownership</code> resolution.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Enabled AST scanning by default, added v2 baselines, folder-based contract discovery, and non-destructive <code>modulate:init</code> backups.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Hardened composite GitHub Action (<code>env:</code> vars, <code>set +e</code> soft-fail), escaped <code>GraphCommand</code> HTML XSS, and restricted <code>MODULATE_CONFIG</code>.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Fixed route collisions, <code>--add=repositories</code> bindings, boundary-safe <code>rename</code>/<code>move</code> rollback, and VS Code Workspace Trust.</span></li>
               </ul>
               <span class="roadmap-cmd">$ php artisan modulate:check --use-ast -v</span>
+            </div>
+          </div>
+
+          <div class="roadmap-row" data-roadmap-version="v1.4">
+            <div class="roadmap-meta">
+              <span class="roadmap-ver-badge ver-v14">v1.4 · Completed</span>
+              <span class="roadmap-theme">Laravel 13, PHP 8.5/8.6 &amp; Performance</span>
+              <span class="roadmap-status">Latest published: v1.4.1</span>
+            </div>
+            <div class="roadmap-content">
+              <ul class="roadmap-items">
+                <li><span class="roadmap-dot">✓</span><span>Added <strong>Laravel 13</strong> and <strong>PHP 8.5 / 8.6</strong> support plus green Linux, Windows, VS Code, PHPStan, Pint &amp; actionlint CI.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Shipped <code>modulate:cache</code> &amp; <code>modulate:clear</code> compiled provider manifest (<code>bootstrap/cache/modulate.php</code>) and static <code>COMMANDS</code> registry (29 commands).</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Built single-pass streaming <code>ModuleScanPipeline</code> closing blind spots across helpers, configs, joins, SQL aliases, events, and <code>modulate:extract</code>.</span></li>
+                <li><span class="roadmap-dot">✓</span><span>Upgraded VS Code extension to <code>v0.2.0</code> (multi-root, 400ms debounce, warning squiggles, Quick Fix) and added <code>SECURITY.md</code> &amp; Dependabot.</span></li>
+              </ul>
+              <span class="roadmap-cmd">$ php artisan modulate:cache &amp;&amp; php artisan modulate:check --prune-baseline</span>
             </div>
           </div>
 
@@ -493,16 +531,16 @@ php artisan modulate:check --use-ast</code></pre>
             <div class="roadmap-meta">
               <span class="roadmap-ver-badge ver-v20">v2.0 · Planned</span>
               <span class="roadmap-theme">Next Major (Breaking)</span>
-              <span class="roadmap-status">Reserved for breaking architecture upgrades</span>
+              <span class="roadmap-status">Breaking platform &amp; strict boundary upgrades</span>
             </div>
             <div class="roadmap-content">
               <ul class="roadmap-items">
-                <li><span class="roadmap-dot">→</span><span>Intra-module layer enforcement (such as blocking Controllers from importing Models directly when Actions or Repositories are required).</span></li>
-                <li><span class="roadmap-dot">→</span><span>Persistent AST file-hash cache for sub-second incremental scans on large enterprise monoliths.</span></li>
-                <li><span class="roadmap-dot">→</span><span>VS Code Quick Fix <code>CodeActionProvider</code> applying suggested Contract interface refactors inline.</span></li>
-                <li><span class="roadmap-dot">→</span><span>Raising minimum PHP and Laravel constraints once Laravel 10 and 11 reach end-of-life.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Raise baseline to <strong>PHP ^8.3</strong> and <strong>Laravel 11–13</strong> (dropping PHP 8.2 &amp; Laravel 10) and upgrade PHPStan to <strong>Level 8</strong>.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Remove deprecated <code>discovery: 'hybrid'</code> mode and enforce strict <code>infrastructure_allowed_namespaces</code> for <code>Shared/</code>.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Upgrade cycle detection to <strong>Tarjan O(V+E) SCC</strong>, add <code>--include-violations</code>, and extract a zoom/pan/search HTML graph template.</span></li>
+                <li><span class="roadmap-dot">→</span><span>Switch <code>modulate:doctor</code> default to structured <code>resources/compatibility.json</code> and make <code>modulate:health</code> side-effect-free (opt-in <code>--resolve</code>).</span></li>
               </ul>
-              <span class="roadmap-cmd">$ php artisan modulate:check --use-ast</span>
+              <span class="roadmap-cmd">$ composer require hussiensulyman/modulate:^2.0</span>
             </div>
           </div>
         </div>
@@ -513,7 +551,7 @@ php artisan modulate:check --use-ast</code></pre>
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.0</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

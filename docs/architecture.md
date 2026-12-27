@@ -152,22 +152,26 @@ Modulate's `ModulateServiceProvider` supports three discovery modes:
 
 **Manual:** Only modules listed explicitly in `config/modulate.php` are registered. Full control, useful when you want to disable a module without deleting it.
 
-**Hybrid:** Auto-scan runs, plus any additional providers listed in config are also registered. Useful for modules that live outside the standard modules path.
+**Hybrid (deprecated):** Alias of `auto` kept for backward compatibility in `v1.x` (planned for removal in `v2.0`). Any explicit providers in `config('modulate.providers')` are already registered in both `auto` and `manual` modes.
+
+**Compiled provider cache (`v1.4.0+`):** Run `php artisan modulate:cache` during deployment to compile discovered module providers into `bootstrap/cache/modulate.php` (configurable via `modulate.cache_path`) and eliminate per-request filesystem scanning. Clear it with `php artisan modulate:clear`. Both commands are hooked into `php artisan optimize` / `optimize:clear` on Laravel 11+.
 
 ---
 
 ## The Coupling Violation Checker
 
-Architecture rules only work if they are enforced. Modulate ships with `modulate:check` (aliased as `modulate:lint` for CI pipelines) that scans the codebase for violations:
+Architecture rules only work if they are enforced. Modulate ships with `modulate:check` (aliased as `modulate:lint` for CI pipelines) powered by the `v1.4.0` single-pass streaming `ModuleScanPipeline` (`nikic/php-parser` v5) with optional regex fallback (`--no-ast`):
 
 - **Direct model imports** across module boundaries
 - **Direct service imports** not going through a contract
-- **Cross-module DB queries** hitting another module's tables
-- **Missing contract bindings** in a module's ServiceProvider
-- **Facade bypasses** — calling `Auth::user()` from a non-Auth module
-- **Cross-module config access** — reading `config('course.*')` from inside Billing
+- **Cross-module DB queries** hitting another module's tables (`DB::table()`, `DB::connection()->table()`, `Schema::table()`, fluent `->join()`, SQL table aliases like `courses as c`, implicit Eloquent model tables, and raw SQL heuristic warnings)
+- **Missing contract bindings** in a module's ServiceProvider (AST-verified, ignoring comments and bare `use` imports)
+- **Facade & helper bypasses** — calling `Auth::user()` or `auth()` from a non-Auth module
+- **Cross-module config access** — reading `config('course.*')`, `Config::get()`, or `config([...])` from inside Billing
+- **Circular dependencies & policy rules** — contract cycles and declarative `allowed_dependencies` allowlists
+- **Incremental baselines** — freeze legacy debt in `modulate-baseline.json` (`--generate-baseline`), prune fixed entries (`--prune-baseline`), or fail CI on stale debt (`--fail-on-stale-baseline`)
 
-The checker runs on demand and optionally on `php artisan optimize`. Warnings are on by default and can be disabled in config when needed (e.g. during a migration period).
+The checker runs on demand and optionally on `php artisan optimize` (set `'check_on_optimize' => true` to opt in on Laravel 11+). Warnings are on by default and can be disabled in config when needed (e.g. during a migration period).
 
 ---
 

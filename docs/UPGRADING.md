@@ -6,6 +6,12 @@ Modulate follows [Semantic Versioning](https://semver.org). Breaking API changes
 
 ---
 
+## v1.4.0 → v1.4.1
+
+Patch release fixing GitHub Actions CI (`actionlint` `$PATH` lookup and Windows `shell: bash` Composer constraints + `GitHubActionTest` guard) and completing documentation/website parity across `v1.4.x` with UI/UX enhancements (global `Ctrl+K`/`Cmd+K` Command Palette, zero-FOUC system-aware dark mode, deep-linking, and section jump bars). No code or config changes are required.
+
+---
+
 ## v1.3.x → v1.4.0
 
 No breaking API changes. **Laravel 13** and **PHP 8.5 / 8.6** are now supported alongside Laravel 10–12 and PHP 8.2–8.4.

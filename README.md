@@ -252,7 +252,7 @@ jobs:
         run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Run Modulate lint
-        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
+        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.1
         with:
           working-directory: ./
           fail-on-violations: 'true'

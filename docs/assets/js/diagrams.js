@@ -535,11 +535,12 @@
     {
       name: 'modulate:init',
       category: 'setup',
-      signature: 'php artisan modulate:init [--strict] [--skip=shared] [--dry-run]',
-      summary: 'Bootstraps a fresh Laravel project in 8 ordered steps: creates the Shared infrastructure module (BaseDTO, Exceptions, Enums, Http base classes) and Auth module, relocates User, and cleans default folders.',
+      signature: 'php artisan modulate:init [--strict] [--skip=shared] [--force] [--dry-run]',
+      summary: 'Bootstraps a fresh Laravel project in 8 ordered steps: creates the Shared infrastructure module (BaseDTO, Exceptions, Enums, Http base classes) and Auth module, migrates User safely (preserving Laravel 11–13 env(AUTH_MODEL)), and backs up overwritten files.',
       flags: [
-        '--strict : Deletes legacy app/Models/User.php alias and updates config/auth.php.',
+        '--strict : Deletes legacy app/Models/User.php alias and updates config/auth.php (including env(\'AUTH_MODEL\', ...)).',
         '--skip=shared : Skips generating the Shared/ module.',
+        '--force : Overwrites existing routes/files after backing them up to storage/modulate-init-backup-<timestamp>/.',
         '--dry-run : Prints every planned file operation without modifying disk.',
       ],
       output: `Running in dry-run mode. No files will be modified.
@@ -555,11 +556,11 @@ Step 8/8: Completed`,
       name: 'modulate:make',
       category: 'scaffolding',
       signature: 'php artisan modulate:make {name} [--minimal] [--api-only] [--add=] [--skip=]',
-      summary: 'Scaffolds a complete self-contained module with Contracts, Controllers, Models, Migrations, Requests, Resources, Services, Events, Listeners, Routes, Tests, and ServiceProvider.',
+      summary: 'Scaffolds a complete self-contained module with Contracts, Controllers, Models, Migrations, Requests, Resources, Services, Events, Listeners, middleware-grouped Routes (prefixed /{module} to avoid GET / collisions), Tests, and auto-binding ServiceProvider.',
       flags: [
         '--minimal : Omits Events, Listeners, Resources and generates a single Routes/routes.php.',
         '--api-only : Omits Controllers/Web/ and Routes/web.php.',
-        '--add= : repositories, actions, dtos, enums, policies, dusk.',
+        '--add= : repositories (generates concrete Repository + provider binding), actions, dtos, enums, policies, dusk.',
         '--skip= : events, listeners, resources, requests, migrations, tests, e2e.',
       ],
       output: `  INFO  Module [Course] scaffolded successfully.`,
@@ -567,33 +568,36 @@ Step 8/8: Completed`,
     {
       name: 'modulate:make-service',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-service {module} {name}',
-      summary: 'Generates a concrete {Name}Service class and matching {Name}ServiceInterface contract inside an existing module.',
+      signature: 'php artisan modulate:make-service {module} {name} [--force|-f]',
+      summary: 'Generates a concrete {Name}Service class and matching {Name}ServiceInterface contract inside an existing module (with suffix normalization, keyword validation, and binding reminder).',
       flags: [
         '{module} : Existing module name (StudlyCase normalized).',
-        '{name} : Base service name (e.g. Lesson creates LessonService + LessonServiceInterface).',
+        '{name} : Base service name (e.g. Lesson or LessonService creates LessonService + LessonServiceInterface).',
+        '--force, -f : Overwrite existing files if present.',
       ],
       output: `  INFO  Service [LessonService] generated in module [Course].`,
     },
     {
       name: 'modulate:make-event',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-event {module} {name}',
-      summary: 'Generates a domain event in Events/ and its matching Handle{Event} listener in Listeners/.',
+      signature: 'php artisan modulate:make-event {module} {name} [--force|-f]',
+      summary: 'Generates a domain event in Events/ and its matching Handle{Event} listener in Listeners/ (validates PHP reserved keywords).',
       flags: [
         '{module} : Existing module name.',
         '{name} : Past-tense event class name (e.g. SubscriptionActivated).',
+        '--force, -f : Overwrite existing files if present.',
       ],
       output: `  INFO  Event [SubscriptionActivated] and listener [HandleSubscriptionActivated] generated.`,
     },
     {
       name: 'modulate:make-contract',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-contract {module} {name}',
-      summary: 'Creates a standalone Contract interface inside a module Contracts/ directory (auto-appends Interface suffix).',
+      signature: 'php artisan modulate:make-contract {module} {name} [--force|-f]',
+      summary: 'Creates a standalone Contract interface inside a module Contracts/ directory (auto-appends Interface suffix; validates PHP reserved keywords).',
       flags: [
         '{module} : Existing module name.',
         '{name} : Interface base name (e.g. CourseRepository -> CourseRepositoryInterface).',
+        '--force, -f : Overwrite existing file if present.',
       ],
       output: `  INFO  Contract [CourseRepositoryInterface] generated in module [Course].`,
     },
@@ -611,21 +615,23 @@ Step 8/8: Completed`,
     {
       name: 'modulate:make-controller',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-controller {module} {name} [--api] [--web]',
+      signature: 'php artisan modulate:make-controller {module} {name} [--api] [--web] [--force|-f]',
       summary: 'Generates a controller inside an existing module respecting config("modulate.controllers_structure") (split, flat, or http).',
       flags: [
         '--api : Generates an API controller under Controllers/Api/ (in split mode).',
         '--web : Generates a Web controller under Controllers/Web/ (default in split mode).',
+        '--force, -f : Overwrite existing file if present.',
       ],
       output: `  INFO  Controller [LessonController] generated in module [Course].`,
     },
     {
       name: 'modulate:make-model',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-model {module} {name} [-m|--migration]',
-      summary: 'Generates an Eloquent model inside Models/ and optionally creates a matching module-scoped migration.',
+      signature: 'php artisan modulate:make-model {module} {name} [-m|--migration] [--force|-f]',
+      summary: 'Generates an Eloquent model inside Models/ and optionally creates a matching module-scoped migration (refuses overwrite without --force).',
       flags: [
         '-m, --migration : Also invokes modulate:make-migration to scaffold create_{table}_table.',
+        '--force, -f : Overwrite existing model file if present.',
       ],
       output: `  INFO  Model [Lesson] generated in module [Course].
   INFO  Migration [2026_05_02_120000_create_lessons_table.php] generated in module [Course].`,
@@ -633,79 +639,86 @@ Step 8/8: Completed`,
     {
       name: 'modulate:make-dto',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-dto {module} {name}',
-      summary: 'Generates an immutable PHP 8.2+ readonly DTO class inside a module DTOs/ directory.',
+      signature: 'php artisan modulate:make-dto {module} {name} [--force|-f]',
+      summary: 'Generates an immutable PHP 8.2+ readonly DTO class inside a module DTOs/ directory (refuses overwrite without --force).',
       flags: [
         '{module} : Existing module name.',
         '{name} : DTO class name (e.g. CourseData).',
+        '--force, -f : Overwrite existing file if present.',
       ],
       output: `  INFO  DTO [CourseData] generated in module [Course].`,
     },
     {
       name: 'modulate:make-action',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-action {module} {name}',
-      summary: 'Generates a single-responsibility Action class inside a module Actions/ directory.',
+      signature: 'php artisan modulate:make-action {module} {name} [--force|-f]',
+      summary: 'Generates a single-responsibility Action class inside a module Actions/ directory (refuses overwrite without --force).',
       flags: [
         '{module} : Existing module name.',
         '{name} : Action class name (e.g. PublishCourse).',
+        '--force, -f : Overwrite existing file if present.',
       ],
       output: `  INFO  Action [PublishCourse] generated in module [Course].`,
     },
     {
       name: 'modulate:make-request',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-request {module} {name}',
-      summary: 'Generates a Laravel FormRequest inside Requests/ (auto-appends Request suffix).',
+      signature: 'php artisan modulate:make-request {module} {name} [--force|-f]',
+      summary: 'Generates a Laravel FormRequest inside Requests/ (auto-appends Request suffix; refuses overwrite without --force).',
       flags: [
         '{module} : Existing module name.',
         '{name} : Request base name (e.g. StoreCourse -> StoreCourseRequest).',
+        '--force, -f : Overwrite existing file if present.',
       ],
       output: `  INFO  Request [StoreCourseRequest] generated in module [Course].`,
     },
     {
       name: 'modulate:make-resource',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-resource {module} {name}',
-      summary: 'Generates an API JsonResource inside Resources/ (auto-appends Resource suffix).',
+      signature: 'php artisan modulate:make-resource {module} {name} [--force|-f]',
+      summary: 'Generates an API JsonResource inside Resources/ (auto-appends Resource suffix; refuses overwrite without --force).',
       flags: [
         '{module} : Existing module name.',
         '{name} : Resource base name (e.g. Lesson -> LessonResource).',
+        '--force, -f : Overwrite existing file if present.',
       ],
       output: `  INFO  Resource [LessonResource] generated in module [Course].`,
     },
     {
       name: 'modulate:make-policy',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-policy {module} {name}',
-      summary: 'Generates an authorization Policy class inside Policies/ (auto-appends Policy suffix).',
+      signature: 'php artisan modulate:make-policy {module} {name} [--force|-f]',
+      summary: 'Generates an authorization Policy class inside Policies/ (auto-appends Policy suffix; refuses overwrite without --force).',
       flags: [
         '{module} : Existing module name.',
         '{name} : Policy base name (e.g. Lesson -> LessonPolicy).',
+        '--force, -f : Overwrite existing file if present.',
       ],
       output: `  INFO  Policy [LessonPolicy] generated in module [Course].`,
     },
     {
       name: 'modulate:make-enum',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-enum {module} {name}',
-      summary: 'Generates a PHP backed Enum inside a module Enums/ directory.',
+      signature: 'php artisan modulate:make-enum {module} {name} [--force|-f]',
+      summary: 'Generates a PHP backed Enum inside a module Enums/ directory (refuses overwrite without --force).',
       flags: [
         '{module} : Existing module name.',
         '{name} : Enum name (e.g. Difficulty).',
+        '--force, -f : Overwrite existing file if present.',
       ],
       output: `  INFO  Enum [Difficulty] generated in module [Course].`,
     },
     {
       name: 'modulate:make-test',
       category: 'scaffolding',
-      signature: 'php artisan modulate:make-test {module} {name} [--unit|--feature|--e2e|--dusk]',
+      signature: 'php artisan modulate:make-test {module} {name} [--unit|--feature|--e2e|--dusk] [--force|-f]',
       summary: 'Generates a module-scoped Pest or PHPUnit test inside Tests/Unit, Feature, or E2E based on config("modulate.testing").',
       flags: [
         '--unit : Place test in Tests/Unit/.',
         '--feature : Place test in Tests/Feature/ (default).',
         '--e2e : Place HTTP E2E test in Tests/E2E/.',
         '--dusk : Place Laravel Dusk browser test in Tests/E2E/.',
+        '--force, -f : Overwrite existing test file if present.',
       ],
       output: `  INFO  Test [EnrollmentTest] generated in module [Course] (Unit).`,
     },
@@ -713,7 +726,7 @@ Step 8/8: Completed`,
       name: 'modulate:list',
       category: 'management',
       signature: 'php artisan modulate:list',
-      summary: 'Displays a table of discovered modules, all exposed *Interface contracts, and ServiceProvider load status.',
+      summary: 'Displays a table of discovered modules, all contracts inside Contracts/ (folder-based, not limited to *Interface suffix), and ServiceProvider load status.',
       flags: [
         'Statuses: Loaded, Configured, Present, or Provider missing.',
       ],
@@ -770,15 +783,17 @@ Step 8/8: Completed`,
     {
       name: 'modulate:check',
       category: 'integrity',
-      signature: 'php artisan modulate:check [--use-ast] [--format=table|json|sarif] [--json] [--ci] [--generate-baseline] [--baseline=] [--no-baseline]',
-      summary: 'Scans all modules for cross-module coupling, missing contract bindings, facade bypasses, circular dependencies, and allowed_dependencies policy breaches.',
+      signature: 'php artisan modulate:check [--use-ast|--no-ast] [--format=table|json|sarif] [--json] [--ci] [--generate-baseline] [--prune-baseline] [--fail-on-stale-baseline] [--baseline=] [--no-baseline]',
+      summary: 'Scans all modules via the single-pass streaming ModuleScanPipeline for coupling violations, missing bindings, facade/helper bypasses, config leaks, DB/schema queries, circular dependencies, and allowed_dependencies breaches.',
       flags: [
-        '--use-ast : Forces AST scanning via nikic/php-parser (detects Model/Service imports + Eloquent DB queries).',
-        '--format= : Output format: table (default), json, or sarif (SARIF 2.1.0 for GitHub Code Scanning).',
-        '--json : Shorthand for --format=json with line, column, and fix hints.',
+        '--use-ast / --no-ast : AST scanning via nikic/php-parser is default; --no-ast forces regex fallback.',
+        '--format= : Output format: table (default), json, or sarif (SARIF 2.1.0 with partialFingerprints & valid JSON error payloads).',
+        '--json : Shorthand for --format=json with line, column, fix hints, and heuristic_warnings.',
         '--ci : Emits GitHub Actions ::error workflow annotations and exits with code 1.',
-        '--generate-baseline : Writes current violations to modulate-baseline.json for incremental legacy adoption.',
+        '--generate-baseline : Writes current violations to modulate-baseline.json (v2 format).',
+        '--prune-baseline / --fail-on-stale-baseline : Remove stale baseline entries or fail CI when stale entries exist.',
         '--baseline= / --no-baseline : Load a custom baseline path or ignore an existing baseline file.',
+        'MODULATE_CONFIG : Must point to a .php file inside base_path() outside storage/public/vendor/node_modules.',
       ],
       output: `+---------------------+-------------------------------------------+------+----------------------------------------------+
 | Type                | File                                      | Line | Message                                      |
@@ -791,42 +806,45 @@ Step 8/8: Completed`,
     {
       name: 'modulate:lint',
       category: 'integrity',
-      signature: 'php artisan modulate:lint [--use-ast] [--format=table|json|sarif] [--json] [--ci] [--baseline=] [--no-baseline]',
-      summary: 'CI-friendly alias that delegates directly to modulate:check with identical flags, JSON/SARIF/CI output, baseline support, and exit codes.',
+      signature: 'php artisan modulate:lint [--use-ast|--no-ast] [--format=table|json|sarif] [--json] [--ci] [--prune-baseline] [--fail-on-stale-baseline] [--baseline=] [--no-baseline]',
+      summary: 'CI-friendly alias that delegates directly to modulate:check with identical flags, JSON/SARIF/CI output, baseline pruning, and exit codes.',
       flags: [
-        '--use-ast : Enable AST-based scanning via nikic/php-parser.',
-        '--format=sarif : Export SARIF 2.1.0 for GitHub Code Scanning.',
+        '--use-ast / --no-ast : AST scanning is default; --no-ast forces regex fallback.',
+        '--format=sarif : Export SARIF 2.1.0 for GitHub Code Scanning (with partialFingerprints).',
         '--json : Machine-readable JSON output with line, column, and fix metadata.',
         '--ci : Emits GitHub Actions ::error annotations (used by .github/actions/modulate-lint).',
+        '--prune-baseline / --fail-on-stale-baseline : Maintain clean baseline files in CI.',
       ],
       output: `  INFO  No violations detected.`,
     },
     {
       name: 'modulate:health',
       category: 'integrity',
-      signature: 'php artisan modulate:health',
-      summary: 'Boots each module provider in isolation and verifies container bindings, route files, migrations directory, and tests directory (with graceful handling for Shared infrastructure modules).',
+      signature: 'php artisan modulate:health [--no-resolve] [--json]',
+      summary: 'Verifies each module provider, contract bindings (including nested Contracts/*), isolated routes (full container router swap), migrations, and tests without calling boot().',
       flags: [
-        'Exits with code 1 if any module fails Boot, Bindings, Routes, Migrations, or Tests checks.',
+        '--no-resolve : Verify container bindings via bound() without instantiating constructors.',
+        '--json : Machine-readable JSON output using provider/bindings/routes/migrations/tests keys.',
+        'Exits with code 1 if any module fails Provider, Bindings, Routes, Migrations, or Tests checks.',
       ],
-      output: `+--------+------+----------+--------+------------+-------+--------+
-| Module | Boot | Bindings | Routes | Migrations | Tests | Status |
-+--------+------+----------+--------+------------+-------+--------+
-| Shared | ✓    | ✓        | —      | —          | —     | ✓      |
-| Auth   | ✓    | ✓        | ✓      | ✓          | ✓     | ✓      |
-| Course | ✓    | ✓        | ✓      | ✓          | ✓     | ✓      |
-+--------+------+----------+--------+------------+-------+--------+
+      output: `+--------+----------+----------+--------+------------+-------+--------+
+| Module | Provider | Bindings | Routes | Migrations | Tests | Status |
++--------+----------+----------+--------+------------+-------+--------+
+| Shared | ✓        | ✓        | —      | —          | —     | ✓      |
+| Auth   | ✓        | ✓        | ✓      | ✓          | ✓     | ✓      |
+| Course | ✓        | ✓        | ✓      | ✓          | ✓     | ✓      |
++--------+----------+----------+--------+------------+-------+--------+
   INFO  All modules passed health checks.`,
     },
     {
       name: 'modulate:graph',
       category: 'integrity',
       signature: 'php artisan modulate:graph [--format=ascii|dot|html|mermaid]',
-      summary: 'Analyzes inter-module contract imports, domain event edges, and circular dependencies, exporting to four formats.',
+      summary: 'Analyzes cross-module Contracts/ edges, modern Laravel events (::dispatch(), Event::dispatch(), __invoke(), union listeners), and circular dependencies, exporting to four formats.',
       flags: [
         '--format=ascii : Default terminal text graph (includes circular dependency warnings).',
         '--format=dot : Graphviz DOT digraph output (pipe into dot -Tsvg).',
-        '--format=html : Standalone interactive SVG dependency graph with edge filters, node inspector, and raw JSON drawer.',
+        '--format=html : XSS-safe standalone interactive SVG graph with cycle highlighting, edge filters, node inspector, and JSON drawer.',
         '--format=mermaid : GitHub-embeddable Mermaid flowchart LR markup for PRs and READMEs.',
       ],
       output: `Module Dependency Graph
@@ -843,7 +861,7 @@ Billing
       name: 'modulate:extract',
       category: 'microservices',
       signature: 'php artisan modulate:extract {name}',
-      summary: 'Inspects a module and prints a tailored microservices extraction checklist: exposed contracts with suggested HTTP endpoints, client adapters, broker topics, migrations, foreign keys, and rollback steps.',
+      summary: 'Inspects a module with AST method signatures, inbound contract consumers, module-owned events, inbound event subscribers, expanded FK detection (constrained/foreignUuid/foreignUlid/foreignIdFor), and recursive test counts.',
       flags: [
         '{name} : Module name to analyze for extraction.',
       ],
@@ -859,12 +877,14 @@ Contracts this module depends on (need HTTP clients):
     {
       name: 'modulate:doctor',
       category: 'microservices',
-      signature: 'php artisan modulate:doctor [--compatibility=] [--installed=] [--json]',
-      summary: 'Cross-references installed Composer packages against compatibility metadata and reports compatible, needs-setup, and unknown packages.',
+      signature: 'php artisan modulate:doctor [--compatibility=] [--installed=] [--all] [--strict] [--json]',
+      summary: 'Cross-references direct composer.json require packages (or all transitive packages with --all) against compatibility metadata and exits 1 on needs-setup.',
       flags: [
         '--compatibility= : Custom path to a compatibility markdown file.',
-        '--installed= : Comma-separated package override for testing or CI.',
-        '--json : Emits machine-readable JSON output.',
+        '--installed= : Explicit package name override(s) for testing or CI.',
+        '--all : Scan all transitive Composer packages instead of direct require deps.',
+        '--strict : Also exit 1 when unknown packages are detected.',
+        '--json : Emits machine-readable JSON output with matching exit code.',
       ],
       output: `+---------------------------+---------------+---------------------------------------------------+
 | Package                   | Status        | Action                                            |
@@ -895,10 +915,32 @@ Contracts this module depends on (need HTTP clients):
     const searchInput = document.getElementById('cmd-search');
     const filterButtons = document.querySelectorAll('[data-cmd-filter]');
     const countLabel = document.getElementById('cmd-count');
+    const toggleAllBtn = document.getElementById('cmd-toggle-all');
     if (!container) return;
 
-    let activeCat = 'all';
-    let query = '';
+    const params = new URLSearchParams(window.location.search);
+    const hashSlug = window.location.hash.replace(/^#/, '');
+    let activeCat = params.get('cat') || 'all';
+    let query = params.get('q') || '';
+    let allExpanded = false;
+
+    if (searchInput && query) {
+      searchInput.value = query;
+    }
+    if (activeCat !== 'all') {
+      filterButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-cmd-filter') === activeCat)));
+    }
+
+    function slugFor(name) {
+      return `cmd-${name.replace(/[:]/g, '-')}`;
+    }
+
+    function syncToggleBtn() {
+      if (!toggleAllBtn) return;
+      const items = Array.from(container.querySelectorAll('.cmd-item'));
+      allExpanded = items.length > 0 && items.every((el) => el.classList.contains('is-open'));
+      toggleAllBtn.textContent = allExpanded ? 'Collapse all' : 'Expand all';
+    }
 
     function renderCommands() {
       const q = query.trim().toLowerCase();
@@ -920,15 +962,20 @@ Contracts this module depends on (need HTTP clients):
       if (filtered.length === 0) {
         container.innerHTML =
           '<div class="callout"><strong>No commands match that filter.</strong><span>Try clearing your search query or switching back to All.</span></div>';
+        syncToggleBtn();
         return;
       }
 
       container.innerHTML = filtered
         .map((cmd, idx) => {
           const meta = CATEGORY_LABELS[cmd.category];
-          const openCls = idx === 0 && !q ? ' is-open' : '';
+          const slug = slugFor(cmd.name);
+          const isTarget = hashSlug && hashSlug === slug;
+          const openCls = isTarget || (idx === 0 && !hashSlug) ? ' is-open' : '';
+          const targetCls = isTarget ? ' is-target' : '';
+          const shareUrl = `${window.location.origin}${window.location.pathname}#${slug}`;
           return `
-          <article class="cmd-item${openCls}">
+          <article id="${escapeHtml(slug)}" class="cmd-item${openCls}${targetCls}">
             <button type="button" class="cmd-summary" aria-expanded="${openCls ? 'true' : 'false'}">
               <div class="cmd-head-main">
                 <span class="cmd-name">php artisan ${escapeHtml(cmd.name)}</span>
@@ -945,7 +992,10 @@ Contracts this module depends on (need HTTP clients):
                       <code><span class="prompt">$</span>${escapeHtml(cmd.signature)}</code>
                       <button type="button" class="copy-btn" data-copy="${escapeHtml(cmd.signature)}">Copy</button>
                     </div>
-                    <strong style="font-size:0.86rem; font-family:var(--font-mono); color:var(--ink-muted);">ARGUMENTS &amp; OPTIONS</strong>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem;">
+                      <strong style="font-size:0.86rem; font-family:var(--font-mono); color:var(--ink-muted);">ARGUMENTS &amp; OPTIONS</strong>
+                      <button type="button" class="cmd-permalink" data-copy="${escapeHtml(shareUrl)}" title="Copy link to ${escapeHtml(cmd.name)}"># Link</button>
+                    </div>
                     <ul class="flag-list">
                       ${cmd.flags.map((f) => `<li><code>${escapeHtml(f.split(' : ')[0])}</code>${f.includes(' : ') ? ': ' + escapeHtml(f.split(' : ').slice(1).join(' : ')) : ''}</li>`).join('')}
                     </ul>
@@ -963,6 +1013,7 @@ Contracts this module depends on (need HTTP clients):
           </article>`;
         })
         .join('');
+      syncToggleBtn();
     }
 
     container.addEventListener('click', (event) => {
@@ -972,7 +1023,20 @@ Contracts this module depends on (need HTTP clients):
       if (!item) return;
       const isOpen = item.classList.toggle('is-open');
       btn.setAttribute('aria-expanded', String(isOpen));
+      syncToggleBtn();
     });
+
+    if (toggleAllBtn) {
+      toggleAllBtn.addEventListener('click', () => {
+        const next = !allExpanded;
+        container.querySelectorAll('.cmd-item').forEach((item) => {
+          item.classList.toggle('is-open', next);
+          const btn = item.querySelector('.cmd-summary');
+          if (btn) btn.setAttribute('aria-expanded', String(next));
+        });
+        syncToggleBtn();
+      });
+    }
 
     if (searchInput) {
       searchInput.addEventListener('input', () => {
@@ -990,6 +1054,13 @@ Contracts this module depends on (need HTTP clients):
     });
 
     renderCommands();
+
+    if (hashSlug) {
+      const target = document.getElementById(hashSlug);
+      if (target) {
+        window.setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+      }
+    }
   }
 
   /* ========================================================================
@@ -1052,11 +1123,12 @@ php artisan modulate:check --use-ast`,
       bullets: [
         'Rollback of any single module is moving files back and restoring routes: other modules stay unaffected.',
         'Enable the reusable GitHub Action (.github/actions/modulate-lint) on every pull request.',
+        'Freeze legacy debt with --generate-baseline, prune fixed entries with --prune-baseline, and cache providers with modulate:cache.',
         'Run php artisan modulate:health and php artisan modulate:doctor before releases.',
       ],
       filename: '.github/workflows/modulate.yml',
       code: `- name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.1
   with:
     working-directory: ./
     fail-on-violations: 'true'`,
@@ -1733,13 +1805,154 @@ php artisan modulate:check --use-ast`,
       actual: 'An unsupported namespace silently returned exit code 0 with zero violations.',
       fix: 'Resolved in v1.3.0: CheckCommand now fails clearly on missing custom paths or zero namespace matches and prints scan metadata with -v.',
     },
+    {
+      id: 'H-01',
+      category: 'security',
+      severity: 'critical',
+      resolved: 'v1.3.6',
+      title: 'Composite GitHub Action shell injection, pipefail soft-fail & zero-config path',
+      file: '.github/actions/modulate-lint/action.yml',
+      expected: 'Action inputs passed via env:, fail-on-violations=false exits 0, list --raw grep matches reliably, and config-path defaults empty.',
+      actual: 'Direct ${{ inputs.* }} interpolation risked shell injection, set -e exited early on soft-fail, and missing config/modulate.php broke zero-config repos.',
+      fix: 'Resolved in v1.3.6: Passed all inputs through env:, guarded execution with set +e/set -e, tightened grep -qE, defaulted config-path to empty, and added real bash execution tests in GitHubActionTest.',
+    },
+    {
+      id: 'H-02',
+      category: 'security',
+      severity: 'critical',
+      resolved: 'v1.3.6',
+      title: 'GraphCommand HTML output vulnerable to XSS via unescaped JSON and innerHTML',
+      file: 'src/Commands/GraphCommand.php',
+      expected: 'Embedded JSON payloads and node inspector labels must safely escape HTML/script characters.',
+      actual: 'Unescaped JSON and box.innerHTML could execute injected scripts when rendering module or edge names.',
+      fix: 'Resolved in v1.3.6: Encoded embedded payloads with JSON_HEX_* flags, switched DOM rendering to textContent, and highlighted circular dependencies directly in the SVG graph.',
+    },
+    {
+      id: 'H-03',
+      category: 'code',
+      severity: 'critical',
+      resolved: 'v1.3.6',
+      title: 'Rename/Move prefix-collision regex corruption & partial rollback risk',
+      file: 'src/Commands/RenameCommand.php · MoveCommand.php',
+      expected: 'Renaming or moving Order must never touch OrderItem namespaces and should roll back cleanly on failure.',
+      actual: 'Unbounded string/regex replacements risked corrupting sibling modules sharing a prefix.',
+      fix: 'Resolved in v1.3.6: Switched to boundary-safe regex replacements and move-first rollback safety across RenameCommand and MoveCommand.',
+    },
+    {
+      id: 'H-04',
+      category: 'perf',
+      severity: 'high',
+      resolved: 'v1.4.0',
+      title: 'Single-pass streaming ModuleScanPipeline replaces 15 AST walks',
+      file: 'src/Support/ModuleScanPipeline.php',
+      expected: 'Scan each PHP file once and release its AST immediately after traversal.',
+      actual: 'Multiple NodeFinder traversals and full-repo AST retention inflated CPU and memory on large monoliths.',
+      fix: 'Resolved in v1.4.0: Built single-pass streaming ModuleScanPipeline combining NameResolver, ViolationNodeVisitor, and DependencyGraphNodeVisitor while reusing file contents for additive custom regex rules.',
+    },
+    {
+      id: 'H-05',
+      category: 'code',
+      severity: 'high',
+      resolved: 'v1.4.0',
+      title: 'Static analysis blind spots across helpers, configs, joins & implicit tables',
+      file: 'src/Support/ViolationScanner.php · TableOwnershipResolver.php',
+      expected: 'Catch auth(), Config::*, config([...]), Schema::table(), DB::connection()->table(), joins, aliases, implicit Eloquent tables, and AST missing bindings.',
+      actual: 'Several Laravel idioms bypassed coupling checks and missing-binding checks matched comments or bare use imports.',
+      fix: 'Resolved in v1.4.0: Expanded ViolationNodeVisitor, TableOwnershipResolver (implicit tables + Str::plural), raw SQL warnings, use function/const checks, and AST findMissingBindings().',
+    },
+    {
+      id: 'H-06',
+      category: 'code',
+      severity: 'high',
+      resolved: 'v1.3.6',
+      title: 'Scaffolded route collisions, unbound repositories & InitCommand Laravel 11–13 fix',
+      file: 'stubs/modulate/ · src/Commands/InitCommand.php',
+      expected: 'Generated modules should not collide on GET /, should wrap web/api middleware, bind --add=repositories, and handle env(AUTH_MODEL).',
+      actual: 'Web routes collided on /, middleware groups were omitted, --add=repositories lacked concrete bindings, and InitCommand Step 7 recreated Controllers/.',
+      fix: 'Resolved in v1.3.6: Prefixed web routes with /{module}, wrapped middleware groups in module-provider.stub, added repository.stub + provider binding, and fixed InitCommand env(AUTH_MODEL) & Step 5/7.',
+    },
+    {
+      id: 'H-07',
+      category: 'code',
+      severity: 'high',
+      resolved: 'v1.4.0',
+      title: 'DependencyGraph & ExtractCommand blind spots for modern Laravel events & consumers',
+      file: 'src/Support/DependencyGraph.php · ExtractCommand.php',
+      expected: 'Track Contracts/ edges, ::dispatch(), Event::dispatch(), __invoke(), union listeners, inbound consumers, and AST signatures.',
+      actual: 'Event tracking and extraction missed modern dispatch idioms and inbound cross-module dependents.',
+      fix: 'Resolved in v1.4.0: Upgraded DependencyGraphNodeVisitor and ExtractCommand with owned events, inbound consumers/subscribers, AST method signatures, expanded FK macros, and recursive test counts.',
+    },
+    {
+      id: 'H-08',
+      category: 'perf',
+      severity: 'high',
+      resolved: 'v1.4.0',
+      title: 'Compiled ProviderManifest cache & static command registry',
+      file: 'src/Support/ProviderManifest.php · ModulateServiceProvider.php',
+      expected: 'Production boots should avoid per-request Finder scans for both module providers and package commands.',
+      actual: 'Every request scanned app/Modules and src/Commands via Symfony Finder.',
+      fix: 'Resolved in v1.4.0: Added modulate:cache/modulate:clear (bootstrap/cache/modulate.php, hooked into optimize), explicit COMMANDS registry (29 commands), and singleton ModuleContext.',
+    },
+    {
+      id: 'H-09',
+      category: 'security',
+      severity: 'medium',
+      resolved: 'v1.4.0',
+      title: 'MODULATE_CONFIG hardening, SARIF validity & baseline pruning flags',
+      file: 'src/Commands/CheckCommand.php · ViolationBaseline.php',
+      expected: 'Reject non-.php/forbidden config dirs, emit valid SARIF on errors, and support pruning stale baselines.',
+      actual: 'Error paths could emit trailing stdout text outside SARIF JSON and stale baseline entries lingered silently.',
+      fix: 'Resolved in v1.3.6–v1.4.0: Hardened MODULATE_CONFIG checks, added --no-ast, valid SARIF error notifications, partialFingerprints, --prune-baseline, --fail-on-stale-baseline, and corrupt JSON errors.',
+    },
+    {
+      id: 'H-10',
+      category: 'code',
+      severity: 'medium',
+      resolved: 'v1.4.0',
+      title: 'CLI safety polish across Health, Doctor & Make* generators',
+      file: 'src/Commands/HealthCommand.php · DoctorCommand.php · Make*Command.php',
+      expected: 'Swap router cleanly in health checks, default doctor to direct deps, and guard artifact generators against silent overwrites.',
+      actual: 'Health missed nested contracts, doctor scanned noisy transitive deps, and Make* silently overwrote existing classes.',
+      fix: 'Resolved in v1.4.0: Added nested contract discovery, full router swap, --no-resolve, doctor direct composer.json default + --all, Make* overwrite guards + --force + keyword validation, and MakeServiceCommand suffix fix.',
+    },
+    {
+      id: 'H-11',
+      category: 'dx',
+      severity: 'medium',
+      resolved: 'v1.4.0',
+      title: 'VS Code extension v0.2.0 security, multi-root & Quick Fix upgrades',
+      file: 'extensions/vscode-modulate/',
+      expected: 'Respect Workspace Trust, support multi-root repos, debounce saves, distinguish warnings, and default useAst to true.',
+      actual: 'v0.1.0 lacked Workspace Trust, timeout cancellation, multi-root lookup, warning squiggles, and Quick Fix actions.',
+      fix: 'Resolved in v1.3.6–v1.4.0: Shipped Workspace Trust, timeoutMs, multi-root discovery, 400ms debounce, excluded-path skip, yellow warning squiggles, Quick Fix code action, useAst=true, and 8 unit tests.',
+    },
+    {
+      id: 'H-12',
+      category: 'ci',
+      severity: 'high',
+      resolved: 'v1.4.1',
+      title: 'Laravel 13 & PHP 8.5/8.6 matrix plus actionlint & Windows CI fixes',
+      file: '.github/workflows/tests.yml · tests/Feature/GitHubActionTest.php',
+      expected: 'All Linux matrix legs, Windows runner, VS Code tests, PHPStan, Pint, composer validate, and actionlint pass green.',
+      actual: 'v1.4.0 CI failed on actionlint missing from $PATH (exit 127) and Windows cmd.exe mangling ^ and | in composer require.',
+      fix: 'Resolved in v1.4.0–v1.4.1: Added Laravel 13 / PHP 8.5 & 8.6 matrix, exported $(go env GOPATH)/bin for actionlint, switched Windows steps to shell: bash with 13.*/11.*, and guarded POSIX bash execution test on Windows.',
+    },
   ];
 
   const AUDIT_GROUPS = [
     {
-      version: 'v1.3.0',
+      version: 'v1.4.x',
       badge: 'Latest',
       badgeCls: 'tag-emerald',
+      title: 'Hardening, Laravel 13 & CI Audit',
+      subtitle: 'Single-pass AST pipeline, compiled provider cache, security fixes (Action/XSS/config), blind-spot closures, VS Code v0.2.0, Laravel 13/PHP 8.5–8.6, and Windows/actionlint CI fixes.',
+      audited: '2026-12-27',
+      fixed: '2026-12-27',
+    },
+    {
+      version: 'v1.3.0',
+      badge: 'Shipped',
+      badgeCls: 'tag-cobalt',
       title: 'Production Laravel 12 Audit',
       subtitle: 'Custom paths outside app/, custom namespaces, symlink normalization, safe health checks, table ownership, and scan diagnostics.',
       audited: '2026-08-05',
@@ -1766,6 +1979,9 @@ php artisan modulate:check --use-ast`,
   ];
 
   function resolveAuditMeta(item) {
+    if (item.id.startsWith('H-')) {
+      return { version: 'v1.4.x', audited: '2026-12-27', fixed: '2026-12-27' };
+    }
     if (item.id.startsWith('F-')) {
       return { version: 'v1.3.0', audited: '2026-08-05', fixed: '2026-12-25' };
     }
@@ -1781,11 +1997,29 @@ php artisan modulate:check --use-ast`,
     const verBtns = document.querySelectorAll('[data-audit-ver]');
     const sevBtns = document.querySelectorAll('[data-audit-sev]');
     const countEl = document.getElementById('audit-count');
+    const toggleAllBtn = document.getElementById('audit-toggle-all');
     if (!listEl) return;
 
-    let activeVer = 'all';
-    let activeSev = 'all';
-    let query = '';
+    const params = new URLSearchParams(window.location.search);
+    let activeVer = params.get('ver') || 'all';
+    let activeSev = params.get('sev') || 'all';
+    let query = params.get('q') || '';
+    let allExpanded = false;
+
+    if (searchEl && query) searchEl.value = query;
+    if (activeVer !== 'all') {
+      verBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-audit-ver') === activeVer)));
+    }
+    if (activeSev !== 'all') {
+      sevBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-audit-sev') === activeSev)));
+    }
+
+    function syncToggleBtn() {
+      if (!toggleAllBtn) return;
+      const items = Array.from(listEl.querySelectorAll('.audit-item'));
+      allExpanded = items.length > 0 && items.every((el) => el.classList.contains('is-open'));
+      toggleAllBtn.textContent = allExpanded ? 'Collapse all' : 'Expand all';
+    }
 
     const sevTag = (sev) => {
       if (sev === 'critical') return '<span class="tag tag-critical">Critical</span>';
@@ -1896,6 +2130,7 @@ php artisan modulate:check --use-ast`,
           </section>`;
         })
         .join('');
+      syncToggleBtn();
     }
 
     listEl.addEventListener('click', (event) => {
@@ -1905,7 +2140,20 @@ php artisan modulate:check --use-ast`,
       if (!item) return;
       const isOpen = item.classList.toggle('is-open');
       btn.setAttribute('aria-expanded', String(isOpen));
+      syncToggleBtn();
     });
+
+    if (toggleAllBtn) {
+      toggleAllBtn.addEventListener('click', () => {
+        const next = !allExpanded;
+        listEl.querySelectorAll('.audit-item').forEach((item) => {
+          item.classList.toggle('is-open', next);
+          const btn = item.querySelector('.audit-summary-btn');
+          if (btn) btn.setAttribute('aria-expanded', String(next));
+        });
+        syncToggleBtn();
+      });
+    }
 
     if (searchEl) {
       searchEl.addEventListener('input', () => {
@@ -1966,11 +2214,11 @@ php artisan modulate:check --use-ast`,
     new: {
       badge: 'Fresh project',
       title: 'Scaffold a clean modular monolith from day one',
-      desc: 'Best right after laravel new. Sets up Shared/ and Auth/, aliases or moves User, and leaves all 27 generators ready.',
+      desc: 'Best right after laravel new. Sets up Shared/ and Auth/, aliases or moves User, and leaves all 29 commands ready (including modulate:cache for production).',
       bullets: [
         'Run modulate:install to publish config/modulate.php and customizable stubs.',
         'Run modulate:init to create Shared/ and Auth/ modules (--dry-run previews first).',
-        'Scaffold your first feature with modulate:make Course and verify boundaries.',
+        'Scaffold your first feature with modulate:make Course and cache providers with modulate:cache.',
       ],
       linkText: 'Try the interactive Scaffold Builder →',
       linkHref: 'architecture.html#scaffold-builder',
@@ -1980,7 +2228,8 @@ php artisan modulate:install
 php artisan modulate:init --dry-run
 php artisan modulate:init
 php artisan modulate:make Course --add=dtos,actions
-php artisan modulate:check --use-ast`,
+php artisan modulate:check --use-ast
+php artisan modulate:cache`,
     },
     existing: {
       badge: 'Running app',
@@ -1989,7 +2238,7 @@ php artisan modulate:check --use-ast`,
       bullets: [
         'Install config without touching existing routes, Auth models, or controllers.',
         'Move one bounded domain at a time into app/Modules/<Domain>.',
-        'Generate modulate-baseline.json so CI blocks only new boundary violations.',
+        'Generate modulate-baseline.json so CI blocks only new violations; prune fixed debt with --prune-baseline.',
       ],
       linkText: 'Open the full incremental migration guide →',
       linkHref: 'guides.html#migration',
@@ -1998,10 +2247,11 @@ php artisan modulate:check --use-ast`,
 php artisan modulate:install
 php artisan modulate:make Billing
 php artisan modulate:check --use-ast --generate-baseline
+php artisan modulate:check --prune-baseline
 php artisan modulate:graph --format=mermaid`,
     },
     custom: {
-      badge: 'Custom layout (v1.3.0)',
+      badge: 'Custom layout (v1.3+)',
       title: 'Use a custom path, namespace & contracts folder',
       desc: 'Place modules outside app/ (such as ../app-modules) with custom namespaces (AppModules) and explicit DB table ownership.',
       bullets: [
@@ -2066,14 +2316,14 @@ php artisan modulate:graph --format=mermaid`,
   const UPGRADE_PATHS = {
     'v13-to-v14': {
       badge: 'Zero breaking changes',
-      title: 'Upgrading from v1.3.x to v1.4.0',
-      desc: 'Adds Laravel 13 & PHP 8.5/8.6 support, compiled provider caching (modulate:cache), single-pass streaming AST analysis, modern Laravel event tracking, and hardened DX.',
+      title: 'Upgrading from v1.3.x to v1.4.x',
+      desc: 'Adds Laravel 13 & PHP 8.5/8.6 support, compiled provider caching (modulate:cache), single-pass streaming AST analysis, modern Laravel event tracking, hardened DX, and green Windows/actionlint CI.',
       bullets: [
         'Run php artisan modulate:cache in production (automatic on Laravel 11+ optimize) and modulate:clear to reset.',
         'Re-run modulate:check; newly detected auth()/Config::/table-alias/implicit-table violations can be baselined or pruned with --prune-baseline.',
         'modulate:doctor defaults to direct composer.json require packages (pass --all for transitive vendor deps).',
       ],
-      filename: 'Upgrade to v1.4.0',
+      filename: 'Upgrade to v1.4.1',
       code: `composer update hussiensulyman/modulate
 php artisan modulate:cache
 php artisan modulate:check --prune-baseline
@@ -2115,7 +2365,7 @@ php artisan modulate:graph --format=mermaid`,
       bullets: [
         'No config key renames or removals were introduced in config/modulate.php.',
         'Update your Composer constraint to hussiensulyman/modulate:^1.0.',
-        'Verify your CI GitHub Action pin uses @v1.4.0 and run your test suite.',
+        'Verify your CI GitHub Action pin uses @v1.4.1 and run your test suite.',
       ],
       filename: 'Upgrade to v1.0.0',
       code: `composer require hussiensulyman/modulate:^1.0
@@ -2159,9 +2409,20 @@ php artisan modulate:check`,
 
   const RELEASES_DATA = [
     {
-      version: 'v1.4.0',
+      version: 'v1.4.1',
       date: '2026-12-27',
       badge: { label: 'Latest', cls: 'tag-emerald' },
+      entries: [
+        { type: 'fix', text: 'Fixed GitHub Actions actionlint lookup by prepending $(go env GOPATH)/bin to $PATH in the Code Quality job (exit 127).' },
+        { type: 'fix', text: 'Fixed Windows (PHP 8.4 / Laravel 13) CI job by running Composer/Pest steps under shell: bash with wildcard constraints (13.*, 11.*) and guarding the POSIX bash test in GitHubActionTest.' },
+        { type: 'docs', text: 'Synced all Markdown docs and all 7 GitHub Pages pages for v1.4.x (29 commands, v1.3/v1.4 roadmap rows, H-01..H-12 audit cycle, restored v1.3.4 entry, cache_path & table_ownership config rows, and fixed audit.html typo).' },
+        { type: 'feat', text: 'Added global Ctrl+K/Cmd+K Command Palette (<dialog>), system-aware zero-FOUC dark mode, URL deep-linking, copy buttons + toast, sticky section jump bars, Expand/Collapse All, Back-to-Top, and :focus-visible rings.' },
+      ],
+    },
+    {
+      version: 'v1.4.0',
+      date: '2026-12-27',
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
         { type: 'feat', text: 'Added Laravel 13 (^13.0 / Testbench ^11 / Symfony Finder ^8 / Pest ^4) and PHP 8.5 / 8.6 support plus Windows CI, composer validate --strict, and actionlint.' },
         { type: 'feat', text: 'Added modulate:cache and modulate:clear compiled provider manifest (bootstrap/cache/modulate.php) wired into Laravel 11+ optimizes() — 29 commands total.' },
@@ -2187,12 +2448,20 @@ php artisan modulate:check`,
       date: '2026-12-25',
       badge: { label: 'Stable', cls: 'tag-cobalt' },
       entries: [
+        { type: 'fix', text: 'Collapsed duplicate cross_module_db_query violations in ViolationScanner::deduplicateViolations() when the same file, line, and target already report direct_model_import or direct_service_import.' },
+        { type: 'docs', text: 'Updated UPGRADING.md with v1.3.2/v1.3.3 notes and accurate patch behavior guidance, and corrected the v1.3.1/v1.3.2 Packagist changelog entry.' },
+      ],
+    },
+    {
+      version: 'v1.3.4',
+      date: '2026-12-25',
+      badge: { label: 'Stable', cls: 'tag-cobalt' },
+      entries: [
         { type: 'feat', text: 'Identified contracts strictly by folder across DependencyGraph, ModuleAnalyzer, and missing-binding checks so interfaces without an Interface suffix are tracked everywhere.' },
         { type: 'feat', text: 'Unified import rule IDs across regex and AST modes (direct_model_import, direct_service_import, cross_module_import).' },
         { type: 'perf', text: 'Added PhpFileParser cache so AST scanning and DependencyGraph parse each PHP file only once per run.' },
         { type: 'fix', text: 'Ran custom regex patterns additively alongside AST scanning with de-duplication by type|file|line|target.' },
         { type: 'fix', text: 'Renamed modulate:health Boot column to Provider (matching actual checks) and updated JSON output key to provider.' },
-        { type: 'docs', text: 'Updated UPGRADING.md with v1.3.2/v1.3.3 notes and accurate patch behavior guidance, and corrected the v1.3.1/v1.3.2 Packagist changelog entry.' },
       ],
     },
     {
@@ -2353,13 +2622,26 @@ php artisan modulate:check`,
 
     const typeTag = (type) => {
       if (type === 'feat') return '<span class="tag tag-cobalt">feat</span>';
+      if (type === 'perf') return '<span class="tag tag-cobalt">perf</span>';
+      if (type === 'breaking') return '<span class="tag tag-crimson">breaking</span>';
       if (type === 'fix') return '<span class="tag tag-emerald">fix</span>';
-      return '<span class="tag tag-amber">docs/ci</span>';
+      if (type === 'security') return '<span class="tag tag-crimson">security</span>';
+      if (type === 'quality') return '<span class="tag tag-amber">quality</span>';
+      if (type === 'chore') return '<span class="tag tag-amber">chore</span>';
+      return '<span class="tag tag-amber">docs</span>';
+    };
+
+    const matchesFilter = (entry) => {
+      if (activeType === 'all') return true;
+      if (activeType === 'feat') return ['feat', 'perf', 'breaking'].includes(entry.type);
+      if (activeType === 'fix') return ['fix', 'security'].includes(entry.type);
+      if (activeType === 'docs') return ['docs', 'quality', 'chore'].includes(entry.type);
+      return entry.type === activeType;
     };
 
     function render() {
       const html = RELEASES_DATA.map((rel) => {
-        const visibleEntries = rel.entries.filter((e) => activeType === 'all' || e.type === activeType);
+        const visibleEntries = rel.entries.filter(matchesFilter);
         if (!visibleEntries.length) return '';
         return `
         <article class="release-row">

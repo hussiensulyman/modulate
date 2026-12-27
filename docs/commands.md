@@ -230,7 +230,7 @@ php artisan modulate:make-migration Course add_published_at_to_courses
 
 ### Granular Module Artifact Generators
 
-Generate individual classes inside an existing module without manual boilerplate:
+Generate individual classes inside an existing module without manual boilerplate. All `modulate:make-*` generators validate PHP reserved keywords and refuse to overwrite existing files unless `--force` (`-f`) is passed:
 
 ```bash
 php artisan modulate:make-controller Course Lesson --api      # respects controllers_structure (split/flat/http)
@@ -505,8 +505,13 @@ return [
 
     // 'auto'   — scan modules path and register all providers
     // 'manual' — only register providers listed below
-    // Both modes always register providers listed in 'providers'
+    // 'hybrid' — deprecated alias of 'auto' (removed in v2.0)
+    // All modes always register providers listed in 'providers'
     'discovery' => 'auto',
+
+    // Optional path to compiled provider manifest written by `php artisan modulate:cache`.
+    // Defaults to bootstrap/cache/modulate.php when null.
+    'cache_path' => null,
 
     'providers' => [
         // \App\Modules\Legacy\LegacyServiceProvider::class,

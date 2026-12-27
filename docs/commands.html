@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try{var t=localStorage.getItem('modulate-docs-theme-v4'),s=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t==='dark'||t==='light'?t:s);document.querySelector('meta[name="color-scheme"]').content=t==='dark'||t==='light'?t:'light dark';}catch(e){}</script>
   <title>Commands &amp; Config Reference | Modulate</title>
   <meta name="description" content="Complete searchable reference for all 29 Modulate Artisan commands and config/modulate.php options.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +27,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.4.0</span>
+        <span class="brand-version">v1.4.1</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -58,16 +60,23 @@
       </div>
     </section>
 
-    <section class="section">
+    <nav class="subnav-strip" aria-label="On this page">
+      <div class="container subnav-inner">
+        <a href="#all-commands">All 29 Commands</a>
+        <a href="#config">Config Reference</a>
+      </div>
+    </nav>
+
+    <section id="all-commands" class="section">
       <div class="container">
         <div class="filter-bar">
           <div class="search-wrap">
             <label for="cmd-search" class="sr-only">Filter commands</label>
-            <input id="cmd-search" class="text-input" type="search" placeholder="Search commands, flags (--use-ast, --format=sarif, --generate-baseline)...">
+            <input id="cmd-search" class="text-input" type="search" placeholder="Search commands, flags (--use-ast, --no-ast, --prune-baseline, --format=sarif)...">
           </div>
 
           <div class="segmented" role="group" aria-label="Filter by category">
-            <button type="button" data-cmd-filter="all" aria-pressed="true">All (27)</button>
+            <button type="button" data-cmd-filter="all" aria-pressed="true">All (29)</button>
             <button type="button" data-cmd-filter="setup" aria-pressed="false">Setup</button>
             <button type="button" data-cmd-filter="scaffolding" aria-pressed="false">Scaffolding</button>
             <button type="button" data-cmd-filter="management" aria-pressed="false">Management</button>
@@ -76,7 +85,10 @@
           </div>
         </div>
 
-        <p id="cmd-count" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-subtle); margin-bottom:0.85rem;">Showing 29 of 29 commands</p>
+        <div class="toolbar-actions">
+          <p id="cmd-count" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-subtle);">Showing 29 of 29 commands</p>
+          <button type="button" id="cmd-toggle-all" class="ghost-btn">Expand all</button>
+        </div>
 
         <div id="commands-list" class="cmd-list" aria-live="polite"></div>
 
@@ -119,7 +131,12 @@
               <tr>
                 <td><code>discovery</code></td>
                 <td><code>'auto'</code></td>
-                <td><code>'auto'</code> scans modules + registers <code>providers</code>; <code>'manual'</code> registers only <code>providers</code>; <code>'hybrid'</code> combines both.</td>
+                <td><code>'auto'</code> scans modules + registers <code>providers</code>; <code>'manual'</code> registers only <code>providers</code>; <code>'hybrid'</code> is a deprecated alias of <code>'auto'</code> (removed in v2.0).</td>
+              </tr>
+              <tr>
+                <td><code>cache_path</code></td>
+                <td><code>null</code></td>
+                <td>Optional path to the compiled provider manifest written by <code>modulate:cache</code> (defaults to <code>bootstrap/cache/modulate.php</code> when <code>null</code>).</td>
               </tr>
               <tr>
                 <td><code>providers</code></td>
@@ -191,6 +208,11 @@
                 <td><code>[]</code></td>
                 <td>Optional per-module allowlist matrix (e.g. <code>['Shared' =&gt; [], 'Auth' =&gt; ['Shared']]</code>) enforced by <code>modulate:check</code>.</td>
               </tr>
+              <tr>
+                <td><code>table_ownership</code></td>
+                <td><code>[]</code></td>
+                <td>Optional explicit DB table ownership map (e.g. <code>['payments' =&gt; 'Payment']</code>) overriding model <code>$table</code> and naming convention checks in <code>TableOwnershipResolver</code>.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -201,7 +223,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.0</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

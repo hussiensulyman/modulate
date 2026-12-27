@@ -29,13 +29,17 @@ Before extracting a module, verify it follows Modulate's rules:
 - [ ] Its migrations are inside the module folder (`Migrations/`)
 - [ ] Its tests run in isolation without depending on other modules
 
-Run this to check for cross-module model imports:
+Run `modulate:extract` (or `grep`) to inspect contracts, consumers, events, and cross-module imports before extracting:
 
 ```bash
-# Check if any other module imports Course models directly
+php artisan modulate:extract Course
+
+# Or check directly if any other module imports Course models
 grep -r "App\\Modules\\Course\\Models" app/Modules/ --include="*.php" \
   | grep -v "app/Modules/Course/"
 ```
+
+Since `v1.4.0`, `php artisan modulate:extract {Module}` inspects AST-parsed contract method signatures, **inbound contract consumers**, **module-owned dispatched events** (including `::dispatch()` / `Event::dispatch()`), **inbound event subscribers** (`handle()`, `__invoke()`, union-typed params, `Event::listen()`), dynamic migration paths, expanded foreign key macros (`constrained()`, `foreignUuid`, `foreignUlid`, `foreignIdFor`), and recursive test counts.
 
 If you find any, fix them before extracting. See the [Migration Guide](migration-guide.md) for how.
 

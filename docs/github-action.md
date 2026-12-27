@@ -18,14 +18,14 @@ Blocking mode (recommended for CI):
 
 ```yaml
 - name: Run Modulate lint
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.1
 ```
 
 Optional non-blocking mode while migrating a legacy monolith:
 
 ```yaml
 - name: Run Modulate lint (non-blocking)
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.1
   with:
     fail-on-violations: 'false'
 ```
@@ -34,7 +34,7 @@ Custom config file override:
 
 ```yaml
 - name: Run Modulate lint (custom config)
-  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
+  uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.1
   with:
     working-directory: ./backend
     config-path: config/modulate.php

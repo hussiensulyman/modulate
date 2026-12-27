@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try{var t=localStorage.getItem('modulate-docs-theme-v4'),s=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t==='dark'||t==='light'?t:s);document.querySelector('meta[name="color-scheme"]').content=t==='dark'||t==='light'?t:'light dark';}catch(e){}</script>
   <title>Contributing Guide | Modulate</title>
   <meta name="description" content="Contributor handbook for Modulate: local PHP/Pest and VS Code extension setup, package architecture, stub placeholders, Conventional Commits, and pull request checklist.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +27,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.4.0</span>
+        <span class="brand-version">v1.4.1</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -59,19 +61,27 @@
     </section>
 
     <!-- Section 1: Local Setup & Dual Test Suites -->
+    <nav class="subnav-strip" aria-label="On this page">
+      <div class="container subnav-inner">
+        <a href="#setup">Local Setup</a>
+        <a href="#structure">Package Layout</a>
+        <a href="#pr-checklist">Commit &amp; PR Checklist</a>
+      </div>
+    </nav>
+
     <section id="setup" class="section">
       <div class="container">
         <div class="section-head">
           <div>
             <h2>Local setup &amp; testing</h2>
-            <p>Requires PHP 8.2+, Composer, and optionally Node.js 20 when modifying the companion VS Code extension.</p>
+            <p>Requires PHP 8.2+ (Laravel 13 requires 8.3+), Composer, and optionally Node.js 22 when modifying the companion VS Code extension.</p>
           </div>
         </div>
 
         <div class="ledger-split" data-reveal>
           <div>
             <h3 style="margin-bottom:0.5rem;">1. Clone, install, and run suites</h3>
-            <p style="color:var(--ink-muted); margin-bottom:1rem;">The PHP package runs Pest via Orchestra Testbench (86 tests / 529 assertions). The VS Code extension compiles with TypeScript and runs Node's built-in test runner (6 tests).</p>
+            <p style="color:var(--ink-muted); margin-bottom:1rem;">The PHP package runs Pest via Orchestra Testbench (130 tests / 778 assertions), PHPStan Level 6, and Laravel Pint. The VS Code extension compiles with TypeScript and runs Node's built-in test runner (8 tests).</p>
             <div class="code-window">
               <div class="code-bar">
                 <span>Local Development Shell</span>
@@ -81,8 +91,11 @@
 cd modulate
 composer install
 
-# Run PHP test suite (Pest + Orchestra Testbench)
+# Validate manifest, run Pest, PHPStan &amp; Pint
+composer validate --no-check-lock --strict
 ./vendor/bin/pest
+composer run analyse
+composer run format:check
 
 # Run VS Code extension lint and unit tests
 cd extensions/vscode-modulate
@@ -121,7 +134,7 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
         <div class="section-head">
           <div>
             <h2>Package layout &amp; extension points</h2>
-            <p><code>ModulateServiceProvider</code> auto-discovers every <code>*Command.php</code> file under <code>src/Commands/</code> via Symfony Finder. No manual command array registration is needed.</p>
+            <p><code>ModulateServiceProvider::COMMANDS</code> explicitly registers all 29 Artisan commands (zero runtime Finder scan) and discovers module providers via <code>ProviderManifest</code> or directory scan.</p>
           </div>
         </div>
 
@@ -145,7 +158,7 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
               <text x="40" y="104" font-family="var(--font-mono)" font-size="10" font-weight="700" fill="var(--cobalt)">ENTRY POINT</text>
               <text x="40" y="126" font-family="var(--font-display)" font-size="14.5" font-weight="700" fill="var(--ink)">ModulateServiceProvider</text>
               <text x="40" y="148" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">src/ModulateServiceProvider.php</text>
-              <text x="40" y="168" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-subtle)">Auto-discovers commands &amp; modules</text>
+              <text x="40" y="168" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-subtle)">Static COMMANDS registry &amp; cache</text>
 
               <path d="M 256 104 L 348 56" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#contrib-arr)"/>
               <path d="M 256 130 L 348 130" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#contrib-arr)"/>
@@ -153,11 +166,11 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
 
               <rect x="350" y="20" width="290" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
               <text x="366" y="45" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">src/Commands/ (29 commands)</text>
-              <text x="366" y="65" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Auto-loaded *Command.php + Concerns/</text>
+              <text x="366" y="65" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Registered in COMMANDS + Concerns/</text>
 
               <rect x="350" y="98" width="290" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
-              <text x="366" y="123" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">src/Support/ (6 analyzers)</text>
-              <text x="366" y="143" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Analyzer, Scanners, AST, Baseline, Doctor</text>
+              <text x="366" y="123" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">src/Support/ (13 analyzers)</text>
+              <text x="366" y="143" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Pipeline, Scanners, Graph, Manifest</text>
 
               <rect x="350" y="176" width="290" height="68" rx="6" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
               <text x="366" y="201" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--emerald)">stubs/modulate/ + config/</text>
@@ -186,9 +199,9 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
           <div class="feature-ledger">
             <div class="feature-row">
               <span class="feature-idx idx-accent">01</span>
-              <h3>Create your Command class</h3>
+              <h3>Create &amp; register your Command</h3>
               <span><code>src/Commands/</code></span>
-              <p>Add <code>src/Commands/YourCommand.php</code> extending <code>Illuminate\Console\Command</code> with <code>declare(strict_types=1);</code>. Use the <code>InteractsWithModuleStubs</code> trait for stub scaffolding.</p>
+              <p>Add <code>src/Commands/YourCommand.php</code> extending <code>Illuminate\Console\Command</code> with <code>declare(strict_types=1);</code> and register it in <code>ModulateServiceProvider::COMMANDS</code>. Use <code>InteractsWithModuleStubs</code> for stub scaffolding.</p>
             </div>
             <div class="feature-row">
               <span class="feature-idx idx-cobalt">02</span>
@@ -287,8 +300,8 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
             </div>
 
             <div class="callout">
-              <strong>Reporting bugs</strong>
-              <span>Include your PHP version, Laravel version, Modulate version, exact Artisan command, full error output, and expected vs actual behavior in a <a href="https://github.com/hussiensulyman/modulate/issues" target="_blank" rel="noreferrer">GitHub Issue →</a>.</span>
+              <strong>Reporting bugs &amp; security disclosures</strong>
+              <span>Include your PHP, Laravel, and Modulate versions plus the exact command and error output in a <a href="https://github.com/hussiensulyman/modulate/issues" target="_blank" rel="noreferrer">GitHub Issue →</a>. For vulnerabilities, follow <a href="https://github.com/hussiensulyman/modulate/blob/main/SECURITY.md" target="_blank" rel="noreferrer">SECURITY.md</a> privately.</span>
             </div>
           </div>
 
@@ -305,8 +318,8 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
                 <label class="pr-check-label">
                   <input type="checkbox" data-pr-check>
                   <span>
-                    <span class="pr-check-title">PHP Pest test suite passes cleanly</span>
-                    <span class="pr-check-sub">Run <code>./vendor/bin/pest</code> and verify new behavior has test coverage.</span>
+                    <span class="pr-check-title">Pest, PHPStan &amp; Pint pass cleanly</span>
+                    <span class="pr-check-sub">Run <code>composer test</code>, <code>composer run analyse</code>, and <code>composer run format:check</code>.</span>
                   </span>
                 </label>
               </li>
@@ -365,7 +378,7 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.0</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

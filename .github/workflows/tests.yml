@@ -136,15 +136,17 @@ jobs:
           tools: composer:v2
 
       - name: Configure Laravel 13
+        shell: bash
         run: |
           composer require --no-update "illuminate/support:13.*"
-          composer require --dev --no-update "orchestra/testbench:^11.0"
-          composer require --dev --no-update "pestphp/pest:^3.0|^4.0"
+          composer require --dev --no-update "orchestra/testbench:11.*"
 
       - name: Install dependencies
+        shell: bash
         run: composer install --prefer-dist --no-progress --no-interaction
 
       - name: Run Pest
+        shell: bash
         run: ./vendor/bin/pest --fail-on-warning --fail-on-risky
 
   vscode-extension:
@@ -215,6 +217,7 @@ jobs:
 
       - name: Run actionlint
         run: |
+          export PATH="$(go env GOPATH)/bin:$PATH"
           if ! command -v actionlint >/dev/null 2>&1; then
             go install github.com/rhysd/actionlint/cmd/actionlint@latest
           fi

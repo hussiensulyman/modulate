@@ -16,9 +16,10 @@ Thank you for your interest in contributing. This document explains how to get s
 
 ### Requirements
 
-- PHP 8.2+
+- PHP 8.2+ (tested through PHP 8.6)
 - Composer
 - Laravel 10, 11, 12, or 13 (for testing inside a project; Laravel 13 requires PHP 8.3+)
+- Node.js 22+ (when modifying `extensions/vscode-modulate/`)
 
 ### Clone and install
 
@@ -28,10 +29,13 @@ cd modulate
 composer install
 ```
 
-### Run tests
+### Run tests & quality checks
 
 ```bash
+composer validate --no-check-lock --strict
 ./vendor/bin/pest
+composer run analyse       # PHPStan Level 6
+composer run format:check  # Laravel Pint
 ```
 
 ### Test inside a Laravel project
@@ -59,9 +63,9 @@ composer require hussiensulyman/modulate:@dev
 
 ```
 src/
-├── Commands/           — Artisan commands (auto-discovered *Command.php files)
+├── Commands/           — 29 Artisan commands (registered in ModulateServiceProvider::COMMANDS)
 │   └── Concerns/       — Shared command traits
-├── Support/            — Core analyzers & helpers (ModuleAnalyzer, ViolationScanner, AstViolationScanner, CompatibilityScanner, StubPublisher)
+├── Support/            — Core analyzers & pipeline (ModuleScanPipeline, ViolationScanner, AstViolationScanner, DependencyGraph, ModuleAnalyzer, ProviderManifest, etc.)
 └── ModulateServiceProvider.php
 stubs/
 └── modulate/           — Default stub templates published via modulate-stubs
@@ -88,10 +92,10 @@ tests/
 
 ## Adding a New Command
 
-1. Create `src/Commands/YourCommand.php` extending `Illuminate\Console\Command` (`ModulateServiceProvider` auto-discovers all `*Command.php` classes in `src/Commands/`)
+1. Create `src/Commands/YourCommand.php` extending `Illuminate\Console\Command` and register it in `ModulateServiceProvider::COMMANDS`
 2. Add its stub(s) to `stubs/modulate/` if needed
 3. Add tests in `tests/Feature/`
-4. Document it in `docs/commands.md`
+4. Document it in `docs/commands.md` and `docs/commands.html` / `docs/assets/js/diagrams.js`
 
 ---
 
@@ -115,7 +119,7 @@ Stubs live in `stubs/modulate/`. Available placeholders:
 
 1. Fork the repo and create a branch: `git checkout -b feat/your-feature`
 2. Make your changes with tests
-3. Run `./vendor/bin/pest` — all tests must pass (and `npm test` in `extensions/vscode-modulate` if modifying editor integration)
+3. Run `composer validate --no-check-lock --strict`, `./vendor/bin/pest`, `composer run analyse`, and `composer run format:check` (plus `npm run lint && npm test` in `extensions/vscode-modulate` if modifying editor integration)
 4. Ensure code adheres to PSR-12 style and `declare(strict_types=1);`
 5. Update `CHANGELOG.md` under `[Unreleased]`
 6. Open a PR with a clear description of what and why
@@ -145,6 +149,12 @@ Open an issue with:
 - The command you ran
 - The full error output
 - What you expected vs what happened
+
+---
+
+## Security
+
+To report a security vulnerability privately, please follow [SECURITY.md](../SECURITY.md) rather than opening a public issue.
 
 ---
 

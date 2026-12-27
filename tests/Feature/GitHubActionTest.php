@@ -36,6 +36,10 @@ class GitHubActionTest extends TestCase
 
     public function test_modulate_lint_action_executes_under_bash_errexit_semantics(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            $this->markTestSkipped('Composite GitHub Action bash execution test runs on POSIX runners.');
+        }
+
         $path = dirname(__DIR__, 2).'/.github/actions/modulate-lint/action.yml';
         $parsed = Yaml::parse((string) file_get_contents($path));
         $script = (string) $parsed['runs']['steps'][0]['run'];

@@ -11,6 +11,16 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.4.1] — 2026-12-27
+
+- fix(ci): add `$(go env GOPATH)/bin` to `$PATH` before invoking `actionlint` in the `Code Quality` job (fixes exit code 127)
+- fix(ci): run `Windows (PHP 8.4 / Laravel 13)` Composer/Pest steps under `shell: bash` using wildcard constraints (`13.*`, `11.*`) so `cmd.exe` does not strip `^` or split on `|`, and guard the POSIX bash execution test in `GitHubActionTest` on Windows
+- docs: sync `README.md`, `docs/commands.md`, `docs/architecture.md`, `docs/microservices-extraction.md`, `docs/CONTRIBUTING.md`, `docs/github-action.md`, and `docs/UPGRADING.md` with `v1.4.x` (`cache_path`, `modulate:cache`/`modulate:clear`, single-pass `ModuleScanPipeline`, `ModulateServiceProvider::COMMANDS` registry, `--force` overwrite guards, `modulate:extract` inbound consumers/events, and `SECURITY.md`)
+- docs(site): complete `v1.4.x` parity across all 7 GitHub Pages pages (`All (29)` commands, `v1.3`/`v1.4` roadmap rows & filters, `v1.4.x` audit cycle `H-01`–`H-12`, restored `v1.3.4` changelog entry, accurate changelog type tags/filters, `cache_path` & `table_ownership` config rows, and fixed `audit.html` typo)
+- feat(site): add global `Ctrl+K`/`Cmd+K` Command Palette (`<dialog>`), system-aware zero-FOUC dark mode, URL deep-linking, universal code copy buttons + toast notifications, sticky section jump bars, Expand/Collapse All toggles, Back-to-Top button, `:focus-visible` focus rings, and undefined CSS shadow variable fix
+
+---
+
 ## [1.4.0] — 2026-12-27
 
 - feat: add **Laravel 13** (`illuminate/support:^13.0`, `orchestra/testbench:^11.0`, `symfony/finder:^8.0`, `pestphp/pest:^4.0`) and **PHP 8.5 / 8.6** support in `composer.json` and CI matrix (plus a Windows CI job, `composer validate --strict`, and `actionlint`)

@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try{var t=localStorage.getItem('modulate-docs-theme-v4'),s=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t==='dark'||t==='light'?t:s);document.querySelector('meta[name="color-scheme"]').content=t==='dark'||t==='light'?t:'light dark';}catch(e){}</script>
   <title>Migration, Extraction &amp; Tooling | Modulate</title>
   <meta name="description" content="Incremental Laravel migration guide, interactive microservices extraction blueprint, CI GitHub Action setup, VS Code extension, and third-party package compatibility matrix.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +27,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.4.0</span>
+        <span class="brand-version">v1.4.1</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -59,6 +61,16 @@
     </section>
 
     <!-- Section 1: Incremental Migration Stepper -->
+    <nav class="subnav-strip" aria-label="On this page">
+      <div class="container subnav-inner">
+        <a href="#migration">Migration</a>
+        <a href="#extraction">Extraction</a>
+        <a href="#tooling">CI &amp; VS Code</a>
+        <a href="#compatibility">Compatibility</a>
+        <a href="#custom-paths">Custom Paths</a>
+      </div>
+    </nav>
+
     <section id="migration" class="section">
       <div class="container">
         <div class="section-head">
@@ -115,7 +127,7 @@
         <div class="section-head">
           <div>
             <h2>Microservices extraction blueprint</h2>
-            <p>Toggle between in-process monolith and extracted service to see why Modulate contracts make extraction a binding swap instead of a rewrite.</p>
+            <p>Toggle between in-process monolith and extracted service to see why Modulate contracts make extraction a binding swap. Since <code>v1.4.0</code>, <code>modulate:extract</code> also detects AST-parsed signatures, inbound contract consumers, module-owned events, inbound event subscribers, and expanded FK macros (<code>constrained</code>, <code>foreignUuid</code>, <code>foreignUlid</code>, <code>foreignIdFor</code>).</p>
           </div>
         </div>
 
@@ -233,14 +245,14 @@
         <div class="section-head">
           <div>
             <h2>CI enforcement &amp; IDE tooling</h2>
-            <p>Enforce boundaries on pull requests with the reusable GitHub Action and inspect the bundled VS Code extension MVP.</p>
+            <p>Enforce boundaries on pull requests with the hardened GitHub Action and inspect the bundled VS Code <code>v0.2.0</code> extension.</p>
           </div>
         </div>
 
         <div class="ledger-split">
           <div>
             <h3 style="margin-bottom:0.5rem;">Reusable <code>modulate-lint</code> GitHub Action</h3>
-            <p style="color:var(--ink-muted); margin-bottom:1.1rem;">Ships at <code>.github/actions/modulate-lint/action.yml</code>. Runs <code>php artisan modulate:lint --ci</code> after <code>composer install</code> and fails the PR on coupling violations.</p>
+            <p style="color:var(--ink-muted); margin-bottom:1.1rem;">Ships at <code>.github/actions/modulate-lint/action.yml</code>. Passes inputs safely via <code>env:</code>, defaults <code>config-path</code> to empty for zero-config repos, and runs <code>php artisan modulate:lint --ci --use-ast</code> under guarded <code>bash -eo pipefail</code>.</p>
             <div class="code-window">
               <div class="code-bar">
                 <span>.github/workflows/modulate-lint.yml</span>
@@ -253,14 +265,14 @@ jobs:
   modulate-lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           tools: composer:v2
       - run: composer install --prefer-dist --no-progress --no-interaction
       - name: Run Modulate lint
-        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.0
+        uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.1
         with:
           working-directory: ./
           fail-on-violations: 'true'</code></pre>
@@ -268,11 +280,11 @@ jobs:
           </div>
 
           <div style="display:flex; flex-direction:column; gap:1rem;">
-            <h3>VS Code Extension</h3>
-            <p style="color:var(--ink-muted);">Included in <code>extensions/vscode-modulate/</code>. Triggers on PHP file save and via the <code>Modulate: Run Architecture Check</code> command palette action to display inline diagnostics and suggested fixes.</p>
+            <h3>VS Code Extension <code>v0.2.0</code></h3>
+            <p style="color:var(--ink-muted);">Included in <code>extensions/vscode-modulate/</code>. Supports multi-root workspaces, Workspace Trust, 400ms save debounce, excluded-path skipping, red error &amp; yellow warning squiggles across full line ranges, and a Quick Fix re-run code action.</p>
             <div class="callout">
               <strong>Supports local PHP, Laravel Sail &amp; Docker</strong>
-              <span>Configure <code>modulate.command</code> (e.g. <code>./vendor/bin/sail artisan modulate:check --json</code>) and <code>modulate.useAst</code> in VS Code settings. Both <code>CheckCommand</code> and <code>LintCommand</code> emit structured JSON with <code>line</code>, <code>column</code>, and <code>fix</code> hints.</span>
+              <span>Configure <code>modulate.command</code>, <code>modulate.useAst</code> (default <code>true</code>), <code>modulate.debounceMs</code> (default <code>400</code>), and <code>modulate.timeoutMs</code> (default <code>30000</code>) in VS Code settings. Both <code>CheckCommand</code> and <code>LintCommand</code> emit structured JSON with <code>line</code>, <code>column</code>, <code>fix</code> hints, and <code>heuristic_warnings</code>.</span>
             </div>
           </div>
         </div>
@@ -325,7 +337,7 @@ jobs:
         <div class="section-head">
           <div>
             <h2>Custom paths, namespaces &amp; diagnostics</h2>
-            <p>Added in <code>v1.3.0</code> via centralized <code>ModuleContext</code> resolution and validated against real-world Laravel 12 apps living outside <code>app/</code>.</p>
+            <p>Introduced in <code>v1.3.0</code> via centralized <code>ModuleContext</code> resolution and extended in <code>v1.4.0</code> with compiled provider caching (<code>cache_path</code>) and Laravel 13 / PHP 8.5–8.6 compatibility.</p>
           </div>
         </div>
 
@@ -366,7 +378,7 @@ jobs:
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.0</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">

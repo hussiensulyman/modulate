@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try{var t=localStorage.getItem('modulate-docs-theme-v4'),s=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t==='dark'||t==='light'?t:s);document.querySelector('meta[name="color-scheme"]').content=t==='dark'||t==='light'?t:'light dark';}catch(e){}</script>
   <title>Architecture &amp; Scaffold Builder | Modulate</title>
   <meta name="description" content="Explore Modulate's Ports and Adapters architecture, Contract vs Event flows, interactive modulate:make scaffold builder, and AST violation scanner rules.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +27,7 @@
           </svg>
         </span>
         <span>modulate</span>
-        <span class="brand-version">v1.4.0</span>
+        <span class="brand-version">v1.4.1</span>
       </a>
 
       <nav id="site-nav" class="site-nav" aria-label="Primary">
@@ -59,7 +61,16 @@
     </section>
 
     <!-- Section 1: Ports & Adapters SVG Diagram -->
-    <section class="section">
+    <nav class="subnav-strip" aria-label="On this page">
+      <div class="container subnav-inner">
+        <a href="#ports-adapters">Ports &amp; Adapters</a>
+        <a href="#scaffold-builder">Scaffold Builder</a>
+        <a href="#discovery">Auto-Discovery &amp; Cache</a>
+        <a href="#violation-engine">Violation Engine</a>
+      </div>
+    </nav>
+
+    <section id="ports-adapters" class="section">
       <div class="container">
         <div class="section-head">
           <div>
@@ -226,12 +237,12 @@
     </section>
 
     <!-- Section 3: Auto-Discovery Modes (Ruled Spread) -->
-    <section class="section">
+    <section id="discovery" class="section">
       <div class="container">
         <div class="section-head">
           <div>
-            <h2>Module auto-discovery pipeline</h2>
-            <p><code>ModulateServiceProvider</code> registers module providers during Laravel's <code>register()</code> lifecycle according to <code>config('modulate.discovery')</code>.</p>
+            <h2>Module auto-discovery &amp; provider cache</h2>
+            <p><code>ModulateServiceProvider</code> registers module providers during Laravel's <code>register()</code> lifecycle according to <code>config('modulate.discovery')</code>, backed by an explicit 29-command registry and compiled manifest caching.</p>
           </div>
         </div>
 
@@ -247,10 +258,15 @@
             <p style="color:var(--ink-muted); font-size:0.93rem;">Skips directory scanning and registers only provider classes listed in <code>config('modulate.providers')</code>. Useful for toggling modules off without deleting code.</p>
           </div>
           <div class="compare-col">
-            <span class="compare-kicker">discovery: 'hybrid'</span>
-            <h3>Auto + external paths</h3>
-            <p style="color:var(--ink-muted); font-size:0.93rem;">Combines automatic scanning of <code>app/Modules/*/</code> with additional providers registered manually from custom locations outside the standard modules path.</p>
+            <span class="compare-kicker">discovery: 'hybrid' (deprecated)</span>
+            <h3>Alias of 'auto' (v1.x only)</h3>
+            <p style="color:var(--ink-muted); font-size:0.93rem;">Kept as a backward-compatible alias in <code>v1.4.x</code> and slated for removal in <code>v2.0</code>. Both <code>auto</code> and <code>manual</code> already register explicit <code>providers</code>.</p>
           </div>
+        </div>
+
+        <div class="callout" style="margin-top:1.75rem;">
+          <strong>Compiled Provider Manifest (<code>v1.4.0+</code>)</strong>
+          <span>Run <code>php artisan modulate:cache</code> in production to write discovered providers into <code>bootstrap/cache/modulate.php</code> (configurable via <code>cache_path</code>) and skip per-request filesystem scans. Clear with <code>php artisan modulate:clear</code>. Both commands are automatically hooked into <code>php artisan optimize</code> / <code>optimize:clear</code> on Laravel 11+.</span>
         </div>
       </div>
     </section>
@@ -261,7 +277,7 @@
         <div class="section-head">
           <div>
             <h2>Coupling violation scanner: Regex vs AST</h2>
-            <p><code>ViolationScanner</code> runs fast regex patterns by default and delegates to <code>AstViolationScanner</code> (<code>nikic/php-parser</code> v5) when <code>--use-ast</code> or <code>use_ast: true</code> is enabled, falling back per-file on parse errors.</p>
+            <p>In <code>v1.4.0+</code>, <code>ModuleScanPipeline</code> parses each PHP file once in a single streaming pass (<code>nikic/php-parser</code> v5) combining <code>NameResolver</code>, <code>ViolationNodeVisitor</code>, and <code>DependencyGraphNodeVisitor</code> — releasing each file's AST immediately after traversal. Use <code>--no-ast</code> to force regex fallback.</p>
           </div>
         </div>
 
@@ -291,26 +307,26 @@
               <tr>
                 <td><strong>Cross-Module DB Query</strong></td>
                 <td><span class="tag tag-emerald">DB::table()</span></td>
-                <td><span class="tag tag-emerald">DB + Eloquent FQN</span></td>
-                <td><code>DB::table('courses')</code> in both modes, plus static Eloquent calls (<code>find</code>, <code>where</code>, <code>create</code>) targeting another module's model in AST mode.</td>
+                <td><span class="tag tag-emerald">DB + Schema + Aliases</span></td>
+                <td><code>DB::table()</code>, <code>DB::connection()->table()</code>, <code>Schema::table()</code>, fluent <code>-&gt;join()</code>, SQL table aliases (<code>courses as c</code>), implicit Eloquent tables + <code>Str::plural()</code>, and raw SQL heuristic warnings.</td>
               </tr>
               <tr>
                 <td><strong>Missing Contract Binding</strong></td>
                 <td><span class="tag tag-emerald">Active</span></td>
-                <td><span class="tag tag-emerald">Active</span></td>
-                <td>An <code>*Interface.php</code> exists in the configured contracts folder without a matching reference in the module's <code>ServiceProvider</code>.</td>
+                <td><span class="tag tag-emerald">AST-verified</span></td>
+                <td>Any interface inside the configured contracts folder (regardless of <code>*Interface</code> suffix) without a real binding reference in <code>ServiceProvider</code>; AST ignores comments and bare <code>use</code> imports.</td>
               </tr>
               <tr>
-                <td><strong>Facade Bypass</strong></td>
+                <td><strong>Facade &amp; Helper Bypass</strong></td>
                 <td><span class="tag tag-emerald">facade_bypass</span></td>
                 <td><span class="tag tag-emerald">facade_bypass</span></td>
-                <td>Direct static calls to <code>Auth::*</code> outside the <code>Auth</code> module bypassing an Auth contract interface.</td>
+                <td>Direct calls to <code>Auth::*</code> or <code>auth()</code> outside the <code>Auth</code> module bypassing an Auth contract interface.</td>
               </tr>
               <tr>
                 <td><strong>Cross-Module Config Access</strong></td>
                 <td><span class="tag tag-emerald">Module-scoped</span></td>
-                <td><span class="tag tag-emerald">Module-scoped</span></td>
-                <td>Flags <code>config('other_module.key')</code> matching another discovered module while ignoring built-in Laravel keys like <code>config('app.name')</code>.</td>
+                <td><span class="tag tag-emerald">Helper + Facade</span></td>
+                <td>Flags <code>config('other.key')</code>, <code>config(['other.key' =&gt; ...])</code>, and <code>Config::*</code> matching discovered modules while ignoring built-in Laravel keys like <code>config('app.name')</code>.</td>
               </tr>
               <tr>
                 <td><strong>Circular Dependency</strong></td>
@@ -334,7 +350,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.0</strong>
+        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">
