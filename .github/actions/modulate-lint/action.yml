@@ -7,9 +7,9 @@ inputs:
     required: false
     default: './'
   config-path:
-    description: 'Path to modulate config file'
+    description: 'Optional path to modulate config file (relative to working-directory)'
     required: false
-    default: 'config/modulate.php'
+    default: ''
   fail-on-violations:
     description: 'Fail CI if violations found'
     required: false
@@ -20,27 +20,39 @@ runs:
   steps:
     - name: Run Modulate Lint
       shell: bash
+      env:
+        MODULATE_WORKDIR: ${{ inputs.working-directory }}
+        MODULATE_CONFIG_PATH: ${{ inputs.config-path }}
+        MODULATE_FAIL_ON_VIOLATIONS: ${{ inputs.fail-on-violations }}
       run: |
-        if ! cd "${{ inputs.working-directory }}"; then
-          echo "::error::Unable to enter working directory '${{ inputs.working-directory }}'."
+        if ! cd "$MODULATE_WORKDIR"; then
+          echo "::error::Unable to enter working directory '$MODULATE_WORKDIR'."
           exit 2
         fi
 
         if [ ! -f artisan ]; then
-          echo "::error::artisan not found in '${{ inputs.working-directory }}'."
+          echo "::error::artisan not found in '$MODULATE_WORKDIR'."
           exit 2
         fi
 
-        if ! php artisan list --raw | grep -q '^modulate:lint$'; then
+        if ! php artisan list --raw | grep -qE '^modulate:lint([[:space:]]|$)'; then
           echo "::error::modulate:lint command is unavailable. Ensure hussiensulyman/modulate is installed (Packagist or path repository)."
           exit 3
         fi
 
+        if [ -n "$MODULATE_CONFIG_PATH" ]; then
+          export MODULATE_CONFIG="$MODULATE_CONFIG_PATH"
+        else
+          unset MODULATE_CONFIG
+        fi
+
+        set +e
         php artisan modulate:lint --ci --use-ast
         status=$?
+        set -e
 
         if [ "$status" -ne 0 ]; then
-          if [ "${{ inputs.fail-on-violations }}" = 'true' ]; then
+          if [ "$MODULATE_FAIL_ON_VIOLATIONS" = 'true' ]; then
             echo "::error::modulate:lint detected violations."
             exit "$status"
           fi
@@ -49,6 +61,3 @@ runs:
         fi
 
         exit 0
-      env:
-        MODULATE_CONFIG: ${{ inputs.config-path }}
-        MODULATE_FAIL_ON_VIOLATIONS: ${{ inputs.fail-on-violations }}

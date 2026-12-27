@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
 use Modulate\Support\ModuleContext;
+use Modulate\Support\ViolationBaseline;
 use Symfony\Component\Finder\Finder;
 
 class MoveCommand extends Command
@@ -31,7 +32,8 @@ class MoveCommand extends Command
             return self::FAILURE;
         }
 
-        $sourcePath = $this->modulesRoot().'/'.$module;
+        $context = ModuleContext::fromConfig();
+        $sourcePath = $context->root().'/'.$module;
         if (! is_dir($sourcePath)) {
             $this->components->error(sprintf('Module [%s] was not found.', $module));
 
@@ -51,15 +53,13 @@ class MoveCommand extends Command
             return self::FAILURE;
         }
 
-        $oldNamespace = $this->moduleNamespace($module);
+        $oldNamespace = $context->moduleNamespace($module);
         $newNamespace = $this->namespaceFromPath($targetPath);
+        $oldRelPath = ltrim(str_replace(base_path().'/', '', $sourcePath), '/');
+        $newRelPath = ltrim(str_replace(base_path().'/', '', $targetPath), '/');
 
-        $replacements = [
-            $oldNamespace => $newNamespace,
-            str_replace(base_path().'/', '', $sourcePath) => str_replace(base_path().'/', '', $targetPath),
-        ];
-
-        $rewriteFiles = $this->filesNeedingRewrite($replacements);
+        $patterns = $this->replacementPatterns($oldNamespace, $newNamespace, $oldRelPath, $newRelPath);
+        $rewriteFiles = $this->filesNeedingRewrite($patterns);
 
         $this->components->info(sprintf('Files to rewrite: %d', count($rewriteFiles)));
         foreach ($rewriteFiles as $path) {
@@ -68,13 +68,21 @@ class MoveCommand extends Command
 
         $this->line(sprintf('- move %s -> %s', $sourcePath, $targetPath));
 
+        $normalizedTargetParent = rtrim(ModuleContext::normalizePath(dirname($targetPath)), '/');
+        $normalizedRoot = rtrim($context->root(), '/');
+        $movesOutsideRoot = $normalizedTargetParent !== $normalizedRoot;
+
         if ($dryRun) {
+            if ($movesOutsideRoot) {
+                $this->components->warn(sprintf('Note: destination is outside auto-discovery root (%s). Add %s\\%sServiceProvider::class to config/modulate.php providers.', $normalizedRoot, $newNamespace, $module));
+            }
+            if (is_file(base_path(ViolationBaseline::DEFAULT_FILENAME))) {
+                $this->components->warn('Note: modulate-baseline.json exists — regenerate or update its paths after moving.');
+            }
             $this->components->info('Dry-run complete. No changes were applied.');
 
             return self::SUCCESS;
         }
-
-        $this->applyRewrites($rewriteFiles, $replacements);
 
         $filesystem = new Filesystem;
         $filesystem->ensureDirectoryExists(dirname($targetPath));
@@ -85,17 +93,61 @@ class MoveCommand extends Command
             return self::FAILURE;
         }
 
+        $normalizedSource = rtrim(ModuleContext::normalizePath($sourcePath), '/').'/';
+        $normalizedTarget = rtrim(ModuleContext::normalizePath($targetPath), '/');
+        $remappedFiles = array_map(static function (string $path) use ($normalizedSource, $normalizedTarget): string {
+            $norm = ModuleContext::normalizePath($path);
+            if (str_starts_with($norm, $normalizedSource)) {
+                return $normalizedTarget.'/'.substr($norm, strlen($normalizedSource));
+            }
+
+            return $path;
+        }, $rewriteFiles);
+
+        $this->applyRewritesWithRollback($remappedFiles, $patterns, $filesystem);
+
+        if ($movesOutsideRoot) {
+            $this->components->warn(sprintf('Moved outside auto-discovery root. Register %s\\%sServiceProvider::class in config/modulate.php providers.', $newNamespace, $module));
+        }
+        if (is_file(base_path(ViolationBaseline::DEFAULT_FILENAME))) {
+            $this->components->warn('Note: modulate-baseline.json exists — review or regenerate it after moving.');
+        }
+
         $this->components->info(sprintf('Module [%s] moved to [%s].', $module, $targetPath));
 
         return self::SUCCESS;
     }
 
     /**
-     * @param  array<string, string>  $replacements
+     * Build boundary-safe regex replacement pairs so moving `Order` never corrupts `OrderItem`.
+     *
+     * @return array<string, string>
+     */
+    private function replacementPatterns(string $oldNamespace, string $newNamespace, string $oldRelPath, string $newRelPath): array
+    {
+        $patterns = [];
+
+        if ($oldNamespace !== $newNamespace) {
+            $patterns['/(?<![A-Za-z0-9_])'.preg_quote($oldNamespace, '/').'(?=[\\\\;:\s\)\],\'"]|$)/'] = $newNamespace;
+        }
+
+        if ($oldRelPath !== $newRelPath && $oldRelPath !== '') {
+            $patterns['/(?<![A-Za-z0-9_\/\-])'.preg_quote(str_replace('\\', '/', $oldRelPath), '/').'(?=[\/\'"]|$)/'] = str_replace('\\', '/', $newRelPath);
+        }
+
+        return $patterns;
+    }
+
+    /**
+     * @param  array<string, string>  $patterns
      * @return array<int, string>
      */
-    private function filesNeedingRewrite(array $replacements): array
+    private function filesNeedingRewrite(array $patterns): array
     {
+        if ($patterns === []) {
+            return [];
+        }
+
         $paths = [];
         $searchRoots = $this->searchDirectories();
 
@@ -112,8 +164,8 @@ class MoveCommand extends Command
             $path = $file->getRealPath() ?: $file->getPathname();
             $content = $file->getContents();
 
-            foreach ($replacements as $search => $replace) {
-                if ($search !== $replace && str_contains($content, $search)) {
+            foreach ($patterns as $regex => $replace) {
+                if (preg_match($regex, $content) === 1) {
                     $paths[] = $path;
                     break;
                 }
@@ -142,19 +194,36 @@ class MoveCommand extends Command
 
     /**
      * @param  array<int, string>  $files
-     * @param  array<string, string>  $replacements
+     * @param  array<string, string>  $patterns
      */
-    private function applyRewrites(array $files, array $replacements): void
+    private function applyRewritesWithRollback(array $files, array $patterns, Filesystem $filesystem): void
     {
-        $filesystem = new Filesystem;
+        $backups = [];
 
-        foreach ($files as $path) {
-            $content = (string) $filesystem->get($path);
-            $updated = str_replace(array_keys($replacements), array_values($replacements), $content);
+        try {
+            foreach ($files as $path) {
+                if (! is_file($path)) {
+                    continue;
+                }
 
-            if ($updated !== $content) {
-                $filesystem->put($path, $updated);
+                $content = (string) $filesystem->get($path);
+                $updated = $content;
+
+                foreach ($patterns as $regex => $replacement) {
+                    $updated = preg_replace_callback($regex, static fn (): string => $replacement, $updated) ?? $updated;
+                }
+
+                if ($updated !== $content) {
+                    $backups[$path] = $content;
+                    $filesystem->put($path, $updated);
+                }
             }
+        } catch (\Throwable $error) {
+            foreach ($backups as $path => $original) {
+                $filesystem->put($path, $original);
+            }
+
+            throw $error;
         }
     }
 
@@ -208,7 +277,7 @@ class MoveCommand extends Command
             return 'App'.($relative === '' ? '' : '\\'.str_replace('/', '\\', $relative));
         }
 
-        return $this->moduleNamespace(Str::studly(basename($absolutePath)));
+        return ModuleContext::fromConfig()->moduleNamespace(Str::studly(basename($absolutePath)));
     }
 
     /**
@@ -251,15 +320,5 @@ class MoveCommand extends Command
     private function isAbsolutePath(string $path): bool
     {
         return str_starts_with($path, '/') || preg_match('#^[A-Za-z]:[\\\\/]#', $path) === 1;
-    }
-
-    private function modulesRoot(): string
-    {
-        return ModuleContext::fromConfig()->root();
-    }
-
-    private function moduleNamespace(string $moduleName): string
-    {
-        return ModuleContext::fromConfig()->moduleNamespace($moduleName);
     }
 }

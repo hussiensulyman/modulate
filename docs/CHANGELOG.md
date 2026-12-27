@@ -11,6 +11,22 @@ Modulate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [1.3.6] — 2026-12-27
+
+- security: pass all inputs via `env:` instead of direct `${{ inputs.* }}` interpolation inside `.github/actions/modulate-lint/action.yml` to prevent shell injection
+- fix: guard `modulate:lint` inside composite GitHub Action with `set +e`/`set -e` so `fail-on-violations: 'false'` actually exits `0`, fix `grep -qE '^modulate:lint([[:space:]]|$)'` for Symfony Console `list --raw` output, default `config-path` to `''` for zero-config repos, and test real `bash -eo pipefail` execution in `GitHubActionTest`
+- fix: prefix scaffolded `routes-web.stub` routes with `/{{ ModuleNameKebab }}` to eliminate `GET /` collisions, wrap `web.php`/`api.php`/`routes.php` with `Route::middleware('web')` and `Route::middleware('api')->prefix('api')` in `module-provider.stub`, and match controller FQCNs in route stubs for `flat` and `http` structures
+- fix: generate concrete `Repositories/{Module}Repository.php` and register its provider binding when passing `--add=repositories` to `modulate:make` so freshly generated modules pass `modulate:check` and `modulate:health`
+- fix: update `modulate:init --strict` to match Laravel 11/12/13 `env('AUTH_MODEL', App\Models\User::class)` in `config/auth.php` and stop Step 7 from recreating the empty `app/Http/Controllers/` directory deleted in Step 5
+- security: escape HTML/script characters in `GraphCommand::renderHtml()` JSON payloads (`JSON_HEX_*`), replace `box.innerHTML` with safe DOM creation (`textContent`), and highlight circular dependencies directly in the SVG graph
+- fix: use boundary-safe regex replacements and move-first rollback safety in `RenameCommand` and `MoveCommand` so sibling modules sharing a prefix (e.g. `Order` vs `OrderItem`) are never corrupted
+- fix: unify `ListCommand` contract discovery via `ModuleAnalyzer::moduleContracts()` (folder-based, no `*Interface.php` filter)
+- fix: emit valid SARIF JSON notifications on errors instead of trailing stdout text, add `partialFingerprints`, add `--no-ast` flag to `modulate:check` and `modulate:lint`, and restrict `MODULATE_CONFIG` to `.php` files outside `storage/`, `public/`, `vendor/`, and `node_modules/`
+- chore: add `.gitattributes` `export-ignore` rules so Composer `vendor/` installs stay lean while preserving `docs/compatibility.md`
+- security: add VS Code Workspace Trust declaration (`capabilities.untrustedWorkspaces`), `artisan` presence check, and configurable `modulate.timeoutMs` cancellation to `extensions/vscode-modulate` (`v0.1.1`)
+
+---
+
 ## [1.3.5] — 2026-12-25
 
 - fix: collapse duplicate `cross_module_db_query` violations in `ViolationScanner::deduplicateViolations()` when the same file, line, and target already report `direct_model_import` or `direct_service_import`, while preserving raw `DB::table()` cross-module query detections

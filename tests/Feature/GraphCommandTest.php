@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use Illuminate\Console\OutputStyle;
 use Illuminate\Filesystem\Filesystem;
+use Modulate\Commands\GraphCommand;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 class GraphCommandTest extends TestCase
@@ -55,7 +59,42 @@ class GraphCommandTest extends TestCase
             ->expectsOutputToContain('<svg id="diagram"')
             ->expectsOutputToContain('Module Inspector')
             ->expectsOutputToContain('const graph =')
+            ->expectsOutputToContain('const cycles =')
             ->assertExitCode(0);
+    }
+
+    public function test_graph_html_escapes_script_injection_payloads_and_highlights_cycles(): void
+    {
+        $command = new GraphCommand;
+        $output = new BufferedOutput;
+        $command->setOutput(new OutputStyle(
+            new ArrayInput([]),
+            $output
+        ));
+
+        $graph = [
+            'Evil</script><script>alert(1)</script>' => [
+                'contracts' => ['Billing' => ['<img src=x onerror=alert(1)>']],
+                'events' => ['fires' => [], 'listens' => []],
+            ],
+            'Billing' => [
+                'contracts' => ['Evil</script><script>alert(1)</script>' => ['BillingInterface']],
+                'events' => ['fires' => [], 'listens' => []],
+            ],
+        ];
+        $cycles = [['Billing', 'Evil</script><script>alert(1)</script>', 'Billing']];
+
+        $method = new \ReflectionMethod($command, 'renderHtml');
+        $exit = $method->invoke($command, $graph, $cycles);
+        $html = $output->fetch();
+
+        $this->assertSame(0, $exit);
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
+        $this->assertStringContainsString('\\u003C/script\\u003E', $html);
+        $this->assertStringNotContainsString('<img src=x', $html);
+        $this->assertStringNotContainsString('box.innerHTML', $html);
+        $this->assertStringContainsString('cycle-banner', $html);
+        $this->assertStringContainsString('arrow-cycle', $html);
     }
 
     public function test_graph_mermaid_output_contains_flowchart_nodes_and_edges(): void

@@ -91,15 +91,29 @@ class MakeCommand extends Command
         $addSet = array_fill_keys($add, true);
 
         $replacements = $this->baseReplacements($moduleName, $moduleName.'Service');
+        $structure = strtolower((string) config('modulate.controllers_structure', 'split'));
+        if ($structure === 'flat') {
+            $replacements['ApiControllerClass'] = $this->moduleNamespace($moduleName).'\\Controllers\\'.($apiOnly ? $moduleName.'ApiController' : $moduleName.'Controller');
+        } elseif ($structure === 'http') {
+            $replacements['ApiControllerClass'] = $this->moduleNamespace($moduleName).'\\Http\\Controllers\\'.($apiOnly ? $moduleName.'ApiController' : $moduleName.'Controller');
+        }
+
+        $providerReplacements = $this->baseReplacements($moduleName, $moduleName.'ServiceProvider');
+        $contractsFolder = $this->contractsFolder();
+        if (isset($addSet['repositories'])) {
+            $namespace = $this->moduleNamespace($moduleName);
+            $contractsNamespace = str_replace('/', '\\', $contractsFolder);
+            $providerReplacements['ExtraProviderImports'] = "\nuse {$namespace}\\{$contractsNamespace}\\{$moduleName}RepositoryInterface;\nuse {$namespace}\\Repositories\\{$moduleName}Repository;";
+            $providerReplacements['ExtraProviderBindings'] = "\n        \$this->app->bind({$moduleName}RepositoryInterface::class, {$moduleName}Repository::class);";
+        }
+
         $this->files()->ensureDirectoryExists($modulePath);
 
         $this->writeFromStub(
             'make/module-provider.stub',
             $modulePath.'/'.$moduleName.'ServiceProvider.php',
-            $this->baseReplacements($moduleName, $moduleName.'ServiceProvider')
+            $providerReplacements
         );
-
-        $contractsFolder = $this->contractsFolder();
 
         $this->writeFromStub(
             'make/service.stub',
@@ -220,7 +234,11 @@ class MakeCommand extends Command
                 $modulePath.'/'.$contractsFolder.'/'.$moduleName.'RepositoryInterface.php',
                 $this->baseReplacements($moduleName, $moduleName.'RepositoryInterface')
             );
-            $this->files()->ensureDirectoryExists($modulePath.'/Repositories');
+            $this->writeFromStub(
+                'make/repository.stub',
+                $modulePath.'/Repositories/'.$moduleName.'Repository.php',
+                $this->baseReplacements($moduleName, $moduleName.'Repository')
+            );
         }
 
         if (isset($addSet['actions'])) {

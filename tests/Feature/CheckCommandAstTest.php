@@ -211,6 +211,56 @@ class CheckCommandAstTest extends TestCase
 
             $this->assertSame(1, $exitCode);
             $this->assertSame('direct_model_import', $sarif['runs'][0]['results'][0]['ruleId']);
+            $this->assertArrayHasKey('modulateViolation/v1', $sarif['runs'][0]['results'][0]['partialFingerprints']);
+        }
+    }
+
+    public function test_check_command_supports_no_ast_and_rejects_conflicting_flags(): void
+    {
+        config()->set('modulate.check_violations', true);
+        config()->set('modulate.use_ast', true);
+        $this->seedAstOnlyViolationFixtures();
+
+        // With --no-ast, regex mode skips the inline FQCN call (no `use` statement).
+        $this->artisan('modulate:check', ['--no-ast' => true])
+            ->assertExitCode(0);
+
+        $this->artisan('modulate:check', ['--use-ast' => true, '--no-ast' => true])
+            ->expectsOutputToContain('Cannot combine --use-ast and --no-ast.')
+            ->assertExitCode(1);
+    }
+
+    public function test_sarif_errors_emit_valid_json_without_trailing_text(): void
+    {
+        config()->set('modulate.path', 'non-existent-modules-dir');
+
+        $exitCode = Artisan::call('modulate:check', ['--format' => 'sarif']);
+        $output = trim(Artisan::output());
+        $sarif = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(1, $exitCode);
+        $this->assertFalse($sarif['runs'][0]['invocations'][0]['executionSuccessful']);
+        $this->assertNotEmpty($sarif['runs'][0]['invocations'][0]['toolExecutionNotifications'][0]['message']['text']);
+    }
+
+    public function test_modulate_config_rejects_non_php_and_storage_paths(): void
+    {
+        $txtFile = base_path('modulate-invalid.txt');
+        $storagePhp = storage_path('modulate-evil.php');
+        $this->files->ensureDirectoryExists(storage_path());
+        $this->files->put($txtFile, '<?php return [];');
+        $this->files->put($storagePhp, '<?php return [];');
+
+        try {
+            putenv('MODULATE_CONFIG='.$txtFile);
+            $this->artisan('modulate:check')->assertExitCode(1);
+
+            putenv('MODULATE_CONFIG='.$storagePhp);
+            $this->artisan('modulate:check')->assertExitCode(1);
+        } finally {
+            putenv('MODULATE_CONFIG');
+            @unlink($txtFile);
+            @unlink($storagePhp);
         }
     }
 

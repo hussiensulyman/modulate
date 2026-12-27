@@ -59,13 +59,24 @@ class StubPublisher
      */
     public static function replacePlaceholders(string $content, array $replacements): string
     {
+        $moduleName = $replacements['ModuleName'] ?? '';
+        $moduleNamespace = $replacements['ModuleNamespace'] ?? '';
+        $defaultKebab = $moduleName === '' ? '' : strtolower((string) preg_replace('/([a-z\d])([A-Z])/', '$1-$2', $moduleName));
+        $defaultWebController = $moduleNamespace === '' ? '' : $moduleNamespace.'\\Controllers\\Web\\'.$moduleName.'WebController';
+        $defaultApiController = $moduleNamespace === '' ? '' : $moduleNamespace.'\\Controllers\\Api\\'.$moduleName.'ApiController';
+
         $map = [
-            '{{ ModuleName }}' => $replacements['ModuleName'] ?? '',
+            '{{ ModuleName }}' => $moduleName,
             '{{ ModuleNameLower }}' => $replacements['ModuleNameLower'] ?? '',
-            '{{ ModuleNamespace }}' => $replacements['ModuleNamespace'] ?? '',
+            '{{ ModuleNameKebab }}' => $replacements['ModuleNameKebab'] ?? $defaultKebab,
+            '{{ ModuleNamespace }}' => $moduleNamespace,
             '{{ ClassName }}' => $replacements['ClassName'] ?? '',
             '{{ ContractsFolder }}' => $replacements['ContractsFolder'] ?? 'Contracts',
             '{{ ControllerNamespace }}' => $replacements['ControllerNamespace'] ?? 'Controllers',
+            '{{ WebControllerClass }}' => $replacements['WebControllerClass'] ?? $defaultWebController,
+            '{{ ApiControllerClass }}' => $replacements['ApiControllerClass'] ?? $defaultApiController,
+            '{{ ExtraProviderImports }}' => $replacements['ExtraProviderImports'] ?? '',
+            '{{ ExtraProviderBindings }}' => $replacements['ExtraProviderBindings'] ?? '',
             '{{ Timestamp }}' => $replacements['Timestamp'] ?? date('Y_m_d_His'),
         ];
 

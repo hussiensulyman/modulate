@@ -106,8 +106,50 @@ class InitCommandTest extends TestCase
 
         if (file_exists(config_path('auth.php'))) {
             $auth = (string) file_get_contents(config_path('auth.php'));
-            $this->assertStringContainsString("'model' => App\\Modules\\Auth\\Models\\User::class,", $auth);
+            $this->assertStringContainsString('App\\Modules\\Auth\\Models\\User::class', $auth);
+            $this->assertStringNotContainsString('App\\Models\\User::class', $auth);
+            $this->assertStringNotContainsString('Illuminate\\Foundation\\Auth\\User::class', $auth);
         }
+    }
+
+    public function test_init_deletes_empty_controllers_dir_without_recreating_it(): void
+    {
+        $controllersDir = app_path('Http/Controllers');
+        $backup = [];
+        foreach (array_diff(scandir($controllersDir) ?: [], ['.', '..']) as $entry) {
+            $file = $controllersDir.'/'.$entry;
+            if (is_file($file)) {
+                $backup[$file] = (string) file_get_contents($file);
+                @unlink($file);
+            }
+        }
+
+        try {
+            $exit = $this->runInit();
+            $this->assertSame(0, $exit);
+            $this->assertDirectoryDoesNotExist($controllersDir);
+        } finally {
+            $this->files->ensureDirectoryExists($controllersDir);
+            foreach ($backup as $file => $content) {
+                $this->files->put($file, $content);
+            }
+        }
+    }
+
+    public function test_init_strict_updates_laravel_11_12_13_env_auth_model_default(): void
+    {
+        $authPath = config_path('auth.php');
+        $this->files->ensureDirectoryExists(dirname($authPath));
+        $this->files->put(
+            $authPath,
+            "<?php\n\nreturn ['providers' => ['users' => ['driver' => 'eloquent', 'model' => env('AUTH_MODEL', App\\Models\\User::class)]]];\n"
+        );
+
+        $exit = $this->runInit(['--strict' => true]);
+
+        $this->assertSame(0, $exit);
+        $updated = (string) file_get_contents($authPath);
+        $this->assertStringContainsString("env('AUTH_MODEL', App\\Modules\\Auth\\Models\\User::class)", $updated);
     }
 
     public function test_init_skip_shared_flag(): void

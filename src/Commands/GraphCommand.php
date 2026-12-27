@@ -39,7 +39,7 @@ class GraphCommand extends Command
         return match ($format) {
             'ascii' => $this->renderAscii($graph, $cycles),
             'dot' => $this->renderDot($graph, $cycles),
-            'html' => $this->renderHtml($graph),
+            'html' => $this->renderHtml($graph, $cycles),
             'mermaid' => $this->renderMermaid($graph, $cycles),
             default => $this->invalidFormat($format),
         };
@@ -161,12 +161,15 @@ class GraphCommand extends Command
 
     /**
      * @param  array<string, array{contracts: array<string, array<int, string>>, events: array{fires: array<int, array{target: string, event: string}>, listens: array<int, array{target: string, event: string}>}}>  $graph
+     * @param  array<int, array<int, string>>  $cycles
      */
-    private function renderHtml(array $graph): int
+    private function renderHtml(array $graph, array $cycles = []): int
     {
-        $json = json_encode($graph, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $jsonFlags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+        $json = json_encode($graph, $jsonFlags);
+        $cyclesJson = json_encode($cycles, $jsonFlags);
 
-        if ($json === false) {
+        if ($json === false || $cyclesJson === false) {
             $this->components->error('Failed to encode graph payload.');
 
             return self::FAILURE;
@@ -180,7 +183,7 @@ class GraphCommand extends Command
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Modulate Dependency Graph</title>
   <style>
-    :root { --ink:#0c2329; --paper:#f8f6f2; --surface:#ffffff; --line:#d8d3c9; --accent:#e0472a; --teal:#0e7c86; --muted:#56666b; }
+    :root { --ink:#0c2329; --paper:#f8f6f2; --surface:#ffffff; --line:#d8d3c9; --accent:#e0472a; --cycle:#c81e1e; --teal:#0e7c86; --muted:#56666b; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--paper); color:var(--ink); }
     header { background:var(--ink); color:#f8f6f2; padding:1.25rem 1.75rem; border-bottom:3px solid var(--accent); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; }
@@ -189,6 +192,7 @@ class GraphCommand extends Command
     .controls { display:flex; gap:0.5rem; }
     .controls button { background:transparent; color:#f8f6f2; border:1px solid #35525a; padding:0.35rem 0.75rem; cursor:pointer; font-size:0.8rem; border-radius:4px; }
     .controls button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+    .cycle-banner { background:#fef2f2; color:#991b1b; border:1px solid #fecaca; border-radius:6px; padding:0.65rem 1rem; margin:1rem 1.75rem 0; max-width:1344px; font-size:0.85rem; }
     main { display:grid; grid-template-columns:1fr 300px; gap:1.25rem; padding:1.5rem 1.75rem; max-width:1400px; margin:0 auto; }
     @media (max-width:900px) { main { grid-template-columns:1fr; } }
     .stage { background:var(--surface); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
@@ -200,12 +204,13 @@ class GraphCommand extends Command
     .edge { fill:none; stroke-width:2; opacity:0.8; transition:opacity 150ms,stroke-width 150ms; }
     .edge.contract { stroke:var(--teal); }
     .edge.event { stroke:var(--accent); stroke-dasharray:6 4; }
+    .edge.cycle { stroke:var(--cycle); stroke-width:3; opacity:1; }
     .edge.dim { opacity:0.12; }
     .edge.highlight { opacity:1; stroke-width:3; }
     aside { background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:1rem; font-size:0.88rem; }
     aside h2 { margin:0 0 0.75rem; font-size:1rem; }
     aside ul { margin:0.35rem 0 0.9rem; padding-left:1.1rem; color:var(--muted); }
-    .legend { display:flex; gap:1rem; padding:0.75rem 1rem; border-top:1px solid var(--line); font-size:0.8rem; color:var(--muted); }
+    .legend { display:flex; flex-wrap:wrap; gap:1rem; padding:0.75rem 1rem; border-top:1px solid var(--line); font-size:0.8rem; color:var(--muted); }
     .swatch { display:inline-block; width:18px; height:3px; vertical-align:middle; margin-right:6px; }
     details { max-width:1400px; margin:0 auto 2rem; padding:0 1.75rem; }
     pre { background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:1rem; overflow:auto; font-size:0.82rem; }
@@ -223,12 +228,14 @@ class GraphCommand extends Command
       <button type="button" data-filter="event">Events Only</button>
     </div>
   </header>
+  <div id="cycle-banner" class="cycle-banner" hidden></div>
   <main>
     <section class="stage">
       <svg id="diagram" viewBox="0 0 900 520" role="img" aria-label="Module dependency graph"></svg>
       <div class="legend">
         <span><i class="swatch" style="background:#0e7c86"></i>Contract dependency</span>
         <span><i class="swatch" style="border-top:2px dashed #e0472a"></i>Event flow (fires / listens)</span>
+        <span><i class="swatch" style="background:#c81e1e"></i>Circular dependency</span>
         <span>Click any module node to inspect edges</span>
       </div>
     </section>
@@ -243,24 +250,45 @@ class GraphCommand extends Command
   </details>
   <script>
     const graph = __GRAPH_JSON__;
+    const cycles = __CYCLES_JSON__;
     document.getElementById('graph').textContent = JSON.stringify(graph, null, 2);
+
+    const cycleEdgeSet = new Set();
+    cycles.forEach((cycle) => {
+      for (let i = 0; i < cycle.length - 1; i++) {
+        cycleEdgeSet.add(`${cycle[i]}->${cycle[i + 1]}`);
+      }
+    });
+
+    if (cycles.length > 0) {
+      const banner = document.getElementById('cycle-banner');
+      banner.hidden = false;
+      banner.textContent = 'Circular dependencies detected: ' + cycles.map((c) => c.join(' -> ')).join(' | ');
+    }
 
     const modules = Object.keys(graph);
     const edges = [];
     modules.forEach((mod) => {
       const node = graph[mod];
       Object.entries(node.contracts || {}).forEach(([target, list]) => {
-        list.forEach((name) => edges.push({ from: mod, to: target, kind: 'contract', label: name }));
+        list.forEach((name) => edges.push({
+          from: mod,
+          to: target,
+          kind: 'contract',
+          label: name,
+          inCycle: cycleEdgeSet.has(`${mod}->${target}`),
+        }));
       });
       ((node.events && node.events.fires) || []).forEach((e) => {
-        edges.push({ from: mod, to: e.target, kind: 'event', label: 'fires ' + e.event });
+        edges.push({ from: mod, to: e.target, kind: 'event', label: 'fires ' + e.event, inCycle: false });
       });
       ((node.events && node.events.listens) || []).forEach((e) => {
-        edges.push({ from: e.target, to: mod, kind: 'event', label: 'listens ' + e.event });
+        edges.push({ from: e.target, to: mod, kind: 'event', label: 'listens ' + e.event, inCycle: false });
       });
     });
 
-    document.getElementById('stats').textContent = modules.length + ' modules · ' + edges.length + ' dependency edges';
+    document.getElementById('stats').textContent =
+      modules.length + ' modules · ' + edges.length + ' dependency edges' + (cycles.length > 0 ? ' · ' + cycles.length + ' cycle(s)' : '');
 
     const svg = document.getElementById('diagram');
     const ns = 'http://www.w3.org/2000/svg';
@@ -278,10 +306,17 @@ class GraphCommand extends Command
     let activeModule = null;
     let activeFilter = 'all';
 
+    function el(tag, text, attrs) {
+      const node = document.createElement(tag);
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      if (attrs) Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+      return node;
+    }
+
     function render() {
-      svg.innerHTML = '';
+      svg.textContent = '';
       const defs = document.createElementNS(ns, 'defs');
-      [['arrow-contract', '#0e7c86'], ['arrow-event', '#e0472a']].forEach(([id, color]) => {
+      [['arrow-contract', '#0e7c86'], ['arrow-event', '#e0472a'], ['arrow-cycle', '#c81e1e']].forEach(([id, color]) => {
         const marker = document.createElementNS(ns, 'marker');
         marker.setAttribute('id', id);
         marker.setAttribute('viewBox', '0 0 10 10');
@@ -308,10 +343,11 @@ class GraphCommand extends Command
         const path = document.createElementNS(ns, 'path');
         path.setAttribute('d', `M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}`);
         const related = !activeModule || edge.from === activeModule || edge.to === activeModule;
-        path.setAttribute('class', 'edge ' + edge.kind + (activeModule ? (related ? ' highlight' : ' dim') : ''));
-        path.setAttribute('marker-end', 'url(#arrow-' + edge.kind + ')');
+        const cycleClass = edge.inCycle ? ' cycle' : '';
+        path.setAttribute('class', 'edge ' + edge.kind + cycleClass + (activeModule ? (related ? ' highlight' : ' dim') : ''));
+        path.setAttribute('marker-end', 'url(#arrow-' + (edge.inCycle ? 'cycle' : edge.kind) + ')');
         const title = document.createElementNS(ns, 'title');
-        title.textContent = `${edge.from} -> ${edge.to} (${edge.label})`;
+        title.textContent = `${edge.from} -> ${edge.to} (${edge.label}${edge.inCycle ? ' · CYCLE' : ''})`;
         path.appendChild(title);
         svg.appendChild(path);
       });
@@ -341,20 +377,39 @@ class GraphCommand extends Command
       });
     }
 
+    function appendListSection(parent, heading, items) {
+      parent.appendChild(el('strong', `${heading} (${items.length})`));
+      const ul = el('ul');
+      if (items.length === 0) {
+        ul.appendChild(el('li', 'None'));
+      } else {
+        items.forEach((item) => {
+          const li = el('li');
+          li.appendChild(document.createTextNode(item.prefix));
+          li.appendChild(el('code', item.code));
+          ul.appendChild(li);
+        });
+      }
+      parent.appendChild(ul);
+    }
+
     function renderInspector() {
       const box = document.getElementById('inspector');
+      box.textContent = '';
       if (!activeModule) {
-        box.innerHTML = '<h2>Module Inspector</h2><p style="color:var(--muted)">Select a module node in the graph to inspect its contract dependencies and event flows.</p>';
+        box.appendChild(el('h2', 'Module Inspector'));
+        box.appendChild(el('p', 'Select a module node in the graph to inspect its contract dependencies and event flows.', { style: 'color:var(--muted)' }));
         return;
       }
       const node = graph[activeModule];
-      const contracts = Object.entries(node.contracts || {}).flatMap(([t, l]) => l.map((c) => `<li>${t} via <code>${c}</code></li>`));
-      const fires = ((node.events && node.events.fires) || []).map((e) => `<li>-> ${e.target}: <code>${e.event}</code></li>`);
-      const listens = ((node.events && node.events.listens) || []).map((e) => `<li><- ${e.target}: <code>${e.event}</code></li>`);
-      box.innerHTML = `<h2>${activeModule}</h2>`
-        + `<strong>Contracts (${contracts.length})</strong><ul>${contracts.join('') || '<li>None</li>'}</ul>`
-        + `<strong>Fires Events (${fires.length})</strong><ul>${fires.join('') || '<li>None</li>'}</ul>`
-        + `<strong>Listens to Events (${listens.length})</strong><ul>${listens.join('') || '<li>None</li>'}</ul>`;
+      const contracts = Object.entries(node.contracts || {}).flatMap(([t, l]) => l.map((c) => ({ prefix: `${t} via `, code: c })));
+      const fires = ((node.events && node.events.fires) || []).map((e) => ({ prefix: `-> ${e.target}: `, code: e.event }));
+      const listens = ((node.events && node.events.listens) || []).map((e) => ({ prefix: `<- ${e.target}: `, code: e.event }));
+
+      box.appendChild(el('h2', activeModule));
+      appendListSection(box, 'Contracts', contracts);
+      appendListSection(box, 'Fires Events', fires);
+      appendListSection(box, 'Listens to Events', listens);
     }
 
     document.querySelectorAll('.controls button').forEach((btn) => {
@@ -372,7 +427,7 @@ class GraphCommand extends Command
 </html>
 HTML;
 
-        $rendered = str_replace('__GRAPH_JSON__', $json, $html);
+        $rendered = str_replace(['__GRAPH_JSON__', '__CYCLES_JSON__'], [$json, $cyclesJson], $html);
         foreach (explode("\n", $rendered) as $line) {
             $this->line($line);
         }

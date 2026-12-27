@@ -6,3 +6,4 @@ composer.lock
 *.docx
 /.phpunit.cache/
 coverage.xml
+/modulate-audit-kit/

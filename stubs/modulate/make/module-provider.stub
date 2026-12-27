@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace {{ ModuleNamespace }};
 
 use {{ ModuleNamespace }}\{{ ContractsFolder }}\{{ ModuleName }}ServiceInterface;
-use {{ ModuleNamespace }}\Services\{{ ModuleName }}Service;
+use {{ ModuleNamespace }}\Services\{{ ModuleName }}Service;{{ ExtraProviderImports }}
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class {{ ClassName }} extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->bind({{ ModuleName }}ServiceInterface::class, {{ ModuleName }}Service::class);
+        $this->app->bind({{ ModuleName }}ServiceInterface::class, {{ ModuleName }}Service::class);{{ ExtraProviderBindings }}
     }
 
     public function boot(): void
@@ -20,15 +21,15 @@ class {{ ClassName }} extends ServiceProvider
         $routesPath = __DIR__.'/Routes';
 
         if (is_file($routesPath.'/web.php')) {
-            $this->loadRoutesFrom($routesPath.'/web.php');
+            Route::middleware('web')->group($routesPath.'/web.php');
         }
 
         if (is_file($routesPath.'/api.php')) {
-            $this->loadRoutesFrom($routesPath.'/api.php');
+            Route::middleware('api')->prefix('api')->group($routesPath.'/api.php');
         }
 
         if (is_file($routesPath.'/routes.php')) {
-            $this->loadRoutesFrom($routesPath.'/routes.php');
+            Route::middleware('web')->group($routesPath.'/routes.php');
         }
 
         if (is_dir(__DIR__.'/Migrations')) {

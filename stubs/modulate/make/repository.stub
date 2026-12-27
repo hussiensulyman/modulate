@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ ModuleNamespace }}\Repositories;
+
+use {{ ModuleNamespace }}\{{ ContractsFolder }}\{{ ModuleName }}RepositoryInterface;
+
+class {{ ClassName }} implements {{ ModuleName }}RepositoryInterface
+{
+    public function find(int $id): mixed
+    {
+        return null;
+    }
+}

@@ -188,6 +188,46 @@ class MakeCommandTest extends TestCase
 
         $catalogUnitTest = (string) file_get_contents($catalogBase.'/Tests/Unit/CatalogServiceTest.php');
         $this->assertStringContainsString('extends TestCase', $catalogUnitTest);
+
+        // Route files must point to the exact flat/http controller class names.
+        $billingWeb = (string) file_get_contents($base.'/Routes/web.php');
+        $this->assertStringContainsString('App\\Modules\\Billing\\Controllers\\BillingController', $billingWeb);
+        $this->assertStringContainsString("Route::get('/billing'", $billingWeb);
+
+        $catalogWeb = (string) file_get_contents($catalogBase.'/Routes/web.php');
+        $this->assertStringContainsString('App\\Modules\\Catalog\\Http\\Controllers\\CatalogController', $catalogWeb);
+    }
+
+    public function test_make_with_add_repositories_generates_bound_repository_and_passes_health_and_check(): void
+    {
+        $this->artisan('modulate:make', [
+            'name' => 'Enrollment',
+            '--add' => 'repositories',
+        ])->assertExitCode(0);
+
+        $base = app_path('Modules/Enrollment');
+        $this->assertFileExists($base.'/Contracts/EnrollmentRepositoryInterface.php');
+        $this->assertFileExists($base.'/Repositories/EnrollmentRepository.php');
+
+        $provider = (string) file_get_contents($base.'/EnrollmentServiceProvider.php');
+        $this->assertStringContainsString('EnrollmentRepositoryInterface::class, EnrollmentRepository::class', $provider);
+        $this->assertStringContainsString("Route::middleware('web')->group", $provider);
+        $this->assertStringContainsString("Route::middleware('api')->prefix('api')->group", $provider);
+
+        $this->artisan('modulate:health')->assertExitCode(0);
+        $this->artisan('modulate:check')->assertExitCode(0);
+    }
+
+    public function test_make_two_modules_do_not_collide_on_web_root_route(): void
+    {
+        $this->artisan('modulate:make', ['name' => 'Course'])->assertExitCode(0);
+        $this->artisan('modulate:make', ['name' => 'Billing'])->assertExitCode(0);
+
+        $courseWeb = (string) file_get_contents(app_path('Modules/Course/Routes/web.php'));
+        $billingWeb = (string) file_get_contents(app_path('Modules/Billing/Routes/web.php'));
+
+        $this->assertStringContainsString("Route::get('/course'", $courseWeb);
+        $this->assertStringContainsString("Route::get('/billing'", $billingWeb);
     }
 
     private function cleanupModules(): void

@@ -90,12 +90,31 @@ trait InteractsWithModuleStubs
      */
     protected function baseReplacements(string $moduleName, ?string $className = null): array
     {
+        $namespace = $this->moduleNamespace($moduleName);
+        $structure = strtolower((string) config('modulate.controllers_structure', 'split'));
+
+        if ($structure === 'flat') {
+            $webController = $namespace.'\\Controllers\\'.$moduleName.'Controller';
+            $apiController = $namespace.'\\Controllers\\'.$moduleName.'ApiController';
+        } elseif ($structure === 'http') {
+            $webController = $namespace.'\\Http\\Controllers\\'.$moduleName.'Controller';
+            $apiController = $namespace.'\\Http\\Controllers\\'.$moduleName.'ApiController';
+        } else {
+            $webController = $namespace.'\\Controllers\\Web\\'.$moduleName.'WebController';
+            $apiController = $namespace.'\\Controllers\\Api\\'.$moduleName.'ApiController';
+        }
+
         return [
             'ModuleName' => $moduleName,
             'ModuleNameLower' => Str::snake($moduleName),
-            'ModuleNamespace' => $this->moduleNamespace($moduleName),
+            'ModuleNameKebab' => Str::kebab($moduleName),
+            'ModuleNamespace' => $namespace,
             'ClassName' => $className ?? $moduleName,
             'ContractsFolder' => $this->contractsFolder(),
+            'WebControllerClass' => $webController,
+            'ApiControllerClass' => $apiController,
+            'ExtraProviderImports' => '',
+            'ExtraProviderBindings' => '',
         ];
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modulate\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Container\Container;
 use Illuminate\Support\Facades\Log;
 use Modulate\Support\ModuleContext;
 use Modulate\Support\ViolationBaseline;
@@ -15,6 +16,7 @@ class CheckCommand extends Command
     protected $signature = 'modulate:check
         {--ci : Emit GitHub Actions annotations alongside table output}
         {--use-ast : Enable AST-based scanning when available}
+        {--no-ast : Disable AST-based scanning and force regex mode}
         {--json : Output machine-readable JSON for IDEs and tooling}
         {--format=table : Output format: table, json, sarif}
         {--generate-baseline : Save current violations to modulate-baseline.json}
@@ -35,6 +37,21 @@ class CheckCommand extends Command
             return self::FAILURE;
         }
 
+        $useAst = (bool) $this->option('use-ast');
+        $noAst = (bool) $this->option('no-ast');
+        if ($useAst && $noAst) {
+            $conflict = 'Cannot combine --use-ast and --no-ast.';
+            if ($format === 'json') {
+                $this->line((string) json_encode(['violations' => [], 'error' => $conflict], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            } elseif ($format === 'sarif') {
+                $this->line($this->renderSarif([], $conflict));
+            } else {
+                $this->components->error($conflict);
+            }
+
+            return self::FAILURE;
+        }
+
         $envError = $this->applyEnvConfigOverride();
         if ($envError !== null) {
             if ($format === 'json') {
@@ -44,8 +61,7 @@ class CheckCommand extends Command
             }
 
             if ($format === 'sarif') {
-                $this->line($this->renderSarif([]));
-                $this->components->error($envError);
+                $this->line($this->renderSarif([], $envError));
 
                 return self::FAILURE;
             }
@@ -55,7 +71,9 @@ class CheckCommand extends Command
             return self::FAILURE;
         }
 
-        if ((bool) $this->option('use-ast')) {
+        if ($noAst) {
+            config()->set('modulate.use_ast', false);
+        } elseif ($useAst) {
             config()->set('modulate.use_ast', true);
         }
 
@@ -96,8 +114,7 @@ class CheckCommand extends Command
             }
 
             if ($format === 'sarif') {
-                $this->line($this->renderSarif([]));
-                $this->components->error($errorMessage);
+                $this->line($this->renderSarif([], $errorMessage));
 
                 return self::FAILURE;
             }
@@ -127,8 +144,7 @@ class CheckCommand extends Command
             }
 
             if ($format === 'sarif') {
-                $this->line($this->renderSarif([]));
-                $this->components->error($diagnostic);
+                $this->line($this->renderSarif([], $diagnostic));
 
                 return self::FAILURE;
             }
@@ -298,9 +314,9 @@ class CheckCommand extends Command
     }
 
     /**
-     * @param  array<int, array{type: string, file: string, line: int, column: int, message: string, fix: ?string}>  $violations
+     * @param  array<int, array{type: string, file: string, line: int, column: int, target?: string, message: string, fix: ?string}>  $violations
      */
-    private function renderSarif(array $violations): string
+    private function renderSarif(array $violations, ?string $errorMessage = null): string
     {
         $ruleIds = [];
         $results = [];
@@ -327,6 +343,15 @@ class CheckCommand extends Command
                         ],
                     ],
                 ],
+                'partialFingerprints' => [
+                    'modulateViolation/v1' => hash('sha256', sprintf(
+                        '%s|%s|%d|%s',
+                        $violation['type'],
+                        $violation['file'],
+                        max(1, $violation['line']),
+                        $violation['target'] ?? $violation['message']
+                    )),
+                ],
             ];
 
             if ($violation['fix'] !== null && $violation['fix'] !== '') {
@@ -341,21 +366,35 @@ class CheckCommand extends Command
             'shortDescription' => ['text' => str_replace('_', ' ', ucfirst($id))],
         ], array_keys($ruleIds));
 
+        $run = [
+            'tool' => [
+                'driver' => [
+                    'name' => 'Modulate',
+                    'informationUri' => 'https://github.com/hussiensulyman/modulate',
+                    'rules' => $rules,
+                ],
+            ],
+            'results' => $results,
+        ];
+
+        if ($errorMessage !== null && $errorMessage !== '') {
+            $run['invocations'] = [
+                [
+                    'executionSuccessful' => false,
+                    'toolExecutionNotifications' => [
+                        [
+                            'level' => 'error',
+                            'message' => ['text' => $errorMessage],
+                        ],
+                    ],
+                ],
+            ];
+        }
+
         $payload = [
             '$schema' => 'https://json.schemastore.org/sarif-2.1.0.json',
             'version' => '2.1.0',
-            'runs' => [
-                [
-                    'tool' => [
-                        'driver' => [
-                            'name' => 'Modulate',
-                            'informationUri' => 'https://github.com/hussiensulyman/modulate',
-                            'rules' => $rules,
-                        ],
-                    ],
-                    'results' => $results,
-                ],
-            ],
+            'runs' => [$run],
         ];
 
         return (string) json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
@@ -425,12 +464,32 @@ class CheckCommand extends Command
             return $reason;
         }
 
+        if (strtolower(pathinfo($normalizedCandidate, PATHINFO_EXTENSION)) !== 'php') {
+            $reason = sprintf('Refusing to load MODULATE_CONFIG [%s]: file must have a .php extension.', $trimmed);
+            Log::warning($reason);
+
+            return $reason;
+        }
+
+        $relativeCandidate = ltrim(substr($normalizedCandidate, strlen($normalizedBase)), '/');
+        foreach (['storage/', 'public/', 'vendor/', 'node_modules/'] as $forbiddenPrefix) {
+            if (str_starts_with($relativeCandidate, $forbiddenPrefix)) {
+                $reason = sprintf('Refusing to load MODULATE_CONFIG [%s]: config cannot be loaded from %s.', $trimmed, rtrim($forbiddenPrefix, '/'));
+                Log::warning($reason);
+
+                return $reason;
+            }
+        }
+
         $loaded = require $realCandidate;
         if (! is_array($loaded)) {
             return null;
         }
 
         config()->set('modulate', array_merge((array) config('modulate', []), $loaded));
+        if ($this->laravel instanceof Container) {
+            $this->laravel->forgetInstance(ModuleContext::class);
+        }
 
         return null;
     }

@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { promisify } from 'node:util';
 import * as vscode from 'vscode';
 import { DEFAULT_COMMAND, parseCommandSpec } from './command';
@@ -75,13 +77,31 @@ async function runCheck(
     return;
   }
 
+  if (!vscode.workspace.isTrusted) {
+    diagnostics.clear();
+    if (trigger === 'command') {
+      void vscode.window.showWarningMessage('Modulate check is disabled in untrusted workspaces.');
+    }
+    return;
+  }
+
+  const artisanPath = path.join(workspaceFolder.uri.fsPath, 'artisan');
+  if (!fs.existsSync(artisanPath)) {
+    diagnostics.clear();
+    if (trigger === 'command') {
+      void vscode.window.showWarningMessage('No Laravel artisan file found in the workspace root.');
+    }
+    return;
+  }
+
   let commandOutput = '';
 
   try {
     const config = vscode.workspace.getConfiguration('modulate', workspaceFolder.uri);
     const configuredCommand = config.get<string>('command', DEFAULT_COMMAND);
     const useAst = config.get<boolean>('useAst', false);
-    commandOutput = await runModulateCheck(workspaceFolder.uri.fsPath, configuredCommand, useAst);
+    const timeoutMs = config.get<number>('timeoutMs', 30000);
+    commandOutput = await runModulateCheck(workspaceFolder.uri.fsPath, configuredCommand, useAst, timeoutMs);
   } catch (error) {
     diagnostics.clear();
     const message = error instanceof Error ? error.message : String(error);
@@ -116,8 +136,12 @@ async function runModulateCheck(
   workspaceRoot: string,
   configuredCommand: string,
   useAst: boolean,
+  timeoutMs: number,
 ): Promise<string> {
   const spec = parseCommandSpec(configuredCommand, useAst);
+  const controller = new AbortController();
+  const safeTimeout = Number.isFinite(timeoutMs) && timeoutMs >= 1000 ? timeoutMs : 30000;
+  const timer = setTimeout(() => controller.abort(), safeTimeout);
 
   try {
     const { stdout, stderr } = await execFileAsync(
@@ -126,6 +150,8 @@ async function runModulateCheck(
       {
         cwd: workspaceRoot,
         maxBuffer: 10 * 1024 * 1024,
+        timeout: safeTimeout,
+        signal: controller.signal,
       },
     );
 
@@ -140,6 +166,8 @@ async function runModulateCheck(
     }
 
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

@@ -166,6 +166,60 @@ class ManagementCommandsTest extends TestCase
         }
     }
 
+    public function test_rename_and_move_do_not_corrupt_sibling_modules_sharing_prefix(): void
+    {
+        $orderDir = app_path('Modules/Order');
+        $orderItemDir = app_path('Modules/OrderItem');
+        $this->files->ensureDirectoryExists($orderDir.'/Services');
+        $this->files->ensureDirectoryExists($orderItemDir.'/Services');
+
+        $this->files->put(
+            $orderDir.'/OrderServiceProvider.php',
+            "<?php\nnamespace App\\Modules\\Order;\nclass OrderServiceProvider {}\n"
+        );
+        $this->files->put(
+            $orderDir.'/Services/OrderService.php',
+            "<?php\nnamespace App\\Modules\\Order\\Services;\nclass OrderService {}\n"
+        );
+        $this->files->put(
+            $orderItemDir.'/OrderItemServiceProvider.php',
+            "<?php\nnamespace App\\Modules\\OrderItem;\nclass OrderItemServiceProvider {}\n"
+        );
+        $this->files->put(
+            $orderItemDir.'/Services/OrderItemService.php',
+            "<?php\nnamespace App\\Modules\\OrderItem\\Services;\nuse App\\Modules\\Order\\Services\\OrderService;\nclass OrderItemService {}\n"
+        );
+
+        try {
+            $this->artisan('modulate:rename', ['from' => 'Order', 'to' => 'Checkout'])
+                ->expectsConfirmation('This will rename module files and rewrite imports. Continue?', 'yes')
+                ->assertExitCode(0);
+
+            $orderItem = (string) file_get_contents($orderItemDir.'/Services/OrderItemService.php');
+            $this->assertStringContainsString('namespace App\\Modules\\OrderItem\\Services;', $orderItem);
+            $this->assertStringContainsString('use App\\Modules\\Checkout\\Services\\OrderService;', $orderItem);
+            $this->assertStringNotContainsString('CheckoutItem', $orderItem);
+        } finally {
+            $this->files->deleteDirectory($orderDir);
+            $this->files->deleteDirectory(app_path('Modules/Checkout'));
+            $this->files->deleteDirectory($orderItemDir);
+        }
+    }
+
+    public function test_list_displays_contracts_without_interface_suffix(): void
+    {
+        $courseContracts = app_path('Modules/Course/Contracts');
+        $this->files->ensureDirectoryExists($courseContracts);
+        $this->files->put(
+            $courseContracts.'/CourseReader.php',
+            "<?php\nnamespace App\\Modules\\Course\\Contracts;\ninterface CourseReader {}\n"
+        );
+
+        $this->artisan('modulate:list')
+            ->expectsOutputToContain('CourseReader')
+            ->assertExitCode(0);
+    }
+
     private function seedFixtures(): void
     {
         $this->files->ensureDirectoryExists(app_path('Modules/Course/Services'));

@@ -6,6 +6,16 @@ Modulate follows [Semantic Versioning](https://semver.org). Breaking API changes
 
 ---
 
+## v1.3.5 → v1.3.6
+
+- Composite GitHub Action `config-path` now defaults to `''` (empty) so zero-config repos work without publishing `config/modulate.php`. Pass `config-path: config/modulate.php` explicitly only if you want an override.
+- `modulate:make` web route stubs now use `/{{ ModuleNameKebab }}` instead of `/`, and `module-provider.stub` wraps routes in `Route::middleware('web')` / `Route::middleware('api')->prefix('api')`. Run `php artisan modulate:publish-stubs --force` to refresh published stubs.
+- `MODULATE_CONFIG` must point to a `.php` file outside `storage/`, `public/`, `vendor/`, and `node_modules/`.
+- `modulate:check` and `modulate:lint` now accept `--no-ast` to force regex scanning.
+- VS Code extension `v0.1.1` requires Workspace Trust before executing `modulate.command` and adds `modulate.timeoutMs` (default `30000`).
+
+---
+
 ## v1.3.4 → v1.3.5
 
 - Duplicate violations for the same statement and target (`direct_model_import` / `direct_service_import` paired with `cross_module_db_query` on the same file, line, and target) are collapsed, so reported counts drop and an existing baseline will report a lower suppressed count. Regenerating the baseline is optional and only removes entries that can no longer match.

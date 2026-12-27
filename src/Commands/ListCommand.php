@@ -6,8 +6,8 @@ namespace Modulate\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Application;
+use Modulate\Support\ModuleAnalyzer;
 use Modulate\Support\ModuleContext;
-use Symfony\Component\Finder\Finder;
 
 class ListCommand extends Command
 {
@@ -26,13 +26,14 @@ class ListCommand extends Command
         }
 
         $configuredProviders = (array) config('modulate.providers', []);
+        $analyzer = new ModuleAnalyzer($context);
         $rows = [];
 
         foreach ($context->discoverModules() as $moduleName) {
             $providerPath = $context->moduleProviderPath($moduleName);
             $providerClass = $context->moduleProviderClass($moduleName);
 
-            $contracts = $this->moduleContracts($context->modulePath($moduleName).'/'.$context->contractsFolder());
+            $contracts = $analyzer->moduleContracts($moduleName);
 
             $status = 'Present';
             if (! is_file($providerPath)) {
@@ -57,29 +58,5 @@ class ListCommand extends Command
         $this->table(['Module', 'Contracts', 'Status'], $rows);
 
         return self::SUCCESS;
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function moduleContracts(string $contractsPath): array
-    {
-        if (! is_dir($contractsPath)) {
-            return [];
-        }
-
-        $finder = (new Finder)
-            ->files()
-            ->name('*Interface.php')
-            ->in($contractsPath)
-            ->sortByName();
-
-        $contracts = [];
-
-        foreach ($finder as $contractFile) {
-            $contracts[] = $contractFile->getBasename('.php');
-        }
-
-        return $contracts;
     }
 }

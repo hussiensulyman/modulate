@@ -11,6 +11,7 @@ class LintCommand extends Command
     protected $signature = 'modulate:lint
         {--ci : Emit GitHub Actions annotations alongside table output}
         {--use-ast : Enable AST-based scanning when available}
+        {--no-ast : Disable AST-based scanning and force regex mode}
         {--json : Output machine-readable JSON for IDEs and tooling}
         {--format=table : Output format: table, json, sarif}
         {--generate-baseline : Save current violations to modulate-baseline.json}
@@ -24,6 +25,7 @@ class LintCommand extends Command
         $arguments = [
             '--ci' => (bool) $this->option('ci'),
             '--use-ast' => (bool) $this->option('use-ast'),
+            '--no-ast' => (bool) $this->option('no-ast'),
             '--json' => (bool) $this->option('json'),
             '--format' => (string) ($this->option('format') ?: 'table'),
             '--generate-baseline' => (bool) $this->option('generate-baseline'),

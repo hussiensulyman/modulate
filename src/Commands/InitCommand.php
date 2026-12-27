@@ -172,16 +172,7 @@ class InitCommand extends Command
             $authConfig = config_path('auth.php');
             if (is_file($authConfig)) {
                 $this->backupIfExists($authConfig);
-                $this->replaceInFile(
-                    $authConfig,
-                    "'model' => App\\Models\\User::class,",
-                    "'model' => {$authUserFqcn}::class,"
-                );
-                $this->replaceInFile(
-                    $authConfig,
-                    "'model' => env('AUTH_MODEL', Illuminate\\Foundation\\Auth\\User::class),",
-                    "'model' => {$authUserFqcn}::class,"
-                );
+                $this->updateAuthConfigModel($authConfig, $authUserFqcn);
             }
 
             return;
@@ -246,7 +237,6 @@ PHP;
     private function stepEmptyFolderMarkers(): void
     {
         $candidates = [
-            app_path('Http/Controllers'),
             app_path('Models'),
         ];
 
@@ -655,7 +645,7 @@ PHP;
         $this->files->delete($path);
     }
 
-    private function replaceInFile(string $path, string $search, string $replace): void
+    private function updateAuthConfigModel(string $path, string $authUserFqcn): void
     {
         if (! file_exists($path)) {
             return;
@@ -668,7 +658,22 @@ PHP;
         }
 
         $content = (string) $this->files->get($path);
-        $this->files->put($path, str_replace($search, $replace, $content));
+
+        // Laravel 11/12/13 default: 'model' => env('AUTH_MODEL', App\Models\User::class),
+        // Older defaults: 'model' => App\Models\User::class, or env('AUTH_MODEL', Illuminate\Foundation\Auth\User::class)
+        $updated = preg_replace(
+            '/([\'"]model[\'"]\s*=>\s*env\(\s*[\'"]AUTH_MODEL[\'"]\s*,\s*)\\\\?(?:App\\\\Models\\\\User|Illuminate\\\\Foundation\\\\Auth\\\\User)::class(\s*\))/i',
+            '$1'.$authUserFqcn.'::class$2',
+            $content
+        ) ?? $content;
+
+        $updated = preg_replace(
+            '/([\'"]model[\'"]\s*=>\s*)\\\\?(?:App\\\\Models\\\\User|Illuminate\\\\Foundation\\\\Auth\\\\User)::class/i',
+            '$1'.$authUserFqcn.'::class',
+            $updated
+        ) ?? $updated;
+
+        $this->files->put($path, $updated);
     }
 
     private function readStub(string $name): string

@@ -2,7 +2,7 @@
   "name": "vscode-modulate",
   "displayName": "Modulate",
   "description": "Inline Modulate architecture violations for Laravel modules.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "hussiensulyman",
   "license": "MIT",
   "homepage": "https://hussiensulyman.github.io/modulate/",
@@ -28,8 +28,14 @@
     "Linters",
     "Other"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Modulate executes PHP commands configured in your workspace."
+    }
+  },
   "activationEvents": [
-    "onStartupFinished",
+    "workspaceContains:artisan",
     "onCommand:modulate.runCheck"
   ],
   "main": "./dist/extension.js",
@@ -53,6 +59,12 @@
           "type": "boolean",
           "default": false,
           "description": "Append --use-ast when running Modulate checks for deep AST static analysis."
+        },
+        "modulate.timeoutMs": {
+          "type": "number",
+          "default": 30000,
+          "minimum": 1000,
+          "description": "Maximum execution time (ms) for modulate:check before cancelling the subprocess."
         }
       }
     }

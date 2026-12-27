@@ -4,5 +4,5 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/{{ ModuleNameLower }}', [\{{ ModuleNamespace }}\Controllers\Api\{{ ModuleName }}ApiController::class, 'index'])
+Route::get('/{{ ModuleNameKebab }}', [\{{ WebControllerClass }}::class, 'index'])
     ->name('{{ ModuleNameLower }}.index');
