@@ -54,9 +54,9 @@ This means a module can be tested in complete isolation by swapping out real ada
 Module A                    Module B
 ─────────────────           ──────────────────────────────
 Controllers/                Contracts/
-  CourseController            UserServiceInterface   ← Port
+  OrderController             UserServiceInterface   ← Port
 Services/                   Services/
-  CourseService               UserService           ← Adapter
+  OrderService                UserService           ← Adapter
     └─ depends on ──────────► UserServiceInterface
 ```
 
@@ -89,7 +89,7 @@ This is synchronous and direct. The calling module gets an answer immediately. U
 When something **happens** in Module A and other modules need to react, Module A fires a domain event. It does not know which modules are listening.
 
 ```
-Auth ──► SubscriptionActivated ──► [Course, Notification, Analytics, ...]
+Auth ──► SubscriptionActivated ──► [Order, Notification, Analytics, ...]
 ```
 
 This is the more powerful pattern. Adding a new reaction to an event (a new listener in a new module) requires zero changes to the module that fired it. This is what makes the architecture extensible.
@@ -107,22 +107,22 @@ When a module returns data through a contract, it should return a DTO (Data Tran
 Modulate generates DTOs as `readonly` classes (PHP 8.2+), which enforces immutability:
 
 ```php
-readonly class CourseDTO
+readonly class OrderDTO
 {
     public function __construct(
         public int $id,
-        public string $title,
+        public string $number,
         public string $status,
-        public \DateTimeImmutable $publishedAt,
+        public \DateTimeImmutable $placedAt,
     ) {}
 
-    public static function fromModel(Course $course): self
+    public static function fromModel(Order $order): self
     {
         return new self(
-            id: $course->id,
-            title: $course->title,
-            status: $course->status,
-            publishedAt: $course->published_at,
+            id: $order->id,
+            number: $order->number,
+            status: $order->status,
+            placedAt: $order->placed_at,
         );
     }
 }
@@ -136,7 +136,7 @@ Once created, a DTO cannot be mutated. The receiving module gets a snapshot of t
 
 Standard Laravel keeps all migrations in `database/migrations/`. This works fine until you try to extract a module into a separate service — at that point you need to figure out which migrations belong to which module.
 
-Modulate defaults to placing migrations inside the module folder (`Modules/Course/Migrations/`). The module's `ServiceProvider` loads them via `$this->loadMigrationsFrom()`. `php artisan migrate` still works exactly the same way.
+Modulate defaults to placing migrations inside the module folder (`Modules/Order/Migrations/`). The module's `ServiceProvider` loads them via `$this->loadMigrationsFrom()`. `php artisan migrate` still works exactly the same way.
 
 Projects that prefer centralized migrations can configure this per module — both approaches are supported.
 
@@ -164,10 +164,10 @@ Architecture rules only work if they are enforced. Modulate ships with `modulate
 
 - **Direct model imports** across module boundaries
 - **Direct service imports** not going through a contract
-- **Cross-module DB queries** hitting another module's tables (`DB::table()`, `DB::connection()->table()`, `Schema::table()`, fluent `->join()`, SQL table aliases like `courses as c`, implicit Eloquent model tables, and raw SQL heuristic warnings)
+- **Cross-module DB queries** hitting another module's tables (`DB::table()`, `DB::connection()->table()`, `Schema::table()`, fluent `->join()`, SQL table aliases like `orders as o`, implicit Eloquent model tables, and raw SQL heuristic warnings)
 - **Missing contract bindings** in a module's ServiceProvider (AST-verified, ignoring comments and bare `use` imports)
 - **Facade & helper bypasses** — calling `Auth::user()` or `auth()` from a non-Auth module
-- **Cross-module config access** — reading `config('course.*')`, `Config::get()`, or `config([...])` from inside Billing
+- **Cross-module config access** — reading `config('order.*')`, `Config::get()`, or `config([...])` from inside Billing
 - **Circular dependencies & policy rules** — contract cycles and declarative `allowed_dependencies` allowlists
 - **Incremental baselines** — freeze legacy debt in `modulate-baseline.json` (`--generate-baseline`), prune fixed entries (`--prune-baseline`), or fail CI on stale debt (`--fail-on-stale-baseline`)
 

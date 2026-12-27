@@ -32,7 +32,7 @@ app/
 └── Modules/
     ├── Shared/          ← base classes, DTOs, exceptions, enums
     ├── Auth/            ← owns User model, authentication
-    ├── Course/
+    ├── Order/
     ├── Billing/
     └── Notification/
 ```
@@ -94,15 +94,15 @@ Modulate also works out of the box with a custom root namespace and a custom mod
 ### Create a module
 
 ```bash
-php artisan modulate:make Course
+php artisan modulate:make Order
 ```
 
 Generated structure:
 
 ```
-app/Modules/Course/
+app/Modules/Order/
 ├── Contracts/
-│   └── CourseServiceInterface.php
+│   └── OrderServiceInterface.php
 ├── Controllers/
 │   ├── Web/
 │   └── Api/
@@ -111,7 +111,7 @@ app/Modules/Course/
 ├── Requests/
 ├── Resources/
 ├── Services/
-│   └── CourseService.php
+│   └── OrderService.php
 ├── Events/
 ├── Listeners/
 ├── Routes/
@@ -121,7 +121,7 @@ app/Modules/Course/
 │   ├── Unit/
 │   ├── Feature/
 │   └── E2E/
-└── CourseServiceProvider.php
+└── OrderServiceProvider.php
 ```
 
 Plus a root-level `tests/E2E/` folder for cross-module journey tests (generated once on first `modulate:make`).
@@ -133,35 +133,35 @@ Plus a root-level `tests/E2E/` folder for cross-module journey tests (generated 
 ### Preset flags
 
 ```bash
-php artisan modulate:make Course --minimal    # bare bones, single routes.php, no Events/Listeners/Resources
-php artisan modulate:make Course --api-only   # no web routes or Web/ controllers
+php artisan modulate:make Order --minimal    # bare bones, single routes.php, no Events/Listeners/Resources
+php artisan modulate:make Order --api-only   # no web routes or Web/ controllers
 ```
 
 ### Granular control
 
 ```bash
 # Add optional folders
-php artisan modulate:make Course --add=repositories,actions,dtos,enums,policies
+php artisan modulate:make Order --add=repositories,actions,dtos,enums,policies
 
 # Remove specific defaults
-php artisan modulate:make Course --skip=events,listeners,e2e
+php artisan modulate:make Order --skip=events,listeners,e2e
 
 # Add Dusk E2E stubs alongside default HTTP E2E stubs
-php artisan modulate:make Course --add=dusk
+php artisan modulate:make Order --add=dusk
 
 # Combine freely
-php artisan modulate:make Course --api-only --add=actions,dtos --skip=resources
+php artisan modulate:make Order --api-only --add=actions,dtos --skip=resources
 ```
 
 ### `--add` available values
 
 | Value          | Generates                                                         |
 | -------------- | ----------------------------------------------------------------- |
-| `repositories` | `Repositories/` + `CourseRepositoryInterface.php` in `Contracts/` |
+| `repositories` | `Repositories/` + `OrderRepositoryInterface.php` in `Contracts/`  |
 | `actions`      | `Actions/` — single-responsibility action classes                 |
 | `dtos`         | `DTOs/` — immutable `readonly` DTO classes                        |
 | `enums`        | `Enums/`                                                          |
-| `policies`     | `Policies/` + `CoursePolicy.php`                                  |
+| `policies`     | `Policies/` + `OrderPolicy.php`                                   |
 | `dusk`         | Dusk browser test stubs alongside HTTP E2E tests                  |
 
 ### `--skip` available values
@@ -276,10 +276,10 @@ Use `php artisan modulate:doctor` to scan installed packages against known compa
 
 ```php
 // Avoid: direct cross-module model access
-$course = \App\Modules\Course\Models\Course::find($id);
+$order = \App\Modules\Order\Models\Order::find($id);
 
 // Good: depend on a published contract
-$course = app(CourseRepositoryInterface::class)->find($id);
+$order = app(OrderRepositoryInterface::class)->find($id);
 ```
 
 ### 2. Queries use contracts. Side effects use events.

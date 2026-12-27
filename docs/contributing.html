@@ -35,17 +35,24 @@
         <a href="architecture.html">Architecture</a>
         <a href="commands.html">Commands</a>
         <a href="guides.html">Guides</a>
-        <a href="audit.html">Audit</a>
         <a href="releases.html">Releases</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="audit.html">Audit</a>
         <a href="contributing.html" aria-current="page">Contributing</a>
         <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
       </nav>
 
       <div class="header-actions">
-        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
-          <span class="theme-label">Dark</span>
+        <button id="theme-toggle" type="button" class="icon-btn is-icon-only" aria-pressed="false" aria-label="Switch to dark theme" title="Switch to dark theme">
+          <svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
         </button>
-        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <a class="icon-btn is-icon-only desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer" aria-label="GitHub repository" title="GitHub repository">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.12 3.04.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+          </svg>
+        </a>
         <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
       </div>
     </div>
@@ -54,13 +61,12 @@
   <main id="main">
     <section class="page-banner band-petrol">
       <div class="container page-banner-inner hero-stagger">
-        <div class="hero-spec-line">Open Source · PHP 8.2+ (tested to 8.6) · Laravel 10, 11, 12, 13 · PSR-12 · MIT</div>
+        <div class="hero-spec-line">Open Source · PHP 8.2+ (tested to 8.6) · Laravel 10–13 · PSR-12 · MIT</div>
         <h1>Contributing to Modulate</h1>
         <p>Everything needed to set up the package locally, add Artisan commands or stub templates, run the Pest and VS Code extension test suites, and open a clean pull request.</p>
       </div>
     </section>
 
-    <!-- Section 1: Local Setup & Dual Test Suites -->
     <nav class="subnav-strip" aria-label="On this page">
       <div class="container subnav-inner">
         <a href="#setup">Local Setup</a>
@@ -80,14 +86,14 @@
 
         <div class="ledger-split" data-reveal>
           <div>
-            <h3 style="margin-bottom:0.5rem;">1. Clone, install, and run suites</h3>
-            <p style="color:var(--ink-muted); margin-bottom:1rem;">The PHP package runs Pest via Orchestra Testbench (130 tests / 778 assertions), PHPStan Level 6, and Laravel Pint. The VS Code extension compiles with TypeScript and runs Node's built-in test runner (8 tests).</p>
+            <h3 class="mb-xs">1. Clone, install, and run suites</h3>
+            <p class="muted-text mb-md">The PHP package runs Pest via Orchestra Testbench (130 tests / 778 assertions), PHPStan Level 6, and Laravel Pint. The VS Code extension compiles with TypeScript and runs Node's built-in test runner (8 tests).</p>
             <div class="code-window">
               <div class="code-bar">
                 <span>Local Development Shell</span>
                 <button type="button" class="copy-btn" data-copy-target="#contrib-setup-cmd">Copy</button>
               </div>
-              <pre><code id="contrib-setup-cmd">git clone https://github.com/hussiensulyman/modulate.git
+              <pre><code id="contrib-setup-cmd" data-lang="bash">git clone https://github.com/hussiensulyman/modulate.git
 cd modulate
 composer install
 
@@ -104,8 +110,8 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
           </div>
 
           <div>
-            <h3 style="margin-bottom:0.5rem;">2. Test inside a real Laravel app</h3>
-            <p style="color:var(--ink-muted); margin-bottom:1rem;">Link your local checkout into any Laravel 10, 11, 12, or 13 project using a Composer path repository so changes take effect immediately.</p>
+            <h3 class="mb-xs">2. Test inside a real Laravel app</h3>
+            <p class="muted-text mb-md">Link your local checkout into any Laravel 10, 11, 12, or 13 project using a Composer path repository so changes take effect immediately.</p>
             <div class="code-window">
               <div class="code-bar">
                 <span>composer.json (host Laravel app)</span>
@@ -128,7 +134,6 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
       </div>
     </section>
 
-    <!-- Section 2: Package Architecture & Extension Points -->
     <section id="structure" class="section section-subtle">
       <div class="container">
         <div class="section-head">
@@ -138,13 +143,13 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
           </div>
         </div>
 
-        <div class="workbench" style="margin-bottom:2.25rem;" data-reveal>
+        <div class="workbench mb-lg" data-reveal>
           <div class="workbench-bar">
             <span class="workbench-label">Repository map &amp; boot lifecycle</span>
-            <span style="font-family:var(--font-mono); font-size:0.74rem; color:var(--ink-subtle);">Single source of truth: stubs/modulate/</span>
+            <span class="mono-caption">Single source of truth: stubs/modulate/</span>
           </div>
           <div class="diagram-stage">
-            <svg class="diagram-svg" viewBox="0 0 980 265" role="img" aria-label="Modulate package architecture showing ModulateServiceProvider discovering commands, support analyzers, stubs, and VS Code extension">
+            <svg class="diagram-svg" viewBox="0 0 1000 280" role="img" aria-label="Modulate package architecture showing ModulateServiceProvider discovering commands, support analyzers, stubs, and VS Code extension">
               <defs>
                 <marker id="contrib-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--cobalt)"/>
@@ -154,43 +159,43 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
                 </marker>
               </defs>
 
-              <rect x="24" y="76" width="232" height="108" rx="6" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.6"/>
-              <text x="40" y="104" font-family="var(--font-mono)" font-size="10" font-weight="700" fill="var(--cobalt)">ENTRY POINT</text>
-              <text x="40" y="126" font-family="var(--font-display)" font-size="14.5" font-weight="700" fill="var(--ink)">ModulateServiceProvider</text>
-              <text x="40" y="148" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">src/ModulateServiceProvider.php</text>
-              <text x="40" y="168" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-subtle)">Static COMMANDS registry &amp; cache</text>
+              <rect x="20" y="78" width="248" height="122" rx="6" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.6"/>
+              <text x="36" y="106" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--cobalt)">ENTRY POINT</text>
+              <text x="36" y="130" font-family="var(--font-display)" font-size="15.5" font-weight="700" fill="var(--ink)">ModulateServiceProvider</text>
+              <text x="36" y="154" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">src/ModulateServiceProvider.php</text>
+              <text x="36" y="177" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-subtle)">COMMANDS registry &amp; cache</text>
 
-              <path d="M 256 104 L 348 56" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#contrib-arr)"/>
-              <path d="M 256 130 L 348 130" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#contrib-arr)"/>
-              <path d="M 256 156 L 348 206" stroke="var(--emerald)" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#contrib-arr-e)"/>
+              <path d="M 268 112 L 350 58" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#contrib-arr)"/>
+              <path d="M 268 139 L 350 139" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#contrib-arr)"/>
+              <path d="M 268 166 L 350 220" stroke="var(--emerald)" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#contrib-arr-e)"/>
 
-              <rect x="350" y="20" width="290" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
-              <text x="366" y="45" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">src/Commands/ (29 commands)</text>
-              <text x="366" y="65" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Registered in COMMANDS + Concerns/</text>
+              <rect x="352" y="20" width="302" height="72" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="368" y="48" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--ink)">src/Commands/ (29 commands)</text>
+              <text x="368" y="71" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">Registered in COMMANDS + Concerns/</text>
 
-              <rect x="350" y="98" width="290" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
-              <text x="366" y="123" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">src/Support/ (13 analyzers)</text>
-              <text x="366" y="143" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Pipeline, Scanners, Graph, Manifest</text>
+              <rect x="352" y="104" width="302" height="72" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="368" y="132" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--ink)">src/Support/ (13 analyzers)</text>
+              <text x="368" y="155" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">Pipeline, Scanners, Graph, Manifest</text>
 
-              <rect x="350" y="176" width="290" height="68" rx="6" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
-              <text x="366" y="201" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--emerald)">stubs/modulate/ + config/</text>
-              <text x="366" y="221" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Published via modulate-stubs tag</text>
+              <rect x="352" y="188" width="302" height="72" rx="6" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
+              <text x="368" y="216" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--emerald)">stubs/modulate/ + config/</text>
+              <text x="368" y="239" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">Published via modulate-stubs tag</text>
 
-              <path d="M 640 54 L 700 54" stroke="var(--cobalt)" stroke-width="1.5" marker-end="url(#contrib-arr)"/>
-              <path d="M 640 132 L 700 132" stroke="var(--cobalt)" stroke-width="1.5" marker-end="url(#contrib-arr)"/>
-              <path d="M 640 210 L 700 210" stroke="var(--emerald)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#contrib-arr-e)"/>
+              <path d="M 654 56 L 708 56" stroke="var(--cobalt)" stroke-width="1.5" marker-end="url(#contrib-arr)"/>
+              <path d="M 654 140 L 708 140" stroke="var(--cobalt)" stroke-width="1.5" marker-end="url(#contrib-arr)"/>
+              <path d="M 654 224 L 708 224" stroke="var(--emerald)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#contrib-arr-e)"/>
 
-              <rect x="702" y="20" width="254" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
-              <text x="718" y="45" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">tests/Feature/ &amp; tests/Unit/</text>
-              <text x="718" y="65" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Pest suite across Laravel 10–13</text>
+              <rect x="710" y="20" width="270" height="72" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="726" y="48" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--ink)">tests/Feature &amp; Unit</text>
+              <text x="726" y="71" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">Pest suite across Laravel 10–13</text>
 
-              <rect x="702" y="98" width="254" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
-              <text x="718" y="123" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">extensions/vscode-modulate/</text>
-              <text x="718" y="143" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Consumes modulate:check --json</text>
+              <rect x="710" y="104" width="270" height="72" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="726" y="132" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--ink)">extensions/vscode-modulate/</text>
+              <text x="726" y="155" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">Consumes modulate:check --json</text>
 
-              <rect x="702" y="176" width="254" height="68" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
-              <text x="718" y="201" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--ink)">.github/actions/modulate-lint/</text>
-              <text x="718" y="221" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Reusable CI composite action</text>
+              <rect x="710" y="188" width="270" height="72" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+              <text x="726" y="216" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--ink)">.github/actions/modulate-lint/</text>
+              <text x="726" y="239" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">Reusable CI composite action</text>
             </svg>
           </div>
         </div>
@@ -224,7 +229,7 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
           </div>
 
           <div>
-            <h3 style="margin-bottom:0.75rem;">Stub placeholder reference</h3>
+            <h3 class="mb-sm">Stub placeholder reference</h3>
             <div class="data-table-wrap">
               <table class="data-table">
                 <thead>
@@ -235,31 +240,31 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
                 </thead>
                 <tbody>
                   <tr>
-                    <td style="white-space:nowrap;"><code>{{ ModuleName }}</code></td>
-                    <td>StudlyCase module name (e.g. <code>Course</code>)</td>
+                    <td class="nowrap"><code>{{ ModuleName }}</code></td>
+                    <td>StudlyCase module name (e.g. <code>Order</code>)</td>
                   </tr>
                   <tr>
-                    <td style="white-space:nowrap;"><code>{{ ModuleNameLower }}</code></td>
-                    <td>Lowercase slug (e.g. <code>course</code>)</td>
+                    <td class="nowrap"><code>{{ ModuleNameLower }}</code></td>
+                    <td>Lowercase slug (e.g. <code>order</code>)</td>
                   </tr>
                   <tr>
-                    <td style="white-space:nowrap;"><code>{{ ModuleNamespace }}</code></td>
-                    <td>Full module namespace (e.g. <code>App\Modules\Course</code>)</td>
+                    <td class="nowrap"><code>{{ ModuleNamespace }}</code></td>
+                    <td>Full module namespace (e.g. <code>App\Modules\Order</code>)</td>
                   </tr>
                   <tr>
-                    <td style="white-space:nowrap;"><code>{{ ContractsFolder }}</code></td>
+                    <td class="nowrap"><code>{{ ContractsFolder }}</code></td>
                     <td>Configured contracts directory (default <code>Contracts</code>)</td>
                   </tr>
                   <tr>
-                    <td style="white-space:nowrap;"><code>{{ ControllerNamespace }}</code></td>
+                    <td class="nowrap"><code>{{ ControllerNamespace }}</code></td>
                     <td><code>Controllers</code> or <code>Http\Controllers</code></td>
                   </tr>
                   <tr>
-                    <td style="white-space:nowrap;"><code>{{ ClassName }}</code></td>
+                    <td class="nowrap"><code>{{ ClassName }}</code></td>
                     <td>Generated PHP class or interface name</td>
                   </tr>
                   <tr>
-                    <td style="white-space:nowrap;"><code>{{ Timestamp }}</code></td>
+                    <td class="nowrap"><code>{{ Timestamp }}</code></td>
                     <td>Migration timestamp prefix</td>
                   </tr>
                 </tbody>
@@ -270,7 +275,6 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
       </div>
     </section>
 
-    <!-- Section 3: Commit Style & Interactive PR Pre-Flight Checklist -->
     <section id="pr-checklist" class="section">
       <div class="container">
         <div class="section-head">
@@ -281,7 +285,7 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
         </div>
 
         <div class="ledger-split" data-reveal>
-          <div style="display:flex; flex-direction:column; gap:1.25rem;">
+          <div class="stack-md">
             <div class="code-window">
               <div class="code-bar">
                 <span>Commit Message Convention</span>
@@ -308,7 +312,7 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
           <div class="pr-checklist-box" aria-label="Interactive Pull Request Checklist">
             <div class="pr-checklist-head">
               <strong>Interactive PR pre-flight checklist</strong>
-              <span id="pr-check-progress" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-subtle);">0 / 6 ready</span>
+              <span id="pr-check-progress" class="mono-caption">0 / 6 ready</span>
             </div>
             <div class="pr-progress-track" aria-hidden="true">
               <div id="pr-progress-fill" class="pr-progress-fill"></div>
@@ -378,7 +382,7 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.1</strong>
+        <strong class="footer-brand">Modulate v1.4.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">
@@ -386,8 +390,8 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
         <a href="architecture.html">Architecture</a>
         <a href="commands.html">Commands</a>
         <a href="guides.html">Guides</a>
-        <a href="audit.html">Audit Report</a>
         <a href="releases.html">Releases</a>
+        <a href="audit.html">Audit Report</a>
         <a href="contributing.html">Contributing</a>
         <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
       </div>

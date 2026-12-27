@@ -35,17 +35,24 @@
         <a href="architecture.html">Architecture</a>
         <a href="commands.html" aria-current="page">Commands</a>
         <a href="guides.html">Guides</a>
-        <a href="audit.html">Audit</a>
         <a href="releases.html">Releases</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="audit.html">Audit</a>
         <a href="contributing.html">Contributing</a>
         <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
       </nav>
 
       <div class="header-actions">
-        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
-          <span class="theme-label">Dark</span>
+        <button id="theme-toggle" type="button" class="icon-btn is-icon-only" aria-pressed="false" aria-label="Switch to dark theme" title="Switch to dark theme">
+          <svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
         </button>
-        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <a class="icon-btn is-icon-only desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer" aria-label="GitHub repository" title="GitHub repository">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.12 3.04.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+          </svg>
+        </a>
         <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
       </div>
     </div>
@@ -56,7 +63,7 @@
       <div class="container page-banner-inner hero-stagger">
         <div class="hero-spec-line">Artisan CLI · Verified Against src/Commands/</div>
         <h1>All 29 Artisan commands</h1>
-        <p>Search by command name, flag, or workflow stage and click any command to inspect options and terminal previews.</p>
+        <p>Search by command name, flag, or workflow stage, quick-copy any command, or expand to inspect options and terminal previews.</p>
       </div>
     </section>
 
@@ -72,7 +79,7 @@
         <div class="filter-bar">
           <div class="search-wrap">
             <label for="cmd-search" class="sr-only">Filter commands</label>
-            <input id="cmd-search" class="text-input" type="search" placeholder="Search commands, flags (--use-ast, --no-ast, --prune-baseline, --format=sarif)...">
+            <input id="cmd-search" class="text-input" type="search" placeholder="Search commands or flags (--use-ast, --no-ast, --prune-baseline, --format=sarif)...">
           </div>
 
           <div class="segmented" role="group" aria-label="Filter by category">
@@ -86,13 +93,13 @@
         </div>
 
         <div class="toolbar-actions">
-          <p id="cmd-count" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-subtle);">Showing 29 of 29 commands</p>
+          <p id="cmd-count" class="mono-caption">Showing 29 of 29 commands</p>
           <button type="button" id="cmd-toggle-all" class="ghost-btn">Expand all</button>
         </div>
 
         <div id="commands-list" class="cmd-list" aria-live="polite"></div>
 
-        <div class="callout" style="margin-top:1.75rem;">
+        <div class="callout callout-spaced">
           <strong>Re-publishing stubs after upgrading</strong>
           <span>Run <code>php artisan modulate:publish-stubs --force</code> (wraps <code>vendor:publish --tag=modulate-stubs</code>; also available: <code>modulate-config</code> and <code>modulate-install</code>).</span>
         </div>
@@ -104,7 +111,11 @@
         <div class="section-head">
           <div>
             <h2>Configuration reference (<code>config/modulate.php</code>)</h2>
-            <p>Every key shipped in <code>config/modulate.php</code>, its default value, and runtime status.</p>
+            <p>Every key shipped in <code>config/modulate.php</code>, its default value, and runtime behavior.</p>
+          </div>
+          <div class="search-wrap">
+            <label for="config-search" class="sr-only">Filter configuration keys</label>
+            <input id="config-search" class="text-input" type="search" placeholder="Filter config keys (cache_path, table_ownership, testing)...">
           </div>
         </div>
 
@@ -117,7 +128,7 @@
                 <th>Runtime Behavior</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="config-tbody">
               <tr>
                 <td><code>path</code></td>
                 <td><code>'Modules'</code></td>
@@ -211,11 +222,51 @@
               <tr>
                 <td><code>table_ownership</code></td>
                 <td><code>[]</code></td>
-                <td>Optional explicit DB table ownership map (e.g. <code>['payments' =&gt; 'Payment']</code>) overriding model <code>$table</code> and naming convention checks in <code>TableOwnershipResolver</code>.</td>
+                <td>Optional explicit DB table ownership map (e.g. <code>['orders' =&gt; 'Order']</code>) overriding model <code>$table</code> and naming convention checks in <code>TableOwnershipResolver</code>.</td>
               </tr>
             </tbody>
           </table>
         </div>
+
+        <details class="config-disclosure">
+          <summary>View full example config/modulate.php</summary>
+          <div class="code-window">
+            <div class="code-bar">
+              <span>config/modulate.php</span>
+              <button type="button" class="copy-btn" data-copy-target="#full-config-php">Copy</button>
+            </div>
+            <pre><code id="full-config-php" data-lang="php">&lt;?php
+
+return [
+    'path' =&gt; 'Modules',
+    'namespace' =&gt; 'App\\Modules',
+    'discovery' =&gt; 'auto',
+    'cache_path' =&gt; null,
+    'providers' =&gt; [],
+    'contracts_folder' =&gt; 'Contracts',
+    'controllers_structure' =&gt; 'split',
+    'testing' =&gt; 'pest',
+    'e2e' =&gt; true,
+    'check_violations' =&gt; true,
+    'exclude_paths' =&gt; ['Tests', 'Migrations', 'Resources'],
+    'use_ast' =&gt; true,
+    'check_on_optimize' =&gt; false,
+    'allowed_dependencies' =&gt; [
+        // 'Shared' =&gt; [],
+        // 'Auth' =&gt; ['Shared'],
+        // 'Order' =&gt; ['Shared', 'Auth'],
+    ],
+    'table_ownership' =&gt; [
+        // 'orders' =&gt; 'Order',
+        // 'payments' =&gt; 'Payment',
+    ],
+    'infrastructure_modules' =&gt; ['Shared'],
+    'module_migrations' =&gt; true,
+    'module_routes' =&gt; true,
+    'module_tests' =&gt; true,
+];</code></pre>
+          </div>
+        </details>
       </div>
     </section>
   </main>
@@ -223,7 +274,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.1</strong>
+        <strong class="footer-brand">Modulate v1.4.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">
@@ -231,8 +282,8 @@
         <a href="architecture.html">Architecture</a>
         <a href="commands.html">Commands</a>
         <a href="guides.html">Guides</a>
-        <a href="audit.html">Audit Report</a>
         <a href="releases.html">Releases</a>
+        <a href="audit.html">Audit Report</a>
         <a href="contributing.html">Contributing</a>
         <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
       </div>
@@ -240,6 +291,7 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/data-commands.js"></script>
   <script src="assets/js/diagrams.js"></script>
 </body>
 </html>

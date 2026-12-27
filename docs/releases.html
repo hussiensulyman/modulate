@@ -35,17 +35,24 @@
         <a href="architecture.html">Architecture</a>
         <a href="commands.html">Commands</a>
         <a href="guides.html">Guides</a>
-        <a href="audit.html">Audit</a>
         <a href="releases.html" aria-current="page">Releases</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="audit.html">Audit</a>
         <a href="contributing.html">Contributing</a>
         <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
       </nav>
 
       <div class="header-actions">
-        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
-          <span class="theme-label">Dark</span>
+        <button id="theme-toggle" type="button" class="icon-btn is-icon-only" aria-pressed="false" aria-label="Switch to dark theme" title="Switch to dark theme">
+          <svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
         </button>
-        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <a class="icon-btn is-icon-only desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer" aria-label="GitHub repository" title="GitHub repository">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.12 3.04.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+          </svg>
+        </a>
         <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
       </div>
     </div>
@@ -56,11 +63,10 @@
       <div class="container page-banner-inner hero-stagger">
         <div class="hero-spec-line">Semantic Versioning · API Freeze v1.x · Keep a Changelog</div>
         <h1>Releases &amp; upgrading</h1>
-        <p>Track every shipped feature, bug fix, and CI improvement from v0.1.0 through v1.4.1 (Laravel 13 &amp; PHP 8.5/8.6 support, compiled provider cache, single-pass streaming AST pipeline, hardened CI/security, and green Windows/actionlint workflows), along with clear upgrade steps.</p>
+        <p>Track every shipped feature, security fix, and CI improvement from v0.1.0 through v1.4.1 (Laravel 13 &amp; PHP 8.5/8.6, compiled provider cache, single-pass AST pipeline, and 16/16 green CI), along with clear upgrade steps.</p>
       </div>
     </section>
 
-    <!-- Section 1: Upgrading Guide & SemVer Policy -->
     <nav class="subnav-strip" aria-label="On this page">
       <div class="container subnav-inner">
         <a href="#upgrading">Upgrade Guide</a>
@@ -85,9 +91,9 @@
 
         <div class="step-panel" data-reveal>
           <div>
-            <span id="upgrade-badge" class="tag tag-emerald" style="margin-bottom:0.75rem;">Zero breaking changes</span>
+            <span id="upgrade-badge" class="tag tag-emerald mb-sm">Zero breaking changes</span>
             <h3 id="upgrade-title">Upgrading from v1.3.x to v1.4.x</h3>
-            <p id="upgrade-desc" style="color:var(--ink-muted); margin-top:0.45rem;"></p>
+            <p id="upgrade-desc" class="muted-text mt-xs"></p>
             <ul id="upgrade-bullets" class="checklist"></ul>
           </div>
 
@@ -96,38 +102,45 @@
               <span id="upgrade-filename">Upgrade Commands</span>
               <button type="button" class="copy-btn" data-copy-target="#upgrade-code">Copy</button>
             </div>
-            <pre><code id="upgrade-code"></code></pre>
+            <pre><code id="upgrade-code" data-lang="bash"></code></pre>
           </div>
         </div>
 
-        <div class="compare-spread" style="margin-top:2.25rem;" data-reveal>
+        <div class="compare-spread mt-lg" data-reveal>
           <div class="compare-col">
             <span class="compare-kicker">Patch (1.0.x)</span>
             <h3>Bug fixes only</h3>
-            <p style="color:var(--ink-muted); font-size:0.93rem;">Safe drop-in updates for scanner false positives, stub fixes, and compatibility metadata. Zero config or signature changes.</p>
+            <p class="muted-text text-sm">Safe drop-in updates for scanner false positives, stub fixes, and compatibility metadata. Zero config or signature changes.</p>
           </div>
           <div class="compare-col is-highlight">
             <span class="compare-kicker">Minor (1.x.0)</span>
             <h3>Backward-compatible features</h3>
-            <p style="color:var(--ink-muted); font-size:0.93rem;">New commands (such as <code>modulate:publish-stubs</code>), optional CLI flags (<code>--json</code>), and enhanced HTML graphs without breaking existing apps.</p>
+            <p class="muted-text text-sm">New commands (such as <code>modulate:cache</code> and <code>modulate:publish-stubs</code>), optional CLI flags, and enhanced HTML graphs without breaking existing apps.</p>
           </div>
           <div class="compare-col">
             <span class="compare-kicker">Major (2.0.0)</span>
             <h3>Documented breaking changes</h3>
-            <p style="color:var(--ink-muted); font-size:0.93rem;">Breaking changes only occur on major releases and always ship with a dedicated migration guide in <code>docs/UPGRADING.md</code>.</p>
+            <p class="muted-text text-sm">Breaking changes only occur on major releases and always ship with a dedicated migration guide in <code>docs/UPGRADING.md</code>.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Section 2: Interactive Filterable Changelog -->
     <section id="changelog" class="section section-subtle">
       <div class="container">
         <div class="section-head">
           <div>
             <h2>Release changelog</h2>
-            <p>Filter entries across all releases by type (features, fixes, docs, or CI).</p>
+            <p>Search or filter entries across all releases by type.</p>
           </div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="search-wrap">
+            <label for="changelog-search" class="sr-only">Search changelog</label>
+            <input id="changelog-search" class="text-input" type="search" placeholder="Search releases (v1.4.0, actionlint, Windows, SARIF, cache)...">
+          </div>
+
           <div class="segmented" role="group" aria-label="Filter changelog type">
             <button type="button" data-changelog-filter="all" aria-pressed="true">All Changes</button>
             <button type="button" data-changelog-filter="feat" aria-pressed="false">Features &amp; Perf</button>
@@ -138,7 +151,7 @@
 
         <div id="release-list" class="release-ledger" aria-live="polite"></div>
 
-        <div class="callout" style="margin-top:2rem;">
+        <div class="callout callout-spaced">
           <strong>Source files in repository</strong>
           <span>Mirrors <code>docs/CHANGELOG.md</code> and <code>docs/UPGRADING.md</code>. <a href="https://github.com/hussiensulyman/modulate/blob/main/docs/CHANGELOG.md" target="_blank" rel="noreferrer">View raw CHANGELOG.md on GitHub →</a></span>
         </div>
@@ -149,7 +162,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.1</strong>
+        <strong class="footer-brand">Modulate v1.4.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">
@@ -157,8 +170,8 @@
         <a href="architecture.html">Architecture</a>
         <a href="commands.html">Commands</a>
         <a href="guides.html">Guides</a>
-        <a href="audit.html">Audit Report</a>
         <a href="releases.html">Releases</a>
+        <a href="audit.html">Audit Report</a>
         <a href="contributing.html">Contributing</a>
         <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
       </div>
@@ -166,6 +179,7 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/data-releases.js"></script>
   <script src="assets/js/diagrams.js"></script>
 </body>
 </html>

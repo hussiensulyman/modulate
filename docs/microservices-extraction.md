@@ -32,11 +32,11 @@ Before extracting a module, verify it follows Modulate's rules:
 Run `modulate:extract` (or `grep`) to inspect contracts, consumers, events, and cross-module imports before extracting:
 
 ```bash
-php artisan modulate:extract Course
+php artisan modulate:extract Order
 
-# Or check directly if any other module imports Course models
-grep -r "App\\Modules\\Course\\Models" app/Modules/ --include="*.php" \
-  | grep -v "app/Modules/Course/"
+# Or check directly if any other module imports Order models
+grep -r "App\\Modules\\Order\\Models" app/Modules/ --include="*.php" \
+  | grep -v "app/Modules/Order/"
 ```
 
 Since `v1.4.0`, `php artisan modulate:extract {Module}` inspects AST-parsed contract method signatures, **inbound contract consumers**, **module-owned dispatched events** (including `::dispatch()` / `Event::dispatch()`), **inbound event subscribers** (`handle()`, `__invoke()`, union-typed params, `Event::listen()`), dynamic migration paths, expanded foreign key macros (`constrained()`, `foreignUuid`, `foreignUlid`, `foreignIdFor`), and recursive test counts.
@@ -47,15 +47,15 @@ If you find any, fix them before extracting. See the [Migration Guide](migration
 
 ## The Extraction Process
 
-We will use a `Course` module as the example throughout.
+We will use an `Order` module as the example throughout.
 
 ### Step 1: Create the new service
 
 Create a new Laravel application for the service:
 
 ```bash
-composer create-project laravel/laravel course-service
-cd course-service
+composer create-project laravel/laravel order-service
+cd order-service
 ```
 
 ### Step 2: Move the module code
@@ -63,13 +63,13 @@ cd course-service
 Copy the module folder into the new service:
 
 ```bash
-cp -r ../your-monolith/app/Modules/Course course-service/app/
+cp -r ../your-monolith/app/Modules/Order order-service/app/
 ```
 
 In the new service, this becomes the application itself rather than a module:
 
 ```
-course-service/app/
+order-service/app/
 ├── Contracts/
 ├── Controllers/
 ├── Models/
@@ -81,71 +81,71 @@ course-service/app/
 └── Tests/ → move to tests/
 ```
 
-Adjust namespaces from `App\Modules\Course\` to `App\` (or keep as-is if you prefer).
+Adjust namespaces from `App\Modules\Order\` to `App\` (or keep as-is if you prefer).
 
 ### Step 3: Expose an HTTP API
 
 The module's `Contracts/` interfaces defined what the service exposes. Now make those available over HTTP.
 
-For each method in `CourseServiceInterface`:
+For each method in `OrderServiceInterface`:
 
 ```php
 // Before (in-process interface)
-interface CourseServiceInterface
+interface OrderServiceInterface
 {
-    public function find(int $id): CourseDTO;
-    public function unlockAllForUser(int $userId): void;
+    public function find(int $id): OrderDTO;
+    public function enablePriorityForUser(int $userId): void;
 }
 
 // After (HTTP API endpoints)
-// GET  /api/courses/{id}
-// POST /api/users/{userId}/unlock-courses
+// GET  /api/orders/{id}
+// POST /api/users/{userId}/enable-priority
 ```
 
 ### Step 4: Replace the contract binding in the monolith
 
-In the monolith, the `CourseServiceProvider` bound `CourseServiceInterface` to a local `CourseService`. Replace this with an HTTP client adapter:
+In the monolith, the `OrderServiceProvider` bound `OrderServiceInterface` to a local `OrderService`. Replace this with an HTTP client adapter:
 
 ```php
 // Before — local implementation
-$this->app->bind(CourseServiceInterface::class, CourseService::class);
+$this->app->bind(OrderServiceInterface::class, OrderService::class);
 
 // After — HTTP client pointing to the new service
-$this->app->bind(CourseServiceInterface::class, function () {
-    return new CourseServiceHttpClient(
-        baseUrl: config('services.course.url'),
-        apiKey: config('services.course.key'),
+$this->app->bind(OrderServiceInterface::class, function () {
+    return new OrderServiceHttpClient(
+        baseUrl: config('services.order.url'),
+        apiKey: config('services.order.key'),
     );
 });
 ```
 
-The `CourseServiceHttpClient` implements `CourseServiceInterface` exactly, but makes HTTP calls instead of hitting the database:
+The `OrderServiceHttpClient` implements `OrderServiceInterface` exactly, but makes HTTP calls instead of hitting the database:
 
 ```php
-class CourseServiceHttpClient implements CourseServiceInterface
+class OrderServiceHttpClient implements OrderServiceInterface
 {
     public function __construct(
         private string $baseUrl,
         private string $apiKey
     ) {}
 
-    public function find(int $id): CourseDTO
+    public function find(int $id): OrderDTO
     {
         $response = Http::withToken($this->apiKey)
-            ->get("{$this->baseUrl}/api/courses/{$id}");
+            ->get("{$this->baseUrl}/api/orders/{$id}");
 
-        return CourseDTO::fromArray($response->json());
+        return OrderDTO::fromArray($response->json());
     }
 
-    public function unlockAllForUser(int $userId): void
+    public function enablePriorityForUser(int $userId): void
     {
         Http::withToken($this->apiKey)
-            ->post("{$this->baseUrl}/api/users/{$userId}/unlock-courses");
+            ->post("{$this->baseUrl}/api/users/{$userId}/enable-priority");
     }
 }
 ```
 
-No other module changes. They still depend on `CourseServiceInterface`. They do not know or care that it now goes over the network.
+No other module changes. They still depend on `OrderServiceInterface`. They do not know or care that it now goes over the network.
 
 ### Step 5: Replace events with a message broker
 
@@ -165,7 +165,7 @@ $this->messageBroker->publish('subscription.activated', [
 ]);
 ```
 
-**In the Course service (consuming side):**
+**In the Order service (consuming side):**
 
 ```php
 // A consumer process subscribes to the topic
@@ -175,33 +175,33 @@ class SubscriptionActivatedConsumer
     public function handle(array $payload): void
     {
         $event = SubscriptionActivated::fromPayload($payload);
-        app(UnlockCoursesListener::class)->handle($event);
+        app(EnablePriorityListener::class)->handle($event);
     }
 }
 ```
 
-The `SubscriptionActivated` event class and `UnlockCoursesListener` are unchanged. Only the delivery mechanism is different.
+The `SubscriptionActivated` event class and `EnablePriorityListener` are unchanged. Only the delivery mechanism is different.
 
 ### Step 6: Move the database
 
 The module's migrations define its schema. In the new service, run them against a separate database:
 
 ```bash
-# In course-service/
+# In order-service/
 php artisan migrate
 ```
 
-In the monolith, remove the Course module's migrations (they no longer apply to the monolith's database).
+In the monolith, remove the Order module's migrations (they no longer apply to the monolith's database).
 
-If the Course tables had foreign keys to other modules' tables (e.g. `user_id` referencing the `users` table), remove the database-level foreign key constraints. The relationship is now enforced at the application level through contracts, not at the database level.
+If the Order tables had foreign keys to other modules' tables (e.g. `user_id` referencing the `users` table), remove the database-level foreign key constraints. The relationship is now enforced at the application level through contracts, not at the database level.
 
 ### Step 7: Remove the module from the monolith
 
 ```bash
-rm -rf app/Modules/Course/
+rm -rf app/Modules/Order/
 ```
 
-The monolith now uses `CourseServiceHttpClient` for all Course operations. Everything else is unchanged.
+The monolith now uses `OrderServiceHttpClient` for all Order operations. Everything else is unchanged.
 
 ---
 
@@ -210,9 +210,9 @@ The monolith now uses `CourseServiceHttpClient` for all Course operations. Every
 Moving to separate services means you lose database transactions across modules. Where you previously had:
 
 ```php
-DB::transaction(function () use ($userId, $courseId) {
+DB::transaction(function () use ($userId, $orderId) {
     $this->billingService->charge($userId);
-    $this->courseService->unlock($userId, $courseId);
+    $this->orderService->confirm($userId, $orderId);
 });
 ```
 
@@ -220,7 +220,7 @@ You now need a different approach. The pragmatic options:
 
 **Sagas / Process Managers** — a coordinator fires a sequence of events and handles compensation (rollback actions) if any step fails. Good for complex workflows.
 
-**Eventual consistency** — accept that the two operations may not complete at exactly the same time. Design the system to handle partial states gracefully (e.g. show a "processing" state while the course unlock is pending).
+**Eventual consistency** — accept that the two operations may not complete at exactly the same time. Design the system to handle partial states gracefully (e.g. show a "processing" state while the order confirmation is pending).
 
 **Outbox pattern** — write the event to a local `outbox` table in the same transaction as the business operation, then a background process reliably delivers it to the broker.
 
@@ -243,9 +243,9 @@ Once the contract is implemented as an HTTP API, you need to keep both sides in 
 If extraction goes wrong:
 
 1. Restore the module folder to the monolith
-2. Rebind `CourseServiceInterface` back to the local `CourseService`
+2. Rebind `OrderServiceInterface` back to the local `OrderService`
 3. Re-run the module migrations against the monolith database
-4. Restore Laravel event listeners in `CourseServiceProvider`
+4. Restore Laravel event listeners in `OrderServiceProvider`
 5. Shut down the separate service
 
 Because the interface never changed, the rollback is clean.

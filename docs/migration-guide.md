@@ -11,7 +11,7 @@ The key principle: **migrate incrementally**. Do not try to move everything at o
 ### Assess your project
 
 Take stock of what you have:
-- List all your controllers and group them by domain (auth, billing, courses, etc.)
+- List all your controllers and group them by domain (auth, billing, orders, etc.)
 - Identify which models are "core" (shared by many features) vs "owned" (clearly belong to one feature)
 - Note where business logic lives — controllers, models, or already in service classes
 
@@ -99,7 +99,7 @@ Repeat Phase 1 for each domain area. Suggested order — from least to most depe
 
 1. Simple lookup/config modules (Tags, Categories, Settings)
 2. Feature modules with few cross-feature dependencies (Media, Notifications)
-3. Core feature modules (Courses, Products, Posts)
+3. Core feature modules (Orders, Products, Posts)
 4. Auth and User management
 5. Billing (usually has the most cross-module dependencies)
 
@@ -114,9 +114,9 @@ This is where it gets real. After moving code into modules, you will find places
 Search for direct cross-module imports:
 
 ```bash
-# Find any file in Course that imports from another module
-grep -r "App\\Modules\\Auth" app/Modules/Course/
-grep -r "App\\Modules\\Billing" app/Modules/Course/
+# Find any file in Order that imports from another module
+grep -r "App\\Modules\\Auth" app/Modules/Order/
+grep -r "App\\Modules\\Billing" app/Modules/Order/
 ```
 
 ### Fixing with contracts
@@ -124,7 +124,7 @@ grep -r "App\\Modules\\Billing" app/Modules/Course/
 For each piece of coupling you find, create a contract:
 
 ```bash
-# Course module needs to know about subscriptions
+# Order module needs to know about subscriptions
 php artisan modulate:make-contract Auth UserSubscriptionInterface
 ```
 
@@ -161,16 +161,16 @@ $this->app->bind(
 );
 ```
 
-Now the Course module can use it without knowing Auth exists:
+Now the Order module can use it without knowing Auth exists:
 
 ```php
-class CourseService
+class OrderService
 {
     public function __construct(
         private UserSubscriptionInterface $subscriptions
     ) {}
 
-    public function canAccess(int $userId, int $courseId): bool
+    public function canApplyPriority(int $userId, int $orderId): bool
     {
         return $this->subscriptions->isActive($userId);
     }
@@ -186,17 +186,17 @@ php artisan modulate:make-event Auth SubscriptionActivated
 ```
 
 ```php
-// Before — Auth directly calls Course
+// Before — Auth directly calls Order
 class SubscriptionService
 {
     public function activate(int $userId): void
     {
         // ...
-        $this->courseService->unlockAllFor($userId); // Avoid: direct coupling
+        $this->orderService->enablePriorityForUser($userId); // Avoid: direct coupling
     }
 }
 
-// After — Auth fires an event, Course listens
+// After — Auth fires an event, Order listens
 class SubscriptionService
 {
     public function activate(int $userId): void
@@ -206,20 +206,20 @@ class SubscriptionService
     }
 }
 
-// Course/Listeners/UnlockCoursesOnSubscription.php
-class UnlockCoursesOnSubscription
+// Order/Listeners/EnablePriorityOnSubscription.php
+class EnablePriorityOnSubscription
 {
     public function handle(SubscriptionActivated $event): void
     {
-        $this->courseService->unlockAllFor($event->userId);
+        $this->orderService->enablePriorityForUser($event->userId);
     }
 }
 ```
 
-Register the listener in `CourseServiceProvider`:
+Register the listener in `OrderServiceProvider`:
 
 ```php
-Event::listen(SubscriptionActivated::class, UnlockCoursesOnSubscription::class);
+Event::listen(SubscriptionActivated::class, EnablePriorityOnSubscription::class);
 ```
 
 ---

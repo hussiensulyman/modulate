@@ -105,9 +105,9 @@ Stubs live in `stubs/modulate/`. Available placeholders:
 
 | Placeholder | Replaced with |
 |---|---|
-| `{{ ModuleName }}` | The module name, e.g. `Course` |
-| `{{ ModuleNameLower }}` | Lowercase, e.g. `course` |
-| `{{ ModuleNamespace }}` | Full namespace, e.g. `App\Modules\Course` |
+| `{{ ModuleName }}` | The module name, e.g. `Order` |
+| `{{ ModuleNameLower }}` | Lowercase, e.g. `order` |
+| `{{ ModuleNamespace }}` | Full namespace, e.g. `App\Modules\Order` |
 | `{{ ContractsFolder }}` | Configured contracts folder, e.g. `Contracts` |
 | `{{ ControllerNamespace }}` | Controller sub-namespace (`Controllers` or `Http\Controllers`) |
 | `{{ ClassName }}` | The generated class name |

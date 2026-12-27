@@ -35,17 +35,24 @@
         <a href="architecture.html">Architecture</a>
         <a href="commands.html">Commands</a>
         <a href="guides.html" aria-current="page">Guides</a>
-        <a href="audit.html">Audit</a>
         <a href="releases.html">Releases</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="audit.html">Audit</a>
         <a href="contributing.html">Contributing</a>
         <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
       </nav>
 
       <div class="header-actions">
-        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
-          <span class="theme-label">Dark</span>
+        <button id="theme-toggle" type="button" class="icon-btn is-icon-only" aria-pressed="false" aria-label="Switch to dark theme" title="Switch to dark theme">
+          <svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
         </button>
-        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <a class="icon-btn is-icon-only desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer" aria-label="GitHub repository" title="GitHub repository">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.12 3.04.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+          </svg>
+        </a>
         <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
       </div>
     </div>
@@ -60,7 +67,6 @@
       </div>
     </section>
 
-    <!-- Section 1: Incremental Migration Stepper -->
     <nav class="subnav-strip" aria-label="On this page">
       <div class="container subnav-inner">
         <a href="#migration">Migration</a>
@@ -106,22 +112,26 @@
         <div class="step-panel" role="tabpanel">
           <div>
             <h3 id="step-title">Assess &amp; Install Side-by-Side</h3>
-            <p id="step-desc" style="color:var(--ink-muted); margin-top:0.5rem;"></p>
+            <p id="step-desc" class="muted-text mt-xs"></p>
             <ul id="step-bullets" class="checklist"></ul>
           </div>
 
           <div class="code-window">
             <div class="code-bar">
               <span id="step-filename">Terminal</span>
-              <span>Incremental Path</span>
+              <button type="button" class="copy-btn" data-copy-target="#step-code">Copy</button>
             </div>
-            <pre><code id="step-code"></code></pre>
+            <pre><code id="step-code" data-lang="bash"></code></pre>
           </div>
+        </div>
+
+        <div class="stepper-footer">
+          <button type="button" id="step-prev" class="ghost-btn" disabled>← Previous</button>
+          <button type="button" id="step-next" class="btn btn-primary">Next Step →</button>
         </div>
       </div>
     </section>
 
-    <!-- Section 2: Interactive Microservices Extraction Blueprint -->
     <section id="extraction" class="section section-subtle">
       <div class="container">
         <div class="section-head">
@@ -141,7 +151,7 @@
           </div>
 
           <div class="diagram-stage">
-            <svg class="diagram-svg" viewBox="0 0 960 280" role="img" aria-label="Comparison diagram of a Course module running in-process vs extracted into a standalone service">
+            <svg class="diagram-svg" viewBox="0 0 980 290" role="img" aria-label="Comparison diagram of an Order module running in-process vs extracted into order-service">
               <defs>
                 <marker id="ex-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--cobalt)"/>
@@ -152,94 +162,95 @@
               </defs>
 
               <g id="extract-monolith-svg">
-                <rect x="20" y="18" width="920" height="244" rx="8" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.4"/>
-                <text x="38" y="42" font-family="var(--font-mono)" font-size="11" fill="var(--ink-subtle)">SINGLE LARAVEL MONOLITH PROCESS</text>
+                <rect x="20" y="18" width="940" height="252" rx="8" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.4"/>
+                <text x="38" y="44" font-family="var(--font-mono)" font-size="12" fill="var(--ink-subtle)">SINGLE LARAVEL MONOLITH PROCESS</text>
 
-                <rect x="44" y="66" width="210" height="114" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
-                <text x="60" y="94" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Billing Module</text>
-                <text x="60" y="116" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink-muted)">Depends on:</text>
-                <text x="60" y="135" font-family="var(--font-mono)" font-size="10.5" fill="var(--cobalt)">CourseServiceInterface</text>
-                <text x="60" y="158" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-subtle)">In-process method call</text>
+                <rect x="44" y="68" width="218" height="118" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+                <text x="60" y="96" font-family="var(--font-display)" font-size="15.5" font-weight="700" fill="var(--ink)">Billing Module</text>
+                <text x="60" y="119" font-family="var(--font-mono)" font-size="12" fill="var(--ink-muted)">Depends on:</text>
+                <text x="60" y="140" font-family="var(--font-mono)" font-size="12" fill="var(--cobalt)">OrderServiceInterface</text>
+                <text x="60" y="164" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-subtle)">In-process method call</text>
 
-                <path d="M 254 114 L 358 114" stroke="var(--cobalt)" stroke-width="2" marker-end="url(#ex-c)"/>
-                <path class="edge-flow-pulse" d="M 254 114 L 358 114"/>
-                <text x="306" y="102" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--cobalt)">DI Container</text>
+                <path d="M 262 118 L 364 118" stroke="var(--cobalt)" stroke-width="2" marker-end="url(#ex-c)"/>
+                <circle class="packet-dot" r="4" fill="var(--cobalt)">
+                  <animateMotion dur="2s" repeatCount="indefinite" path="M 262 118 L 364 118"/>
+                </circle>
+                <text x="313" y="104" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" fill="var(--cobalt)">DI Container</text>
 
-                <rect x="360" y="66" width="250" height="114" rx="6" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.5"/>
-                <text x="376" y="94" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Course Module</text>
-                <text x="376" y="116" font-family="var(--font-mono)" font-size="10.5" fill="var(--cobalt)">Bound -> Local CourseService</text>
-                <text x="376" y="136" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">Routes · Models · Migrations</text>
-                <text x="376" y="158" font-family="var(--font-mono)" font-size="9.5" fill="var(--emerald)">Dispatches Laravel Events</text>
+                <rect x="366" y="68" width="254" height="118" rx="6" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.5"/>
+                <text x="382" y="96" font-family="var(--font-display)" font-size="15.5" font-weight="700" fill="var(--ink)">Order Module</text>
+                <text x="382" y="119" font-family="var(--font-mono)" font-size="12" fill="var(--cobalt)">Bound -&gt; OrderService</text>
+                <text x="382" y="140" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">Routes · Models · Items</text>
+                <text x="382" y="164" font-family="var(--font-mono)" font-size="11.5" fill="var(--emerald)">Dispatches OrderPlaced</text>
 
-                <path class="edge-path edge-event" d="M 610 114 L 704 114" stroke-width="2" marker-end="url(#ex-e)"/>
-                <text x="657" y="102" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--emerald)">Event Bus</text>
+                <path class="edge-path edge-event" d="M 620 118 L 716 118" stroke-width="2" marker-end="url(#ex-e)"/>
+                <text x="668" y="104" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" fill="var(--emerald)">Event Bus</text>
 
-                <rect x="706" y="66" width="210" height="114" rx="6" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
-                <text x="722" y="94" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Notification Module</text>
-                <text x="722" y="116" font-family="var(--font-mono)" font-size="10" fill="var(--ink-muted)">Listeners/</text>
-                <text x="722" y="136" font-family="var(--font-mono)" font-size="10" fill="var(--emerald)">HandleCoursePublished</text>
+                <rect x="718" y="68" width="218" height="118" rx="6" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
+                <text x="734" y="96" font-family="var(--font-display)" font-size="15.5" font-weight="700" fill="var(--ink)">Notification Module</text>
+                <text x="734" y="119" font-family="var(--font-mono)" font-size="12" fill="var(--ink-muted)">Listeners/</text>
+                <text x="734" y="140" font-family="var(--font-mono)" font-size="12" fill="var(--emerald)">HandleOrderPlaced</text>
 
-                <rect x="44" y="202" width="872" height="42" rx="5" fill="var(--surface)" stroke="var(--border)"/>
-                <text x="64" y="227" font-family="var(--font-mono)" font-size="11" fill="var(--ink-muted)">Shared Monolith Database (Course owns its own Migrations/ folder ready to split)</text>
+                <rect x="44" y="208" width="892" height="44" rx="5" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="64" y="235" font-family="var(--font-mono)" font-size="12" fill="var(--ink-muted)">Shared Monolith Database (Order owns its Migrations/ folder ready to split)</text>
               </g>
 
-              <g id="extract-service-svg" style="display:none;">
-                <rect x="20" y="18" width="420" height="244" rx="8" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.4"/>
-                <text x="36" y="42" font-family="var(--font-mono)" font-size="11" fill="var(--ink-subtle)">MONOLITH (UNCHANGED CALLERS)</text>
+              <g id="extract-service-svg" class="svg-hidden">
+                <rect x="20" y="18" width="424" height="252" rx="8" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="1.4"/>
+                <text x="36" y="44" font-family="var(--font-mono)" font-size="12" fill="var(--ink-subtle)">MONOLITH (UNCHANGED CALLERS)</text>
 
-                <rect x="38" y="66" width="176" height="112" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
-                <text x="52" y="92" font-family="var(--font-display)" font-size="14" font-weight="700" fill="var(--ink)">Billing Module</text>
-                <text x="52" y="114" font-family="var(--font-mono)" font-size="10" fill="var(--cobalt)">CourseServiceInterface</text>
-                <text x="52" y="136" font-family="var(--font-mono)" font-size="9.5" fill="var(--emerald)">Zero code changes</text>
+                <rect x="38" y="68" width="180" height="118" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+                <text x="52" y="96" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">Billing</text>
+                <text x="52" y="119" font-family="var(--font-mono)" font-size="11.5" fill="var(--cobalt)">OrderServiceInterface</text>
+                <text x="52" y="142" font-family="var(--font-mono)" font-size="11.5" fill="var(--emerald)">Zero code changes</text>
 
-                <path d="M 214 114 L 244 114" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#ex-c)"/>
+                <path d="M 218 118 L 246 118" stroke="var(--cobalt)" stroke-width="1.8" marker-end="url(#ex-c)"/>
 
-                <rect x="246" y="66" width="176" height="112" rx="6" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.5"/>
-                <text x="258" y="92" font-family="var(--font-mono)" font-size="10.5" font-weight="700" fill="var(--cobalt)">HTTP Adapter</text>
-                <text x="258" y="112" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink)">CourseServiceHttpClient</text>
-                <text x="258" y="132" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">implements same Port</text>
+                <rect x="248" y="68" width="178" height="118" rx="6" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.5"/>
+                <text x="260" y="96" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--cobalt)">HTTP Adapter</text>
+                <text x="260" y="119" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink)">OrderServiceHttpClient</text>
+                <text x="260" y="142" font-family="var(--font-mono)" font-size="11" fill="var(--ink-muted)">implements same Port</text>
 
-                <rect x="38" y="200" width="384" height="44" rx="5" fill="var(--surface)" stroke="var(--border)"/>
-                <text x="52" y="226" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink-muted)">Monolith DB (Billing, Auth, Notification)</text>
+                <rect x="38" y="208" width="388" height="44" rx="5" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="54" y="235" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">Monolith DB (Billing, Auth, Notification)</text>
 
-                <path d="M 422 104 L 548 104" stroke="var(--cobalt)" stroke-width="2" marker-end="url(#ex-c)"/>
-                <circle r="4" fill="var(--cobalt)">
-                  <animateMotion dur="1.8s" begin="-0.3s" repeatCount="indefinite" path="M 422 104 L 548 104"/>
+                <path d="M 426 108 L 558 108" stroke="var(--cobalt)" stroke-width="2" marker-end="url(#ex-c)"/>
+                <circle class="packet-dot" r="4" fill="var(--cobalt)">
+                  <animateMotion dur="1.8s" begin="-0.3s" repeatCount="indefinite" path="M 426 108 L 558 108"/>
                 </circle>
-                <rect x="444" y="79" width="84" height="20" rx="3" fill="var(--surface)" stroke="var(--border)"/>
-                <text x="486" y="93" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="700" fill="var(--cobalt)">HTTP / gRPC</text>
+                <rect x="444" y="79" width="96" height="23" rx="4" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="492" y="95" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--cobalt)">HTTP / gRPC</text>
 
-                <path class="edge-path edge-event" d="M 548 156 L 424 156" stroke-width="2" marker-end="url(#ex-e)"/>
-                <circle r="3.8" fill="var(--emerald)">
-                  <animateMotion dur="2s" begin="-0.8s" repeatCount="indefinite" path="M 548 156 L 424 156"/>
+                <path class="edge-path edge-event" d="M 558 160 L 428 160" stroke-width="2" marker-end="url(#ex-e)"/>
+                <circle class="packet-dot" r="3.8" fill="var(--emerald)">
+                  <animateMotion dur="2s" begin="-0.8s" repeatCount="indefinite" path="M 558 160 L 428 160"/>
                 </circle>
-                <rect x="442" y="131" width="88" height="20" rx="3" fill="var(--surface)" stroke="var(--border)"/>
-                <text x="486" y="145" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="700" fill="var(--emerald)">Kafka / SQS</text>
+                <rect x="442" y="131" width="100" height="23" rx="4" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="492" y="147" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--emerald)">Kafka / SQS</text>
 
-                <rect x="550" y="18" width="390" height="244" rx="8" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.6"/>
-                <text x="568" y="42" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--accent)">STANDALONE COURSE SERVICE</text>
+                <rect x="560" y="18" width="400" height="252" rx="8" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.6"/>
+                <text x="578" y="44" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--accent)">STANDALONE ORDER SERVICE</text>
 
-                <rect x="568" y="66" width="354" height="112" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
-                <text x="584" y="92" font-family="var(--font-display)" font-size="15" font-weight="700" fill="var(--ink)">course-service (Laravel App)</text>
-                <text x="584" y="114" font-family="var(--font-mono)" font-size="10" fill="var(--cobalt)">GET /api/courses/{id} · POST /api/users/{id}/unlock</text>
-                <text x="584" y="136" font-family="var(--font-mono)" font-size="10" fill="var(--emerald)">Publishes topic: course.published</text>
-                <text x="584" y="156" font-family="var(--font-mono)" font-size="9.5" fill="var(--ink-muted)">Independent scaling, deploy cadence, and team ownership</text>
+                <rect x="578" y="68" width="364" height="118" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+                <text x="594" y="96" font-family="var(--font-display)" font-size="15.5" font-weight="700" fill="var(--ink)">order-service (Laravel App)</text>
+                <text x="594" y="119" font-family="var(--font-mono)" font-size="11.5" fill="var(--cobalt)">GET /api/orders/{id}</text>
+                <text x="594" y="140" font-family="var(--font-mono)" font-size="11.5" fill="var(--emerald)">Publishes topic: order.placed</text>
+                <text x="594" y="164" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">Independent scaling &amp; deploy cadence</text>
 
-                <rect x="568" y="200" width="354" height="44" rx="5" fill="var(--surface)" stroke="var(--border-strong)"/>
-                <text x="584" y="226" font-family="var(--font-mono)" font-size="10.5" fill="var(--ink)">Dedicated Course DB (Migrations moved from module)</text>
+                <rect x="578" y="208" width="364" height="44" rx="5" fill="var(--surface)" stroke="var(--border-strong)"/>
+                <text x="594" y="235" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink)">Dedicated Order DB (module Migrations/)</text>
               </g>
             </svg>
           </div>
 
           <div class="diagram-inspector">
-            <span id="extract-caption" style="color:var(--ink-muted);"></span>
-            <a class="btn btn-secondary" href="commands.html">See <code>modulate:extract</code> →</a>
+            <span id="extract-caption" class="muted-text"></span>
+            <a class="btn btn-secondary" href="commands.html?q=extract#cmd-modulate-extract">See <code>modulate:extract</code> →</a>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Section 3: CI GitHub Action & VS Code Extension (Clean Split, No Card Soup) -->
     <section id="tooling" class="section">
       <div class="container">
         <div class="section-head">
@@ -251,14 +262,14 @@
 
         <div class="ledger-split">
           <div>
-            <h3 style="margin-bottom:0.5rem;">Reusable <code>modulate-lint</code> GitHub Action</h3>
-            <p style="color:var(--ink-muted); margin-bottom:1.1rem;">Ships at <code>.github/actions/modulate-lint/action.yml</code>. Passes inputs safely via <code>env:</code>, defaults <code>config-path</code> to empty for zero-config repos, and runs <code>php artisan modulate:lint --ci --use-ast</code> under guarded <code>bash -eo pipefail</code>.</p>
+            <h3 class="mb-xs">Reusable <code>modulate-lint</code> GitHub Action</h3>
+            <p class="muted-text mb-md">Ships at <code>.github/actions/modulate-lint/action.yml</code>. Passes inputs safely via <code>env:</code>, defaults <code>config-path</code> to empty for zero-config repos, and runs <code>php artisan modulate:lint --ci --use-ast</code> under guarded <code>bash -eo pipefail</code>.</p>
             <div class="code-window">
               <div class="code-bar">
                 <span>.github/workflows/modulate-lint.yml</span>
                 <button type="button" class="copy-btn" data-copy-target="#ci-yaml">Copy</button>
               </div>
-              <pre><code id="ci-yaml">name: Modulate Lint
+              <pre><code id="ci-yaml" data-lang="yaml">name: Modulate Lint
 on: [pull_request]
 
 jobs:
@@ -279,9 +290,9 @@ jobs:
             </div>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:1rem;">
+          <div class="stack-md">
             <h3>VS Code Extension <code>v0.2.0</code></h3>
-            <p style="color:var(--ink-muted);">Included in <code>extensions/vscode-modulate/</code>. Supports multi-root workspaces, Workspace Trust, 400ms save debounce, excluded-path skipping, red error &amp; yellow warning squiggles across full line ranges, and a Quick Fix re-run code action.</p>
+            <p class="muted-text">Included in <code>extensions/vscode-modulate/</code>. Supports multi-root workspaces, Workspace Trust, 400ms save debounce, excluded-path skipping, red error &amp; yellow warning squiggles across full line ranges, and a Quick Fix re-run code action.</p>
             <div class="callout">
               <strong>Supports local PHP, Laravel Sail &amp; Docker</strong>
               <span>Configure <code>modulate.command</code>, <code>modulate.useAst</code> (default <code>true</code>), <code>modulate.debounceMs</code> (default <code>400</code>), and <code>modulate.timeoutMs</code> (default <code>30000</code>) in VS Code settings. Both <code>CheckCommand</code> and <code>LintCommand</code> emit structured JSON with <code>line</code>, <code>column</code>, <code>fix</code> hints, and <code>heuristic_warnings</code>.</span>
@@ -291,7 +302,6 @@ jobs:
       </div>
     </section>
 
-    <!-- Section 4: Third-Party Compatibility Matrix -->
     <section id="compatibility" class="section section-subtle">
       <div class="container">
         <div class="section-head">
@@ -331,7 +341,7 @@ jobs:
         </div>
       </div>
     </section>
-    <!-- Section 5: Custom Module Paths, Namespaces & Diagnostics -->
+
     <section id="custom-paths" class="section">
       <div class="container">
         <div class="section-head">
@@ -344,7 +354,7 @@ jobs:
         <div class="step-panel" data-reveal>
           <div>
             <h3>One config for scanners, graphs, init &amp; health</h3>
-            <p style="color:var(--ink-muted); margin-top:0.5rem;">Configure relative parent paths like <code>../app-modules</code>, custom namespaces like <code>AppModules</code>, custom contracts folders, and explicit <code>table_ownership</code> rules in <code>config/modulate.php</code>.</p>
+            <p class="muted-text mt-xs">Configure relative parent paths like <code>../app-modules</code>, custom namespaces like <code>AppModules</code>, custom contracts folders, and explicit <code>table_ownership</code> rules in <code>config/modulate.php</code>.</p>
             <ul class="checklist">
               <li><span class="check-mark" aria-hidden="true">✓</span><span>Paths containing <code>..</code>, Windows separators, and symlinks normalize identically across regex and AST scanners.</span></li>
               <li><span class="check-mark" aria-hidden="true">✓</span><span><code>modulate:check -v</code> prints scan root, namespace, discovered modules, and matched-namespace file counts.</span></li>
@@ -358,13 +368,13 @@ jobs:
               <span>config/modulate.php</span>
               <button type="button" class="copy-btn" data-copy-target="#custom-config-code">Copy</button>
             </div>
-            <pre><code id="custom-config-code">'path' => '../app-modules',
-'namespace' => 'AppModules',
-'contracts_folder' => 'Ports',
+            <pre><code id="custom-config-code" data-lang="php">'path' =&gt; '../app-modules',
+'namespace' =&gt; 'AppModules',
+'contracts_folder' =&gt; 'Ports',
 
-'table_ownership' => [
-    'payments' => 'Payment',
-    'subscriptions' => 'Subscription',
+'table_ownership' =&gt; [
+    'orders' =&gt; 'Order',
+    'payments' =&gt; 'Payment',
 ],
 
 // Verify what Modulate actually scanned:
@@ -378,7 +388,7 @@ jobs:
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.1</strong>
+        <strong class="footer-brand">Modulate v1.4.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">
@@ -386,8 +396,8 @@ jobs:
         <a href="architecture.html">Architecture</a>
         <a href="commands.html">Commands</a>
         <a href="guides.html">Guides</a>
-        <a href="audit.html">Audit Report</a>
         <a href="releases.html">Releases</a>
+        <a href="audit.html">Audit Report</a>
         <a href="contributing.html">Contributing</a>
         <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
       </div>

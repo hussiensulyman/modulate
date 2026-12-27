@@ -209,9 +209,9 @@ action: "Configure Livewire component namespace or register module components ex
 Livewire components can live inside a module:
 
 ```
-app/Modules/Course/
+app/Modules/Order/
 └── Livewire/
-    └── CoursePlayer.php
+    └── OrderSummary.php
 ```
 
 Configure Livewire's component namespace in `config/livewire.php` or use the `#[Component]` attribute to explicitly register components.

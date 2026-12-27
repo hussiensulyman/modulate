@@ -1,10 +1,27 @@
-/* Modulate Documentation Site — Core UI Controls, Theme Sync, Command Palette & DX */
+/* Modulate Documentation Site — Core UI Controls, Theme Sync, Syntax Highlight, Command Palette & DX */
 (() => {
   'use strict';
 
   const THEME_KEY = 'modulate-docs-theme-v4';
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const systemDarkMq = window.matchMedia('(prefers-color-scheme: dark)');
+
+  const SUN_SVG =
+    '<svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="4"/>' +
+    '<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>' +
+    '</svg>';
+
+  const MOON_SVG =
+    '<svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>' +
+    '</svg>';
+
+  const SEARCH_SVG =
+    '<svg class="palette-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">' +
+    '<circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2"/>' +
+    '<path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+    '</svg>';
 
   function getSystemTheme() {
     return systemDarkMq.matches ? 'dark' : 'light';
@@ -36,12 +53,10 @@
     }
     const btn = document.getElementById('theme-toggle');
     if (btn) {
-      const label = btn.querySelector('.theme-label');
-      if (label) {
-        label.textContent = theme === 'dark' ? 'Light' : 'Dark';
-      }
+      btn.innerHTML = theme === 'dark' ? SUN_SVG : MOON_SVG;
       btn.setAttribute('aria-pressed', String(theme === 'dark'));
       btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+      btn.setAttribute('title', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
     }
   }
 
@@ -84,6 +99,132 @@
     window.addEventListener('storage', (event) => {
       if (event.key === THEME_KEY || event.key === null) {
         syncThemeFromState();
+      }
+    });
+  }
+
+  function escapeText(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /* Zero-dependency single-pass syntax highlighter (php, bash, yaml) */
+  const PHP_TOKEN_RE =
+    /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|#(?!\[)[^\n]*)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|(\$[A-Za-z_][A-Za-z0-9_]*)|\b(namespace|use|class|interface|trait|enum|case|extends|implements|public|private|protected|function|return|new|readonly|final|abstract|static|const|void|int|string|bool|array|float|mixed|object|self|parent|true|false|null|match|if|elseif|else|foreach|for|while|as|try|catch|throw|fn)\b|\b([A-Z][A-Za-z0-9_]*)\b|\b(\d+(?:\.\d+)?)\b/g;
+
+  const BASH_TOKEN_RE =
+    /(#[^\n]*)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|(\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)|((?:^|\n)[ \t]*(?:\$[ \t]+)?(?:composer|php artisan|php|git|npm|npx|node|vendor\/bin\/pest|vendor\/bin\/phpstan|vendor\/bin\/pint|curl|cd)\b)|((?<=\s)--?[A-Za-z0-9][A-Za-z0-9-]*(?:=[^\s]*)?)/g;
+
+  const YAML_TOKEN_RE =
+    /(#[^\n]*)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|((?:^|\n)[ \t]*(?:-[ \t]+)?[A-Za-z0-9_.-]+(?=:))|\b(true|false|null|\d+(?:\.\d+)?)\b/g;
+
+  function highlightPhp(raw) {
+    let out = '';
+    let last = 0;
+    PHP_TOKEN_RE.lastIndex = 0;
+    let m;
+    while ((m = PHP_TOKEN_RE.exec(raw)) !== null) {
+      out += escapeText(raw.slice(last, m.index));
+      const tok = escapeText(m[0]);
+      if (m[1]) out += `<span class="tok-com">${tok}</span>`;
+      else if (m[2]) out += `<span class="tok-str">${tok}</span>`;
+      else if (m[3]) out += `<span class="tok-var">${tok}</span>`;
+      else if (m[4]) out += `<span class="tok-kw">${tok}</span>`;
+      else if (m[5]) out += `<span class="tok-type">${tok}</span>`;
+      else if (m[6]) out += `<span class="tok-num">${tok}</span>`;
+      else out += tok;
+      last = m.index + m[0].length;
+    }
+    out += escapeText(raw.slice(last));
+    return out;
+  }
+
+  function highlightBash(raw) {
+    let out = '';
+    let last = 0;
+    BASH_TOKEN_RE.lastIndex = 0;
+    let m;
+    while ((m = BASH_TOKEN_RE.exec(raw)) !== null) {
+      out += escapeText(raw.slice(last, m.index));
+      const full = m[0];
+      if (m[1]) out += `<span class="tok-com">${escapeText(full)}</span>`;
+      else if (m[2]) out += `<span class="tok-str">${escapeText(full)}</span>`;
+      else if (m[3]) out += `<span class="tok-var">${escapeText(full)}</span>`;
+      else if (m[4]) {
+        const prefixMatch = full.match(/^(\s*(?:\$\s+)?)(.*)$/s);
+        if (prefixMatch) {
+          out += `${escapeText(prefixMatch[1])}<span class="tok-cmd">${escapeText(prefixMatch[2])}</span>`;
+        } else {
+          out += `<span class="tok-cmd">${escapeText(full)}</span>`;
+        }
+      } else if (m[5]) out += `<span class="tok-flag">${escapeText(full)}</span>`;
+      else out += escapeText(full);
+      last = m.index + full.length;
+    }
+    out += escapeText(raw.slice(last));
+    return out;
+  }
+
+  function highlightYaml(raw) {
+    let out = '';
+    let last = 0;
+    YAML_TOKEN_RE.lastIndex = 0;
+    let m;
+    while ((m = YAML_TOKEN_RE.exec(raw)) !== null) {
+      out += escapeText(raw.slice(last, m.index));
+      const full = m[0];
+      if (m[1]) out += `<span class="tok-com">${escapeText(full)}</span>`;
+      else if (m[2]) out += `<span class="tok-str">${escapeText(full)}</span>`;
+      else if (m[3]) {
+        const splitMatch = full.match(/^(\s*(?:-\s+)?)([A-Za-z0-9_.-]+)$/);
+        if (splitMatch) {
+          out += `${escapeText(splitMatch[1])}<span class="tok-key">${escapeText(splitMatch[2])}</span>`;
+        } else {
+          out += `<span class="tok-key">${escapeText(full)}</span>`;
+        }
+      } else if (m[4]) out += `<span class="tok-num">${escapeText(full)}</span>`;
+      else out += escapeText(full);
+      last = m.index + full.length;
+    }
+    out += escapeText(raw.slice(last));
+    return out;
+  }
+
+  function highlightElement(el, lang, force = false) {
+    if (!el) return;
+    if (!force && el.dataset.highlighted === '1') return;
+    const normalized = String(lang || el.getAttribute('data-lang') || '').toLowerCase();
+    const raw = el.textContent || '';
+    if (normalized === 'php') {
+      el.innerHTML = highlightPhp(raw);
+      el.dataset.highlighted = '1';
+    } else if (normalized === 'bash' || normalized === 'sh' || normalized === 'shell') {
+      el.innerHTML = highlightBash(raw);
+      el.dataset.highlighted = '1';
+    } else if (normalized === 'yaml' || normalized === 'yml') {
+      el.innerHTML = highlightYaml(raw);
+      el.dataset.highlighted = '1';
+    }
+  }
+
+  function initSyntaxHighlighting() {
+    document.querySelectorAll('pre code[data-lang]').forEach((code) => {
+      highlightElement(code, code.getAttribute('data-lang'));
+    });
+  }
+
+  function initReducedMotionSvg() {
+    if (!prefersReducedMotion) return;
+    document.querySelectorAll('svg').forEach((svg) => {
+      if (typeof svg.pauseAnimations === 'function') {
+        try {
+          svg.pauseAnimations();
+        } catch {
+          // Ignore browsers that throw on hidden SVGs.
+        }
       }
     });
   }
@@ -191,11 +332,6 @@
       });
     };
 
-    items.forEach((el) => {
-      const delay = el.getAttribute('data-reveal-delay');
-      if (delay) el.style.setProperty('--reveal-delay', `${delay}ms`);
-    });
-
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver(
         (entries) => {
@@ -237,6 +373,21 @@
     }, 1700);
   }
 
+  async function writeClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const fallback = document.createElement('textarea');
+      fallback.value = text;
+      fallback.style.position = 'fixed';
+      fallback.style.opacity = '0';
+      document.body.appendChild(fallback);
+      fallback.select();
+      document.execCommand('copy');
+      document.body.removeChild(fallback);
+    }
+  }
+
   function enhanceCodeWindows() {
     document.querySelectorAll('.code-window').forEach((win) => {
       const bar = win.querySelector('.code-bar');
@@ -263,21 +414,6 @@
       });
       bar.appendChild(btn);
     });
-  }
-
-  async function writeClipboard(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const fallback = document.createElement('textarea');
-      fallback.value = text;
-      fallback.style.position = 'fixed';
-      fallback.style.opacity = '0';
-      document.body.appendChild(fallback);
-      fallback.select();
-      document.execCommand('copy');
-      document.body.removeChild(fallback);
-    }
   }
 
   function initCopyButtons() {
@@ -382,41 +518,39 @@
   }
 
   const PALETTE_ITEMS = [
-    // Pages & key sections
     { group: 'Pages', title: 'Overview', sub: 'Modular monolith diagram, quick start & roadmap', href: 'index.html' },
     { group: 'Pages', title: 'Architecture', sub: 'Ports & Adapters, Scaffold Builder & AST engine', href: 'architecture.html' },
-    { group: 'Pages', title: 'Scaffold Builder', sub: 'Interactive modulate:make tree generator', href: 'architecture.html#scaffold-builder' },
+    { group: 'Pages', title: 'Scaffold Builder', sub: 'Interactive modulate:make tree generator (Order default)', href: 'architecture.html#scaffold-builder' },
     { group: 'Pages', title: 'Violation Engine', sub: 'Regex vs AST rules & ModuleScanPipeline', href: 'architecture.html#violation-engine' },
     { group: 'Pages', title: 'Commands & Config', sub: 'Searchable reference for all 29 Artisan commands', href: 'commands.html' },
     { group: 'Pages', title: 'Config Reference', sub: 'Every config/modulate.php key explained', href: 'commands.html#config' },
     { group: 'Pages', title: 'Migration Guide', sub: 'Incremental side-by-side adoption playbook', href: 'guides.html#migration' },
-    { group: 'Pages', title: 'Microservices Extraction', sub: 'In-process vs extracted service blueprint', href: 'guides.html#extraction' },
+    { group: 'Pages', title: 'Microservices Extraction', sub: 'In-process Order vs extracted order-service', href: 'guides.html#extraction' },
     { group: 'Pages', title: 'CI Action & VS Code', sub: 'modulate-lint action & VS Code v0.2.0', href: 'guides.html#tooling' },
     { group: 'Pages', title: 'Package Compatibility', sub: '15-package matrix indexed by modulate:doctor', href: 'guides.html#compatibility' },
     { group: 'Pages', title: 'Custom Paths & Namespaces', sub: 'ModuleContext, table_ownership & cache_path', href: 'guides.html#custom-paths' },
     { group: 'Pages', title: 'Audit History', sub: 'All release audit findings & resolutions', href: 'audit.html' },
     { group: 'Pages', title: 'Releases & Upgrading', sub: 'Changelog timeline & version upgrade guides', href: 'releases.html' },
     { group: 'Pages', title: 'Contributing', sub: 'Local setup, architecture, stubs & PR checklist', href: 'contributing.html' },
-    // All 29 Artisan commands
     ...[
       ['modulate:cache', 'Compile discovered providers into bootstrap/cache/modulate.php'],
       ['modulate:clear', 'Clear compiled module service provider manifest'],
       ['modulate:install', 'Publish config/modulate.php and editable stubs'],
       ['modulate:publish-stubs', 'Refresh stub templates after upgrades'],
       ['modulate:init', 'Bootstrap Shared/ and Auth/ modules safely'],
-      ['modulate:make', 'Scaffold a complete self-contained module'],
+      ['modulate:make', 'Scaffold a complete self-contained module (e.g. Order)'],
       ['modulate:make-service', 'Generate {Name}Service and {Name}ServiceInterface'],
-      ['modulate:make-event', 'Generate domain event and Handle{Event} listener'],
+      ['modulate:make-event', 'Generate domain event (e.g. OrderPlaced) and Handle{Event} listener'],
       ['modulate:make-contract', 'Generate standalone Contract interface'],
       ['modulate:make-migration', 'Generate module-scoped migration'],
       ['modulate:make-controller', 'Generate Web/API/flat/http module controller'],
       ['modulate:make-model', 'Generate Eloquent model (+ optional migration)'],
-      ['modulate:make-dto', 'Generate immutable readonly DTO'],
-      ['modulate:make-action', 'Generate single-responsibility Action class'],
-      ['modulate:make-request', 'Generate FormRequest class'],
-      ['modulate:make-resource', 'Generate JsonResource class'],
+      ['modulate:make-dto', 'Generate immutable readonly DTO (e.g. OrderData)'],
+      ['modulate:make-action', 'Generate single-responsibility Action class (e.g. PlaceOrder)'],
+      ['modulate:make-request', 'Generate FormRequest class (e.g. StoreOrderRequest)'],
+      ['modulate:make-resource', 'Generate JsonResource class (e.g. OrderItemResource)'],
       ['modulate:make-policy', 'Generate authorization Policy class'],
-      ['modulate:make-enum', 'Generate PHP backed Enum'],
+      ['modulate:make-enum', 'Generate PHP backed Enum (e.g. OrderStatus)'],
       ['modulate:make-test', 'Generate Pest/PHPUnit unit, feature, E2E or Dusk test'],
       ['modulate:list', 'List modules, folder-based contracts & status'],
       ['modulate:rename', 'Rename module & rewrite references safely'],
@@ -434,9 +568,8 @@
       sub,
       href: `commands.html?q=${encodeURIComponent(name)}#cmd-${name.replace(/[:]/g, '-')}`,
     })),
-    // Key config keys
     ...[
-      ['path', 'Relative modules directory (default: Modules)'],
+      ['path', 'Relative modules directory (default: app/Modules)'],
       ['namespace', 'Base PSR-4 namespace (default: App\\Modules)'],
       ['discovery', 'Module provider discovery mode (auto / manual)'],
       ['cache_path', 'Compiled provider manifest path (bootstrap/cache/modulate.php)'],
@@ -457,10 +590,6 @@
     })),
   ];
 
-  function escapeText(str) {
-    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
   function initCommandPalette() {
     const actions = document.querySelector('.header-actions');
     const themeBtn = document.getElementById('theme-toggle');
@@ -472,7 +601,7 @@
     trigger.id = 'palette-trigger';
     trigger.className = 'icon-btn search-trigger-btn';
     trigger.setAttribute('aria-label', 'Open quick search');
-    trigger.innerHTML = `<span class="search-label">Search</span><kbd>${isMac ? '⌘K' : 'Ctrl K'}</kbd>`;
+    trigger.innerHTML = `${SEARCH_SVG}<span class="search-label">Search</span><kbd>${isMac ? '⌘K' : 'Ctrl K'}</kbd>`;
     if (themeBtn) actions.insertBefore(trigger, themeBtn);
     else actions.prepend(trigger);
 
@@ -484,12 +613,9 @@
     dialog.innerHTML = `
       <div class="palette-head">
         <span id="palette-title" class="sr-only">Quick search</span>
-        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true" style="flex-shrink:0; color:var(--ink-subtle);">
-          <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2"/>
-          <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
+        ${SEARCH_SVG}
         <input id="palette-input" class="palette-input" type="search" placeholder="Search 29 commands, config keys, pages..." autocomplete="off" autofocus>
-        <form method="dialog" style="margin:0;">
+        <form method="dialog" class="palette-close-form">
           <button type="submit" class="palette-close" aria-label="Close quick search">Esc</button>
         </form>
       </div>
@@ -498,7 +624,7 @@
         <span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span>
         <span><kbd>↵</kbd> Open</span>
         <span><kbd>Esc</kbd> Close</span>
-        <span style="margin-left:auto;">Press <kbd>/</kbd> anywhere to search</span>
+        <span class="palette-foot-hint">Press <kbd>/</kbd> anywhere to search</span>
       </div>`;
     document.body.appendChild(dialog);
 
@@ -551,7 +677,7 @@
               <span class="palette-item-title">${escapeText(item.title)}</span>
               <span class="palette-item-sub">${escapeText(item.sub)}</span>
             </div>
-            <span style="font-family:var(--font-mono); font-size:0.72rem; color:var(--ink-subtle);">↵</span>
+            <span class="palette-enter">↵</span>
           </a>`;
         })
         .join('');
@@ -630,8 +756,14 @@
     });
   }
 
+  window.modulateToast = showToast;
+  window.modulateCopyText = writeClipboard;
+  window.modulateHighlight = highlightElement;
+
   document.addEventListener('DOMContentLoaded', () => {
     initTheme();
+    initSyntaxHighlighting();
+    initReducedMotionSvg();
     initMobileNav();
     initScrollChrome();
     initScrollReveals();

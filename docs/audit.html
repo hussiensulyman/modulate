@@ -35,17 +35,24 @@
         <a href="architecture.html">Architecture</a>
         <a href="commands.html">Commands</a>
         <a href="guides.html">Guides</a>
-        <a href="audit.html" aria-current="page">Audit</a>
         <a href="releases.html">Releases</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="audit.html" aria-current="page">Audit</a>
         <a href="contributing.html">Contributing</a>
         <a class="nav-mobile-only" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub Repo</a>
       </nav>
 
       <div class="header-actions">
-        <button id="theme-toggle" type="button" class="icon-btn" aria-pressed="false">
-          <span class="theme-label">Dark</span>
+        <button id="theme-toggle" type="button" class="icon-btn is-icon-only" aria-pressed="false" aria-label="Switch to dark theme" title="Switch to dark theme">
+          <svg class="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
         </button>
-        <a class="icon-btn desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
+        <a class="icon-btn is-icon-only desktop-github-btn" href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer" aria-label="GitHub repository" title="GitHub repository">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.12 3.04.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+          </svg>
+        </a>
         <button id="mobile-menu-toggle" type="button" class="icon-btn mobile-menu-btn" aria-expanded="false" aria-controls="site-nav">Menu</button>
       </div>
     </div>
@@ -56,13 +63,12 @@
       <div class="container page-banner-inner hero-stagger">
         <div class="hero-spec-line">Audit History · 4 Release Cycles · Updated 2026-12-27</div>
         <h1>Audit history</h1>
-        <p>Every defect, gap, and governance milestone tracked across Modulate releases, grouped by version with audit and resolution dates.</p>
+        <p>Every defect, security finding, and governance milestone tracked across Modulate releases, grouped by version with audit and resolution dates.</p>
       </div>
     </section>
 
     <section class="section">
       <div class="container">
-        <!-- Meaningful Audit Summary Strip -->
         <div class="audit-summary-strip" aria-label="Audit history summary">
           <div class="audit-stat">
             <span class="audit-stat-num num-cobalt">2026-12-27</span>
@@ -82,41 +88,43 @@
           </div>
         </div>
 
-        <!-- Version, Severity & Search Controls -->
-        <div class="filter-bar">
+        <div class="audit-bar-wrap" aria-label="Severity distribution of matching audit findings">
+          <div id="audit-bar-track" class="audit-bar-track"></div>
+          <div id="audit-bar-legend" class="audit-bar-legend"></div>
+        </div>
+
+        <div class="audit-controls-row">
           <div class="search-wrap">
             <label for="audit-search" class="sr-only">Search audit findings</label>
-            <input id="audit-search" class="text-input" type="search" placeholder="Search by version, date, ID, file, or flag (ModuleScanPipeline, actionlint, 2026-12-27)...">
+            <input id="audit-search" class="text-input" type="search" placeholder="Search by version, ID, file, or flag (ModuleScanPipeline, actionlint, 2026-12-27)...">
           </div>
 
-          <div class="segmented" role="group" aria-label="Filter by release version">
-            <button type="button" data-audit-ver="all" aria-pressed="true">All Versions (51)</button>
-            <button type="button" data-audit-ver="v1.4.x" aria-pressed="false">v1.4.x · Hardening &amp; L13 (12)</button>
-            <button type="button" data-audit-ver="v1.3.0" aria-pressed="false">v1.3.0 · Production (8)</button>
-            <button type="button" data-audit-ver="v1.2.0" aria-pressed="false">v1.2.0 · Governance (7)</button>
-            <button type="button" data-audit-ver="v1.1.0" aria-pressed="false">v1.1.0 · Code &amp; Docs (24)</button>
-          </div>
+          <label for="audit-ver-select" class="sr-only">Filter by release version</label>
+          <select id="audit-ver-select" class="select-input">
+            <option value="all">All Versions (51)</option>
+            <option value="v1.4.x">v1.4.x · Hardening &amp; L13 (12)</option>
+            <option value="v1.3.0">v1.3.0 · Production (8)</option>
+            <option value="v1.2.0">v1.2.0 · Governance (7)</option>
+            <option value="v1.1.0">v1.1.0 · Code &amp; Docs (24)</option>
+          </select>
+
+          <label for="audit-sev-select" class="sr-only">Filter by severity</label>
+          <select id="audit-sev-select" class="select-input">
+            <option value="all">Any Severity</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+
+          <button type="button" id="audit-toggle-all" class="ghost-btn">Expand all</button>
         </div>
 
-        <div class="filter-bar" style="margin-bottom:1.25rem;">
-          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.75rem;">
-            <p id="audit-count" style="font-family:var(--font-mono); font-size:0.8rem; color:var(--ink-subtle);">Showing 51 of 51 items across 4 releases</p>
-            <button type="button" id="audit-toggle-all" class="ghost-btn">Expand all</button>
-          </div>
+        <p id="audit-count" class="mono-caption mb-md">Showing 51 of 51 items across 4 releases</p>
 
-          <div class="segmented" role="group" aria-label="Filter by severity">
-            <button type="button" data-audit-sev="all" aria-pressed="true">Any Severity</button>
-            <button type="button" data-audit-sev="critical" aria-pressed="false">Critical</button>
-            <button type="button" data-audit-sev="high" aria-pressed="false">High</button>
-            <button type="button" data-audit-sev="medium" aria-pressed="false">Medium</button>
-            <button type="button" data-audit-sev="low" aria-pressed="false">Low</button>
-          </div>
-        </div>
-
-        <!-- Expandable Audit Ledger -->
         <div id="audit-list" class="audit-ledger" aria-live="polite"></div>
 
-        <div class="callout" style="margin-top:2rem;">
+        <div class="callout callout-spaced">
           <strong>Markdown source available in repository</strong>
           <span>This interactive report mirrors <code>MISSING_FEATURES.md</code> at the repository root. <a href="https://github.com/hussiensulyman/modulate/blob/main/MISSING_FEATURES.md" target="_blank" rel="noreferrer">View raw Markdown on GitHub →</a></span>
         </div>
@@ -127,7 +135,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div>
-        <strong style="font-family:var(--font-display); font-size:1rem;">Modulate v1.4.1</strong>
+        <strong class="footer-brand">Modulate v1.4.1</strong>
         <p class="footer-meta">Open-source Laravel modular monolith toolkit by Hussien Sulyman. MIT License.</p>
       </div>
       <div class="footer-links">
@@ -135,8 +143,8 @@
         <a href="architecture.html">Architecture</a>
         <a href="commands.html">Commands</a>
         <a href="guides.html">Guides</a>
-        <a href="audit.html">Audit Report</a>
         <a href="releases.html">Releases</a>
+        <a href="audit.html">Audit Report</a>
         <a href="contributing.html">Contributing</a>
         <a href="https://github.com/hussiensulyman/modulate" target="_blank" rel="noreferrer">GitHub</a>
       </div>
@@ -144,6 +152,7 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/data-audit.js"></script>
   <script src="assets/js/diagrams.js"></script>
 </body>
 </html>

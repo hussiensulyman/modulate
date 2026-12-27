@@ -131,9 +131,9 @@ php artisan modulate:make {Name}
 **Default generated structure:**
 
 ```
-app/Modules/Course/
+app/Modules/Order/
 ├── Contracts/
-│   └── CourseServiceInterface.php
+│   └── OrderServiceInterface.php
 ├── Controllers/
 │   ├── Web/
 │   └── Api/
@@ -142,7 +142,7 @@ app/Modules/Course/
 ├── Requests/
 ├── Resources/
 ├── Services/
-│   └── CourseService.php
+│   └── OrderService.php
 ├── Events/
 ├── Listeners/
 ├── Routes/
@@ -152,7 +152,7 @@ app/Modules/Course/
 │   ├── Unit/
 │   ├── Feature/
 │   └── E2E/                   ← HTTP-based E2E tests per module
-└── CourseServiceProvider.php
+└── OrderServiceProvider.php
 ```
 
 On the **first** `modulate:make` in a project, a root-level `tests/E2E/` folder is also created for cross-module journey tests.
@@ -168,9 +168,9 @@ php artisan modulate:make-service {Module} {Name}
 ```
 
 ```bash
-php artisan modulate:make-service Course Lesson
-# Modules/Course/Services/LessonService.php
-# Modules/Course/Contracts/LessonServiceInterface.php
+php artisan modulate:make-service Order Fulfillment
+# Modules/Order/Services/FulfillmentService.php
+# Modules/Order/Contracts/FulfillmentServiceInterface.php
 ```
 
 > Contracts are identified by folder (`Contracts/` or your configured `contracts_folder`). The `*Interface` suffix is a naming convention only — any PHP interface inside `Contracts/` (such as `PaymentGateway.php`) is tracked by `modulate:check`, `modulate:graph`, cycle detection, and `allowed_dependencies`.
@@ -204,8 +204,8 @@ php artisan modulate:make-contract {Module} {Name}
 ```
 
 ```bash
-php artisan modulate:make-contract Course CourseRepository
-# Modules/Course/Contracts/CourseRepositoryInterface.php
+php artisan modulate:make-contract Order OrderRepository
+# Modules/Order/Contracts/OrderRepositoryInterface.php
 ```
 
 ---
@@ -219,11 +219,11 @@ php artisan modulate:make-migration {Module} {Name}
 ```
 
 ```bash
-php artisan modulate:make-migration Course create_courses_table
-# Modules/Course/Migrations/2026_03_30_000000_create_courses_table.php
+php artisan modulate:make-migration Order create_orders_table
+# Modules/Order/Migrations/2026_12_27_000000_create_orders_table.php
 
-php artisan modulate:make-migration Course add_published_at_to_courses
-# Modules/Course/Migrations/2026_03_30_000001_add_published_at_to_courses.php
+php artisan modulate:make-migration Order add_shipped_at_to_orders
+# Modules/Order/Migrations/2026_12_27_000001_add_shipped_at_to_orders.php
 ```
 
 ---
@@ -233,15 +233,15 @@ php artisan modulate:make-migration Course add_published_at_to_courses
 Generate individual classes inside an existing module without manual boilerplate. All `modulate:make-*` generators validate PHP reserved keywords and refuse to overwrite existing files unless `--force` (`-f`) is passed:
 
 ```bash
-php artisan modulate:make-controller Course Lesson --api      # respects controllers_structure (split/flat/http)
-php artisan modulate:make-model Course Lesson --migration     # generates Model + optional module migration
-php artisan modulate:make-dto Course CourseData               # immutable readonly DTO
-php artisan modulate:make-action Course PublishCourse         # single-responsibility Action
-php artisan modulate:make-request Course StoreCourse          # FormRequest (auto-appends Request)
-php artisan modulate:make-resource Course Lesson              # JsonResource (auto-appends Resource)
-php artisan modulate:make-policy Course Lesson                # Policy (auto-appends Policy)
-php artisan modulate:make-enum Course Difficulty              # PHP backed Enum
-php artisan modulate:make-test Course Enrollment --unit       # --unit | --feature | --e2e | --dusk (Pest or PHPUnit)
+php artisan modulate:make-controller Order OrderItem --api    # respects controllers_structure (split/flat/http)
+php artisan modulate:make-model Order OrderItem --migration   # generates Model + optional module migration
+php artisan modulate:make-dto Order OrderData                 # immutable readonly DTO
+php artisan modulate:make-action Order PlaceOrder             # single-responsibility Action
+php artisan modulate:make-request Order StoreOrder            # FormRequest (auto-appends Request)
+php artisan modulate:make-resource Order OrderItem            # JsonResource (auto-appends Resource)
+php artisan modulate:make-policy Order OrderItem              # Policy (auto-appends Policy)
+php artisan modulate:make-enum Order OrderStatus              # PHP backed Enum
+php artisan modulate:make-test Order Checkout --unit          # --unit | --feature | --e2e | --dusk (Pest or PHPUnit)
 ```
 
 ---
@@ -265,8 +265,8 @@ php artisan modulate:list
 │ Auth        │ UserServiceInterface                 │ ✓ Loaded   │
 │             │ UserSubscriptionInterface            │            │
 ├─────────────┼──────────────────────────────────────┼────────────┤
-│ Course      │ CourseServiceInterface               │ ✓ Loaded   │
-│             │ LessonServiceInterface               │            │
+│ Order       │ OrderServiceInterface                │ ✓ Loaded   │
+│             │ FulfillmentServiceInterface          │            │
 └─────────────┴──────────────────────────────────────┴────────────┘
 ```
 
@@ -277,8 +277,8 @@ php artisan modulate:list
 Renames a module — updates the folder, all internal namespaces, and all cross-module imports.
 
 ```bash
-php artisan modulate:rename Course Curriculum --dry-run   # always preview first
-php artisan modulate:rename Course Curriculum
+php artisan modulate:rename Order Fulfillment --dry-run   # always preview first
+php artisan modulate:rename Order Fulfillment
 ```
 
 `--dry-run` shows every file that would be touched and every namespace that would change before anything is written to disk.
@@ -290,8 +290,8 @@ php artisan modulate:rename Course Curriculum
 Deletes a module and warns about broken dependencies in other modules.
 
 ```bash
-php artisan modulate:delete Course --dry-run   # always preview first
-php artisan modulate:delete Course             # prompts for confirmation
+php artisan modulate:delete Order --dry-run   # always preview first
+php artisan modulate:delete Order             # prompts for confirmation
 ```
 
 `--dry-run` output lists every file that would be deleted and every cross-module import or listener that would break.
@@ -303,8 +303,8 @@ php artisan modulate:delete Course             # prompts for confirmation
 Moves a module to a different base path. Updates all namespaces and imports.
 
 ```bash
-php artisan modulate:move Course src/Modules/Course --dry-run
-php artisan modulate:move Course src/Modules/Course
+php artisan modulate:move Order src/Modules/Order --dry-run
+php artisan modulate:move Order src/Modules/Order
 ```
 
 ---
@@ -372,12 +372,12 @@ You can also point `MODULATE_CONFIG=/path/to/modulate.php` to override configura
 
 | Violation | Example |
 |---|---|
-| Direct Model import across modules | `Billing` importing `Course\Models\Course` |
-| Direct Service import not through contract | `Billing` importing `CourseService` directly |
-| Cross-module DB query | `Billing` querying `courses` table directly |
-| Missing contract binding | `CourseServiceInterface` declared but not bound |
-| Facade bypassing contract | `Auth::user()` called inside `Course` module |
-| Cross-module config access | `config('course.*')` read from `Billing` |
+| Direct Model import across modules | `Billing` importing `Order\Models\Order` |
+| Direct Service import not through contract | `Billing` importing `OrderService` directly |
+| Cross-module DB query | `Billing` querying `orders` table directly |
+| Missing contract binding | `OrderServiceInterface` declared but not bound |
+| Facade bypassing contract | `Auth::user()` called inside `Order` module |
+| Cross-module config access | `config('order.*')` read from `Billing` |
 | Circular dependency | `Alpha -> Beta -> Alpha` cycle across contracts |
 | Disallowed dependency | Dependency violating `allowed_dependencies` policy in `config/modulate.php` |
 
@@ -426,7 +426,7 @@ ASCII example:
 ```
 Module Dependency Graph
 ═══════════════════════════════════════════
-Course
+Order
   depends on (contracts):
     ← Auth        via UserServiceInterface
   listens to (events):
@@ -435,7 +435,7 @@ Course
 Billing
   depends on (contracts):
     ← Auth        via UserServiceInterface
-    ← Course      via CourseServiceInterface
+    ← Order       via OrderServiceInterface
   fires (events):
     → Notification  PaymentCompleted
 ═══════════════════════════════════════════
@@ -450,34 +450,34 @@ Billing
 Analyzes a module and generates a tailored microservices extraction checklist based on its actual contracts, events, and dependencies.
 
 ```bash
-php artisan modulate:extract Course
+php artisan modulate:extract Order
 ```
 
 ```
-Microservices Extraction Checklist — Course Module
+Microservices Extraction Checklist — Order Module
 ════════════════════════════════════════════════════
 
 Contracts this module exposes (need HTTP/gRPC endpoints):
-  [ ] CourseServiceInterface::find(int $id): CourseDTO
-        → GET /api/courses/{id}
-  [ ] CourseServiceInterface::unlockAllForUser(int $userId): void
-        → POST /api/users/{userId}/unlock-courses
+  [ ] OrderServiceInterface::find(int $id): OrderDTO
+        → GET /api/orders/{id}
+  [ ] OrderServiceInterface::enablePriorityForUser(int $userId): void
+        → POST /api/users/{userId}/enable-priority
 
 Contracts this module depends on (need HTTP clients):
   [ ] UserServiceInterface (from Auth)
         → Replace binding with AuthServiceHttpClient
 
 Events this module fires (need message broker publishing):
-  [ ] CoursePublished → topic: course.published
+  [ ] OrderPlaced → topic: order.placed
 
 Events this module listens to (need broker consumers):
   [ ] SubscriptionActivated (from Auth)
 
 Migrations to move:
-  [ ] Modules/Course/Migrations/ → course-service/database/migrations/
+  [ ] Modules/Order/Migrations/ → order-service/database/migrations/
 
 Foreign keys to remove:
-  [ ] courses.user_id → users.id (enforce at app level instead)
+  [ ] orders.user_id → users.id (enforce at app level instead)
 
 Tests to verify:
   [ ] Tests/Unit/    (12 tests)
@@ -549,7 +549,7 @@ return [
 
     // Optional module dependency allowlist matrix.
     // Modules listed here may only depend on modules in their allowlist.
-    // Example: ['Shared' => [], 'Auth' => ['Shared'], 'Course' => ['Shared', 'Auth']]
+    // Example: ['Shared' => [], 'Auth' => ['Shared'], 'Order' => ['Shared', 'Auth']]
     'allowed_dependencies' => [],
 
     // Optional explicit database table ownership map for DB::table() checks.
