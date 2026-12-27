@@ -126,7 +126,7 @@
         </div>
 
         <div class="stepper-footer">
-          <button type="button" id="step-prev" class="ghost-btn" disabled>← Previous</button>
+          <button type="button" id="step-prev" class="btn btn-ghost" disabled>← Previous</button>
           <button type="button" id="step-next" class="btn btn-primary">Next Step →</button>
         </div>
       </div>
@@ -150,7 +150,7 @@
             </div>
           </div>
 
-          <div class="diagram-stage">
+          <div class="diagram-stage has-mobile-cards">
             <svg class="diagram-svg" viewBox="0 0 980 290" role="img" aria-label="Comparison diagram of an Order module running in-process vs extracted into order-service">
               <defs>
                 <marker id="ex-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -175,7 +175,8 @@
                 <circle class="packet-dot" r="4" fill="var(--cobalt)">
                   <animateMotion dur="2s" repeatCount="indefinite" path="M 262 118 L 364 118"/>
                 </circle>
-                <text x="313" y="104" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" fill="var(--cobalt)">DI Container</text>
+                <rect x="266" y="88" width="94" height="22" rx="4" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="313" y="103" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--cobalt)">DI Container</text>
 
                 <rect x="366" y="68" width="254" height="118" rx="6" fill="var(--cobalt-tint)" stroke="var(--cobalt)" stroke-width="1.5"/>
                 <text x="382" y="96" font-family="var(--font-display)" font-size="15.5" font-weight="700" fill="var(--ink)">Order Module</text>
@@ -184,7 +185,8 @@
                 <text x="382" y="164" font-family="var(--font-mono)" font-size="11.5" fill="var(--emerald)">Dispatches OrderPlaced</text>
 
                 <path class="edge-path edge-event" d="M 620 118 L 716 118" stroke-width="2" marker-end="url(#ex-e)"/>
-                <text x="668" y="104" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" fill="var(--emerald)">Event Bus</text>
+                <rect x="628" y="88" width="80" height="22" rx="4" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="668" y="103" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--emerald)">Event Bus</text>
 
                 <rect x="718" y="68" width="218" height="118" rx="6" fill="var(--emerald-tint)" stroke="var(--emerald)"/>
                 <text x="734" y="96" font-family="var(--font-display)" font-size="15.5" font-weight="700" fill="var(--ink)">Notification Module</text>
@@ -241,6 +243,37 @@
                 <text x="594" y="235" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink)">Dedicated Order DB (module Migrations/)</text>
               </g>
             </svg>
+
+            <div class="diagram-mobile-cards" aria-label="Deployment topology summary">
+              <div id="extract-mobile-monolith" class="stack-sm">
+                <div class="mobile-mod-card">
+                  <strong>Billing Module</strong>
+                  <span>Injects OrderServiceInterface (in-process DI)</span>
+                </div>
+                <div class="mobile-mod-card">
+                  <strong>Order Module</strong>
+                  <span>Local OrderService · owns Migrations/ · fires OrderPlaced</span>
+                </div>
+                <div class="mobile-mod-card">
+                  <strong>Notification Module</strong>
+                  <span>Listens to OrderPlaced via Laravel Event Bus</span>
+                </div>
+              </div>
+              <div id="extract-mobile-service" class="stack-sm is-hidden">
+                <div class="mobile-mod-card">
+                  <strong>Monolith (Billing + Adapter)</strong>
+                  <span>Zero caller changes · OrderServiceHttpClient implements same Port</span>
+                </div>
+                <div class="mobile-mod-card">
+                  <strong>Transport Layer</strong>
+                  <span>HTTP / gRPC for queries · Kafka / SQS for topic order.placed</span>
+                </div>
+                <div class="mobile-mod-card">
+                  <strong>order-service (Standalone Laravel App)</strong>
+                  <span>GET /api/orders/{id} · Dedicated Order DB</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="diagram-inspector">
@@ -281,7 +314,7 @@ jobs:
         with:
           php-version: '8.4'
           tools: composer:v2
-      - run: composer install --prefer-dist --no-progress --no-interaction
+      - run: composer install --prefer-dist --no-interaction
       - name: Run Modulate lint
         uses: hussiensulyman/modulate/.github/actions/modulate-lint@v1.4.1
         with:
@@ -293,9 +326,21 @@ jobs:
           <div class="stack-md">
             <h3>VS Code Extension <code>v0.2.0</code></h3>
             <p class="muted-text">Included in <code>extensions/vscode-modulate/</code>. Supports multi-root workspaces, Workspace Trust, 400ms save debounce, excluded-path skipping, red error &amp; yellow warning squiggles across full line ranges, and a Quick Fix re-run code action.</p>
+            <div class="code-window">
+              <div class="code-bar">
+                <span>.vscode/settings.json</span>
+                <button type="button" class="copy-btn" data-copy-target="#vscode-settings-json">Copy</button>
+              </div>
+              <pre><code id="vscode-settings-json" data-lang="json">{
+  "modulate.command": "./vendor/bin/sail artisan",
+  "modulate.useAst": true,
+  "modulate.debounceMs": 400,
+  "modulate.timeoutMs": 30000
+}</code></pre>
+            </div>
             <div class="callout">
               <strong>Supports local PHP, Laravel Sail &amp; Docker</strong>
-              <span>Configure <code>modulate.command</code>, <code>modulate.useAst</code> (default <code>true</code>), <code>modulate.debounceMs</code> (default <code>400</code>), and <code>modulate.timeoutMs</code> (default <code>30000</code>) in VS Code settings. Both <code>CheckCommand</code> and <code>LintCommand</code> emit structured JSON with <code>line</code>, <code>column</code>, <code>fix</code> hints, and <code>heuristic_warnings</code>.</span>
+              <span>Both <code>CheckCommand</code> and <code>LintCommand</code> emit structured JSON with <code>line</code>, <code>column</code>, <code>fix</code> hints, and <code>heuristic_warnings</code>.</span>
             </div>
           </div>
         </div>
@@ -314,7 +359,7 @@ jobs:
         <div class="filter-bar">
           <div class="search-wrap">
             <label for="compat-search" class="sr-only">Search packages</label>
-            <input id="compat-search" class="text-input" type="search" placeholder="Search package (sanctum, filament, livewire, breeze)...">
+            <input id="compat-search" class="text-input" type="search" placeholder="Search package (sanctum, filament, livewire)...">
           </div>
 
           <div class="segmented" role="group" aria-label="Filter compatibility status">
@@ -324,6 +369,8 @@ jobs:
             <button type="button" data-compat-filter="special" aria-pressed="false">Special Cases</button>
           </div>
         </div>
+
+        <p id="compat-count" class="mono-caption mb-sm">Showing 15 of 15 packages</p>
 
         <div class="data-table-wrap">
           <table class="data-table">

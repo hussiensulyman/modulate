@@ -79,7 +79,7 @@
         <div class="filter-bar">
           <div class="search-wrap">
             <label for="cmd-search" class="sr-only">Filter commands</label>
-            <input id="cmd-search" class="text-input" type="search" placeholder="Search commands or flags (--use-ast, --no-ast, --prune-baseline, --format=sarif)...">
+            <input id="cmd-search" class="text-input" type="search" placeholder="Search commands or flags (--use-ast, sarif)...">
           </div>
 
           <div class="segmented" role="group" aria-label="Filter by category">
@@ -115,9 +115,11 @@
           </div>
           <div class="search-wrap">
             <label for="config-search" class="sr-only">Filter configuration keys</label>
-            <input id="config-search" class="text-input" type="search" placeholder="Filter config keys (cache_path, table_ownership, testing)...">
+            <input id="config-search" class="text-input" type="search" placeholder="Filter config keys (cache_path, testing)...">
           </div>
         </div>
+
+        <p id="config-count" class="mono-caption mb-sm">Showing 19 of 19 config keys</p>
 
         <div class="data-table-wrap">
           <table class="data-table">
@@ -226,6 +228,11 @@
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <div id="config-empty" class="callout mt-md is-hidden">
+          <strong>No config keys match that filter.</strong>
+          <span>Try clearing the filter input to view all 19 keys.</span>
         </div>
 
         <details class="config-disclosure">

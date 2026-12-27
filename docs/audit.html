@@ -88,39 +88,30 @@
           </div>
         </div>
 
-        <div class="audit-bar-wrap" aria-label="Severity distribution of matching audit findings">
+        <div class="filter-bar">
+          <div class="search-wrap">
+            <label for="audit-search" class="sr-only">Search audit findings</label>
+            <input id="audit-search" class="text-input" type="search" placeholder="Search by ID, version, file, or keyword...">
+          </div>
+
+          <div class="segmented" role="group" aria-label="Filter by release version">
+            <button type="button" data-audit-ver="all" aria-pressed="true">All (51)</button>
+            <button type="button" data-audit-ver="v1.4.x" aria-pressed="false">v1.4.x (12)</button>
+            <button type="button" data-audit-ver="v1.3.0" aria-pressed="false">v1.3.0 (8)</button>
+            <button type="button" data-audit-ver="v1.2.0" aria-pressed="false">v1.2.0 (7)</button>
+            <button type="button" data-audit-ver="v1.1.0" aria-pressed="false">v1.1.0 (24)</button>
+          </div>
+        </div>
+
+        <div class="audit-bar-wrap" aria-label="Filter audit findings by severity">
           <div id="audit-bar-track" class="audit-bar-track"></div>
           <div id="audit-bar-legend" class="audit-bar-legend"></div>
         </div>
 
-        <div class="audit-controls-row">
-          <div class="search-wrap">
-            <label for="audit-search" class="sr-only">Search audit findings</label>
-            <input id="audit-search" class="text-input" type="search" placeholder="Search by version, ID, file, or flag (ModuleScanPipeline, actionlint, 2026-12-27)...">
-          </div>
-
-          <label for="audit-ver-select" class="sr-only">Filter by release version</label>
-          <select id="audit-ver-select" class="select-input">
-            <option value="all">All Versions (51)</option>
-            <option value="v1.4.x">v1.4.x · Hardening &amp; L13 (12)</option>
-            <option value="v1.3.0">v1.3.0 · Production (8)</option>
-            <option value="v1.2.0">v1.2.0 · Governance (7)</option>
-            <option value="v1.1.0">v1.1.0 · Code &amp; Docs (24)</option>
-          </select>
-
-          <label for="audit-sev-select" class="sr-only">Filter by severity</label>
-          <select id="audit-sev-select" class="select-input">
-            <option value="all">Any Severity</option>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </select>
-
+        <div class="toolbar-actions">
+          <p id="audit-count" class="mono-caption">Showing 51 of 51 items across 4 releases</p>
           <button type="button" id="audit-toggle-all" class="ghost-btn">Expand all</button>
         </div>
-
-        <p id="audit-count" class="mono-caption mb-md">Showing 51 of 51 items across 4 releases</p>
 
         <div id="audit-list" class="audit-ledger" aria-live="polite"></div>
 

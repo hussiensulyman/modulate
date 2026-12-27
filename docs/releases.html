@@ -108,17 +108,26 @@
 
         <div class="compare-spread mt-lg" data-reveal>
           <div class="compare-col">
-            <span class="compare-kicker">Patch (1.0.x)</span>
+            <div class="compare-head-row">
+              <span class="compare-kicker">Patch (1.0.x)</span>
+              <span class="tag tag-emerald">Safe</span>
+            </div>
             <h3>Bug fixes only</h3>
             <p class="muted-text text-sm">Safe drop-in updates for scanner false positives, stub fixes, and compatibility metadata. Zero config or signature changes.</p>
           </div>
-          <div class="compare-col is-highlight">
-            <span class="compare-kicker">Minor (1.x.0)</span>
+          <div class="compare-col">
+            <div class="compare-head-row">
+              <span class="compare-kicker">Minor (1.x.0)</span>
+              <span class="tag tag-cobalt">Additive</span>
+            </div>
             <h3>Backward-compatible features</h3>
             <p class="muted-text text-sm">New commands (such as <code>modulate:cache</code> and <code>modulate:publish-stubs</code>), optional CLI flags, and enhanced HTML graphs without breaking existing apps.</p>
           </div>
           <div class="compare-col">
-            <span class="compare-kicker">Major (2.0.0)</span>
+            <div class="compare-head-row">
+              <span class="compare-kicker">Major (2.0.0)</span>
+              <span class="tag tag-amber">Breaking</span>
+            </div>
             <h3>Documented breaking changes</h3>
             <p class="muted-text text-sm">Breaking changes only occur on major releases and always ship with a dedicated migration guide in <code>docs/UPGRADING.md</code>.</p>
           </div>
@@ -138,7 +147,7 @@
         <div class="filter-bar">
           <div class="search-wrap">
             <label for="changelog-search" class="sr-only">Search changelog</label>
-            <input id="changelog-search" class="text-input" type="search" placeholder="Search releases (v1.4.0, actionlint, Windows, SARIF, cache)...">
+            <input id="changelog-search" class="text-input" type="search" placeholder="Search releases (v1.4.0, actionlint, SARIF)...">
           </div>
 
           <div class="segmented" role="group" aria-label="Filter changelog type">
@@ -148,6 +157,8 @@
             <button type="button" data-changelog-filter="docs" aria-pressed="false">Docs &amp; CI</button>
           </div>
         </div>
+
+        <p id="release-count" class="mono-caption mb-md">Showing 19 releases</p>
 
         <div id="release-list" class="release-ledger" aria-live="polite"></div>
 

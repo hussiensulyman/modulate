@@ -89,16 +89,19 @@
       el.classList.add(cls);
     }
 
-    function updateInspector() {
+    function updateInspector(animate = false) {
       if (!inspectorTitle || !inspectorText) return;
-      triggerSwap(inspectorBody);
+      if (animate) triggerSwap(inspectorBody);
 
       if (activeMode === 'violation') {
         inspectorTitle.textContent = 'Violation detected by modulate:check';
         inspectorText.textContent =
           'Billing directly imports Order\\Models\\Order and calls Auth::user() outside Auth. Both bypass Contracts and fail CI linting.';
         if (inspectorMeta) {
-          inspectorMeta.innerHTML = '<code>direct_model_import</code> <code>auth_bypass</code> <code>php artisan modulate:check --use-ast</code>';
+          inspectorMeta.innerHTML =
+            '<span class="tag tag-critical">direct_model_import</span> ' +
+            '<span class="tag tag-critical">facade_bypass</span> ' +
+            '<span class="inspector-cmd-row"><code>php artisan modulate:check --use-ast</code><button type="button" class="inspector-copy-btn" data-copy="php artisan modulate:check --use-ast">Copy</button></span>';
         }
         return;
       }
@@ -108,7 +111,9 @@
         inspectorText.textContent =
           'Because Order communicates strictly via OrderServiceInterface and domain events, moving Order into order-service requires swapping one container binding to an HTTP client.';
         if (inspectorMeta) {
-          inspectorMeta.innerHTML = '<code>php artisan modulate:extract Order</code> <code>OrderServiceHttpClient</code>';
+          inspectorMeta.innerHTML =
+            '<span class="tag tag-cobalt">OrderServiceHttpClient</span> ' +
+            '<span class="inspector-cmd-row"><code>php artisan modulate:extract Order</code><button type="button" class="inspector-copy-btn" data-copy="php artisan modulate:extract Order">Copy</button></span>';
         }
         return;
       }
@@ -118,7 +123,9 @@
         inspectorTitle.textContent = `${info.name} (${info.path})`;
         inspectorText.textContent = `${info.role} Exposes: ${info.exposes}. Depends on: ${info.depends}.`;
         if (inspectorMeta) {
-          inspectorMeta.innerHTML = `<code>${escapeHtml(info.cmd)}</code>`;
+          const safeCmd = escapeHtml(info.cmd);
+          inspectorMeta.innerHTML =
+            `<span class="inspector-cmd-row"><code>${safeCmd}</code><button type="button" class="inspector-copy-btn" data-copy="${safeCmd}">Copy</button></span>`;
         }
         return;
       }
@@ -127,11 +134,12 @@
       inspectorText.textContent =
         'Solid cobalt arrows represent synchronous Contracts (queries). Dashed emerald arrows represent asynchronous Domain Events (side effects).';
       if (inspectorMeta) {
-        inspectorMeta.innerHTML = '';
+        inspectorMeta.innerHTML =
+          '<span class="tag">5 modules</span> <span class="tag tag-cobalt">3 Contracts</span> <span class="tag tag-emerald">3 Domain Events</span>';
       }
     }
 
-    function renderDiagramState() {
+    function renderDiagramState(animate = false) {
       if (validFlowsLayer) {
         validFlowsLayer.style.opacity = activeMode === 'violation' ? '0.16' : '1';
         validFlowsLayer.style.transition = 'opacity 220ms cubic-bezier(0.25, 1, 0.5, 1)';
@@ -139,14 +147,14 @@
 
       if (violationLayer) {
         violationLayer.style.display = activeMode === 'violation' ? 'inline' : 'none';
-        if (activeMode === 'violation') {
+        if (animate && activeMode === 'violation') {
           triggerSwap(violationLayer, 'topology-enter');
         }
       }
 
       extractBadges.forEach((el) => {
         el.style.display = activeMode === 'extract' ? 'inline' : 'none';
-        if (activeMode === 'extract') {
+        if (animate && activeMode === 'extract') {
           triggerSwap(el, 'topology-enter');
         }
       });
@@ -195,7 +203,7 @@
         pulse.classList.toggle('is-dimmed', from !== selectedModule && to !== selectedModule);
       });
 
-      updateInspector();
+      updateInspector(animate);
     }
 
     const bindSelect = (el) => {
@@ -208,7 +216,7 @@
             btn.setAttribute('aria-pressed', String(btn.getAttribute('data-diagram-mode') === 'valid'));
           });
         }
-        renderDiagramState();
+        renderDiagramState(true);
       };
       el.addEventListener('click', activate);
       if (el.tagName.toLowerCase() !== 'button') {
@@ -231,11 +239,11 @@
         modeButtons.forEach((b) => {
           b.setAttribute('aria-pressed', String(b === btn));
         });
-        renderDiagramState();
+        renderDiagramState(true);
       });
     });
 
-    renderDiagramState();
+    renderDiagramState(false);
   }
 
   /* ========================================================================
@@ -307,7 +315,7 @@
     const codeEl = document.getElementById('rule-code');
     if (!buttons.length || !filenameEl || !codeEl) return;
 
-    function selectRule(id) {
+    function selectRule(id, animate = false) {
       const data = RULES_CODE[id];
       if (!data) return;
       buttons.forEach((btn) => {
@@ -315,16 +323,18 @@
       });
       filenameEl.textContent = data.filename;
       codeEl.innerHTML = data.html;
-      codeEl.classList.remove('code-swap');
-      void codeEl.offsetWidth;
-      codeEl.classList.add('code-swap');
+      if (animate) {
+        codeEl.classList.remove('code-swap');
+        void codeEl.offsetWidth;
+        codeEl.classList.add('code-swap');
+      }
     }
 
     buttons.forEach((btn) => {
-      btn.addEventListener('click', () => selectRule(btn.getAttribute('data-rule')));
+      btn.addEventListener('click', () => selectRule(btn.getAttribute('data-rule'), true));
     });
 
-    selectRule('1');
+    selectRule('1', false);
   }
 
   /* ========================================================================
@@ -504,6 +514,21 @@ php artisan modulate:graph --format=mermaid`,
     let activeKey = 'clean';
     let timers = [];
 
+    function renderScenarioImmediate(key) {
+      const scenario = SIM_SCENARIOS[key];
+      if (!scenario) return;
+      activeKey = key;
+      timers.forEach((t) => window.clearTimeout(t));
+      timers = [];
+      tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.getAttribute('data-sim-scenario') === key)));
+      output.innerHTML = scenario.lines.join('\n');
+      if (bar) {
+        bar.style.transition = 'none';
+        bar.style.width = '100%';
+        bar.style.backgroundColor = scenario.barColor;
+      }
+    }
+
     function playScenario(key) {
       const scenario = SIM_SCENARIOS[key];
       if (!scenario) return;
@@ -541,6 +566,8 @@ php artisan modulate:graph --format=mermaid`,
     if (btn) {
       btn.addEventListener('click', () => playScenario(activeKey));
     }
+
+    renderScenarioImmediate('clean');
   }
 
   function initRoadmapFilter() {
@@ -736,7 +763,7 @@ php artisan modulate:graph --format=mermaid`,
 
       treeOutput.innerHTML = lines.join('');
       if (fileCountEl) {
-        fileCountEl.textContent = `${filesCount} files generated`;
+        fileCountEl.textContent = `${filesCount} files · ${state.controllers} · ${state.testing}`;
         fileCountEl.classList.remove('count-bump');
         void fileCountEl.offsetWidth;
         fileCountEl.classList.add('count-bump');
@@ -846,13 +873,23 @@ php artisan modulate:graph --format=mermaid`,
   function initCommandsExplorer() {
     const configSearch = document.getElementById('config-search');
     const configRows = document.querySelectorAll('#config-tbody tr');
+    const configCount = document.getElementById('config-count');
+    const configEmpty = document.getElementById('config-empty');
     if (configSearch && configRows.length) {
       configSearch.addEventListener('input', () => {
         const q = configSearch.value.trim().toLowerCase();
+        let visible = 0;
         configRows.forEach((row) => {
           const hit = !q || row.textContent.toLowerCase().includes(q);
           row.classList.toggle('is-hidden', !hit);
+          if (hit) visible += 1;
         });
+        if (configCount) {
+          configCount.textContent = `Showing ${visible} of ${configRows.length} config keys`;
+        }
+        if (configEmpty) {
+          configEmpty.classList.toggle('is-hidden', visible > 0);
+        }
       });
     }
 
@@ -887,6 +924,29 @@ php artisan modulate:graph --format=mermaid`,
       toggleAllBtn.textContent = allExpanded ? 'Collapse all' : 'Expand all';
     }
 
+    function formatTerminalOutput(raw) {
+      return escapeHtml(raw)
+        .replace(/\b(INFO|DONE)\b/g, '<span class="tok-ok">$1</span>')
+        .replace(/\b(WARN)\b/g, '<span class="tok-flag">$1</span>')
+        .replace(/\b(ERROR)\b/g, '<span class="tok-bad">$1</span>');
+    }
+
+    function renderFlagsHtml(flags) {
+      if (!flags || !flags.length) {
+        return '<p class="muted-text text-sm mt-xs">No arguments or flags required.</p>';
+      }
+      const items = flags.map((f) => {
+        if (f.includes(' : ')) {
+          const sep = f.indexOf(' : ');
+          const flagPart = f.slice(0, sep);
+          const descPart = f.slice(sep + 3);
+          return `<li><code>${escapeHtml(flagPart)}</code> — ${escapeHtml(descPart)}</li>`;
+        }
+        return `<li class="muted-text">${escapeHtml(f)}</li>`;
+      });
+      return `<ul class="flag-list">${items.join('')}</ul>`;
+    }
+
     function renderCommands() {
       const q = query.trim().toLowerCase();
       const filtered = COMMANDS_DATA.filter((cmd) => {
@@ -913,32 +973,39 @@ php artisan modulate:graph --format=mermaid`,
 
       let lastCat = '';
       const showGroupHeadings = activeCat === 'all' && !q;
+      const catCounts = {};
+      if (showGroupHeadings) {
+        filtered.forEach((c) => {
+          catCounts[c.category] = (catCounts[c.category] || 0) + 1;
+        });
+      }
 
       container.innerHTML = filtered
         .map((cmd, idx) => {
           const meta = CATEGORY_LABELS[cmd.category];
           const slug = slugFor(cmd.name);
           const isTarget = hashSlug && hashSlug === slug;
-          const openCls = isTarget || (idx === 0 && !hashSlug && q) ? ' is-open' : '';
+          const openCls = isTarget || (idx === 0 && !hashSlug) ? ' is-open' : '';
           const targetCls = isTarget ? ' is-target' : '';
           const shareUrl = `${window.location.origin}${window.location.pathname}#${slug}`;
           const heading =
             showGroupHeadings && cmd.category !== lastCat
-              ? `<div class="cmd-group-heading">${escapeHtml(meta.label)}</div>`
+              ? `<div class="cmd-group-heading"><span>${escapeHtml(meta.label)}</span><span class="cmd-group-count">${catCounts[cmd.category]} command${catCounts[cmd.category] === 1 ? '' : 's'}</span></div>`
               : '';
           lastCat = cmd.category;
           const quickCmd = `php artisan ${cmd.name}`;
+          const catBadge = showGroupHeadings ? '' : `<span class="tag ${meta.cls}">${escapeHtml(meta.label)}</span>`;
 
           return `${heading}
           <article id="${escapeHtml(slug)}" class="cmd-item${openCls}${targetCls}">
             <div class="cmd-row-head">
               <button type="button" class="cmd-summary" aria-expanded="${openCls ? 'true' : 'false'}">
+                <span class="cmd-chevron" aria-hidden="true">▸</span>
                 <div class="cmd-head-main">
                   <span class="cmd-name">php artisan ${escapeHtml(cmd.name)}</span>
-                  <span class="tag ${meta.cls}">${escapeHtml(meta.label)}</span>
+                  ${catBadge}
                   <div class="cmd-desc">${escapeHtml(cmd.summary)}</div>
                 </div>
-                <span class="cmd-chevron" aria-hidden="true">▾</span>
               </button>
               <button type="button" class="cmd-quick-copy" data-quick-copy="${escapeHtml(quickCmd)}" title="Copy ${escapeHtml(quickCmd)}">Copy</button>
             </div>
@@ -954,16 +1021,17 @@ php artisan modulate:graph --format=mermaid`,
                       <strong class="mono-label">ARGUMENTS &amp; OPTIONS</strong>
                       <button type="button" class="cmd-permalink" data-copy="${escapeHtml(shareUrl)}" title="Copy link to ${escapeHtml(cmd.name)}"># Link</button>
                     </div>
-                    <ul class="flag-list">
-                      ${cmd.flags.map((f) => `<li><code>${escapeHtml(f.split(' : ')[0])}</code>${f.includes(' : ') ? ': ' + escapeHtml(f.split(' : ').slice(1).join(' : ')) : ''}</li>`).join('')}
-                    </ul>
+                    ${renderFlagsHtml(cmd.flags)}
                   </div>
                   <div class="code-window">
                     <div class="code-bar">
                       <span>Terminal Preview</span>
-                      <span>${escapeHtml(cmd.name)}</span>
+                      <div class="code-bar-actions">
+                        <span>${escapeHtml(cmd.name)}</span>
+                        <button type="button" class="copy-btn" data-copy="${escapeHtml(cmd.output)}">Copy</button>
+                      </div>
                     </div>
-                    <pre><code>${escapeHtml(cmd.output)}</code></pre>
+                    <pre><code>${formatTerminalOutput(cmd.output)}</code></pre>
                   </div>
                 </div>
               </div>
@@ -1130,7 +1198,7 @@ php artisan modulate:check --use-ast`,
 
     let currentIdx = 0;
 
-    function renderStep(index) {
+    function renderStep(index, animate = false) {
       const step = MIGRATION_STEPS[index];
       if (!step) return;
       currentIdx = index;
@@ -1154,7 +1222,7 @@ php artisan modulate:check --use-ast`,
         nextBtn.textContent = index === MIGRATION_STEPS.length - 1 ? 'Done ✓' : 'Next Step →';
       }
 
-      if (panelEl) {
+      if (animate && panelEl) {
         panelEl.classList.remove('code-swap');
         void panelEl.offsetWidth;
         panelEl.classList.add('code-swap');
@@ -1163,41 +1231,47 @@ php artisan modulate:check --use-ast`,
 
     tabs.forEach((tab) => {
       tab.addEventListener('click', () => {
-        renderStep(Number(tab.getAttribute('data-migration-step')));
+        renderStep(Number(tab.getAttribute('data-migration-step')), true);
       });
     });
 
     if (prevBtn) {
       prevBtn.addEventListener('click', () => {
-        if (currentIdx > 0) renderStep(currentIdx - 1);
+        if (currentIdx > 0) renderStep(currentIdx - 1, true);
       });
     }
 
     if (nextBtn) {
       nextBtn.addEventListener('click', () => {
-        if (currentIdx < MIGRATION_STEPS.length - 1) renderStep(currentIdx + 1);
+        if (currentIdx < MIGRATION_STEPS.length - 1) renderStep(currentIdx + 1, true);
       });
     }
 
-    renderStep(0);
+    renderStep(0, false);
   }
 
   function initExtractionToggle() {
     const buttons = document.querySelectorAll('[data-extract-state]');
     const monolithGroup = document.getElementById('extract-monolith-svg');
     const serviceGroup = document.getElementById('extract-service-svg');
+    const mobileMono = document.getElementById('extract-mobile-monolith');
+    const mobileSvc = document.getElementById('extract-mobile-service');
     const caption = document.getElementById('extract-caption');
     if (!buttons.length || !monolithGroup || !serviceGroup) return;
 
-    function applyState(mode) {
+    function applyState(mode, animate = false) {
       buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-extract-state') === mode)));
       const isMicro = mode === 'microservice';
       monolithGroup.style.display = isMicro ? 'none' : 'inline';
       serviceGroup.style.display = isMicro ? 'inline' : 'none';
+      if (mobileMono) mobileMono.classList.toggle('is-hidden', isMicro);
+      if (mobileSvc) mobileSvc.classList.toggle('is-hidden', !isMicro);
       const activeGroup = isMicro ? serviceGroup : monolithGroup;
-      activeGroup.classList.remove('topology-enter');
-      void activeGroup.offsetWidth;
-      activeGroup.classList.add('topology-enter');
+      if (animate) {
+        activeGroup.classList.remove('topology-enter');
+        void activeGroup.offsetWidth;
+        activeGroup.classList.add('topology-enter');
+      }
       if (caption) {
         caption.textContent = isMicro
           ? 'Extracted Service: Billing still calls OrderServiceInterface, now bound to OrderServiceHttpClient over HTTP. Domain events flow over Kafka/RabbitMQ/SQS, and order-service owns its dedicated database.'
@@ -1206,10 +1280,10 @@ php artisan modulate:check --use-ast`,
     }
 
     buttons.forEach((btn) => {
-      btn.addEventListener('click', () => applyState(btn.getAttribute('data-extract-state')));
+      btn.addEventListener('click', () => applyState(btn.getAttribute('data-extract-state'), true));
     });
 
-    applyState('monolith');
+    applyState('monolith', false);
   }
 
   const COMPAT_PACKAGES = [
@@ -1233,6 +1307,7 @@ php artisan modulate:check --use-ast`,
   function initCompatMatrix() {
     const tbody = document.getElementById('compat-tbody');
     const search = document.getElementById('compat-search');
+    const countEl = document.getElementById('compat-count');
     const buttons = document.querySelectorAll('[data-compat-filter]');
     if (!tbody) return;
 
@@ -1256,6 +1331,15 @@ php artisan modulate:check --use-ast`,
           item.action.toLowerCase().includes(q);
         return statusOk && textOk;
       });
+
+      if (countEl) {
+        countEl.textContent = `Showing ${rows.length} of ${COMPAT_PACKAGES.length} packages`;
+      }
+
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted-text">No packages match that filter. Try clearing the search or switching back to All.</td></tr>';
+        return;
+      }
 
       tbody.innerHTML = rows
         .map(
@@ -1358,30 +1442,39 @@ php artisan modulate:check --use-ast`,
       ...resolveAuditMeta(item),
     }));
 
-    function updateSeverityBar(rows) {
+    function updateSeverityBar(baseRows) {
       if (!barTrack || !barLegend) return;
-      const total = rows.length || 1;
+      const total = baseRows.length || 1;
       const counts = { critical: 0, high: 0, medium: 0, low: 0 };
-      rows.forEach((r) => {
+      baseRows.forEach((r) => {
         if (r.severity in counts) counts[r.severity] += 1;
       });
       barTrack.innerHTML = ['critical', 'high', 'medium', 'low']
         .filter((k) => counts[k] > 0)
-        .map((k) => `<div class="audit-bar-seg seg-${k}" style="width:${((counts[k] / total) * 100).toFixed(1)}%" title="${k}: ${counts[k]}"></div>`)
+        .map((k) => {
+          const dimmed = activeSev !== 'all' && activeSev !== k ? ' is-dimmed' : '';
+          return `<button type="button" class="audit-bar-seg seg-${k}${dimmed}" data-audit-sev="${k}" style="width:${((counts[k] / total) * 100).toFixed(1)}%" aria-label="Filter ${k} findings (${counts[k]})" title="${k}: ${counts[k]}"></button>`;
+        })
         .join('');
-      barLegend.innerHTML = `
-        <span><strong class="num-crimson">${counts.critical}</strong> Critical</span>
-        <span><strong class="num-amber">${counts.high}</strong> High</span>
-        <span><strong class="num-cobalt">${counts.medium}</strong> Medium</span>
-        <span><strong class="num-emerald">${counts.low}</strong> Low</span>
-      `;
+      const meta = [
+        { k: 'critical', label: 'Critical', cls: 'seg-critical' },
+        { k: 'high', label: 'High', cls: 'seg-high' },
+        { k: 'medium', label: 'Medium', cls: 'seg-medium' },
+        { k: 'low', label: 'Low', cls: 'seg-low' },
+      ];
+      barLegend.innerHTML = [
+        `<button type="button" class="audit-sev-btn" data-audit-sev="all" aria-pressed="${String(activeSev === 'all')}">All <strong>${baseRows.length}</strong></button>`,
+        ...meta.map(
+          (m) =>
+            `<button type="button" class="audit-sev-btn" data-audit-sev="${m.k}" aria-pressed="${String(activeSev === m.k)}"><span class="audit-sev-dot ${m.cls}" aria-hidden="true"></span>${m.label} <strong>${counts[m.k]}</strong></button>`
+        ),
+      ].join('');
     }
 
     function render() {
       const q = query.trim().toLowerCase();
-      const filtered = enriched.filter((item) => {
+      const baseFiltered = enriched.filter((item) => {
         const verOk = activeVer === 'all' || item.version === activeVer;
-        const sevOk = activeSev === 'all' || item.severity === activeSev;
         const qOk =
           !q ||
           item.id.toLowerCase().includes(q) ||
@@ -1393,8 +1486,9 @@ php artisan modulate:check --use-ast`,
           item.expected.toLowerCase().includes(q) ||
           item.actual.toLowerCase().includes(q) ||
           item.fix.toLowerCase().includes(q);
-        return verOk && sevOk && qOk;
+        return verOk && qOk;
       });
+      const filtered = baseFiltered.filter((item) => activeSev === 'all' || item.severity === activeSev);
 
       const activeGroups = AUDIT_GROUPS.filter((group) =>
         filtered.some((item) => item.version === group.version)
@@ -1404,7 +1498,7 @@ php artisan modulate:check --use-ast`,
         countEl.textContent = `Showing ${filtered.length} of ${enriched.length} items across ${activeGroups.length} release${activeGroups.length === 1 ? '' : 's'}`;
       }
 
-      updateSeverityBar(filtered);
+      updateSeverityBar(baseFiltered);
 
       if (!filtered.length) {
         listEl.innerHTML =
@@ -1532,6 +1626,17 @@ php artisan modulate:check --use-ast`,
       });
     });
 
+    const handleSevClick = (event) => {
+      const target = event.target.closest('[data-audit-sev]');
+      if (!target) return;
+      const next = target.getAttribute('data-audit-sev') || 'all';
+      activeSev = activeSev === next && next !== 'all' ? 'all' : next;
+      if (sevSelect) sevSelect.value = activeSev;
+      render();
+    };
+    if (barTrack) barTrack.addEventListener('click', handleSevClick);
+    if (barLegend) barLegend.addEventListener('click', handleSevClick);
+
     sevBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         activeSev = btn.getAttribute('data-audit-sev') || 'all';
@@ -1549,8 +1654,10 @@ php artisan modulate:check --use-ast`,
      ======================================================================== */
   function initPrChecklist() {
     const checkboxes = document.querySelectorAll('[data-pr-check]');
+    const boxEl = document.querySelector('.pr-checklist-box');
     const progressText = document.getElementById('pr-check-progress');
     const progressFill = document.getElementById('pr-progress-fill');
+    const resetBtn = document.getElementById('pr-check-reset');
     if (!checkboxes.length) return;
 
     function updateProgress() {
@@ -1561,15 +1668,28 @@ php artisan modulate:check --use-ast`,
         if (box.checked) checked += 1;
         if (label) label.classList.toggle('is-checked', box.checked);
       });
+      const isComplete = checked === total;
+      if (boxEl) boxEl.classList.toggle('is-complete', isComplete);
       if (progressText) {
-        progressText.textContent = checked === total ? `${checked} / ${total} ready to open PR` : `${checked} / ${total} ready`;
+        progressText.textContent = isComplete ? `${checked} / ${total} ready to open PR` : `${checked} / ${total} ready`;
       }
       if (progressFill) {
         progressFill.style.width = `${Math.round((checked / total) * 100)}%`;
       }
+      if (resetBtn) {
+        resetBtn.disabled = checked === 0;
+      }
     }
 
     checkboxes.forEach((box) => box.addEventListener('change', updateProgress));
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        checkboxes.forEach((box) => {
+          box.checked = false;
+        });
+        updateProgress();
+      });
+    }
     updateProgress();
   }
 
@@ -1627,6 +1747,7 @@ php artisan modulate:check --use-ast`,
     const RELEASES_DATA = bundle.releases;
     const buttons = document.querySelectorAll('[data-changelog-filter]');
     const searchInput = document.getElementById('changelog-search');
+    const countEl = document.getElementById('release-count');
 
     let activeType = 'all';
     let query = '';
@@ -1652,12 +1773,16 @@ php artisan modulate:check --use-ast`,
 
     function render() {
       const q = query.trim().toLowerCase();
+      let relCount = 0;
+      let entryCount = 0;
       const html = RELEASES_DATA.map((rel) => {
         const versionHit = !q || rel.version.toLowerCase().includes(q) || rel.date.includes(q);
         const visibleEntries = rel.entries.filter(
           (entry) => matchesFilter(entry) && (versionHit || entry.text.toLowerCase().includes(q) || entry.type.toLowerCase().includes(q))
         );
         if (!visibleEntries.length) return '';
+        relCount += 1;
+        entryCount += visibleEntries.length;
         return `
         <article class="release-row">
           <div class="release-meta">
@@ -1672,6 +1797,10 @@ php artisan modulate:check --use-ast`,
           </ul>
         </article>`;
       }).join('');
+
+      if (countEl) {
+        countEl.textContent = `Showing ${relCount} release${relCount === 1 ? '' : 's'} · ${entryCount} entr${entryCount === 1 ? 'y' : 'ies'}`;
+      }
 
       container.innerHTML =
         html ||
@@ -1696,13 +1825,67 @@ php artisan modulate:check --use-ast`,
     render();
   }
 
+  /* ========================================================================
+     5b. Architecture Page: Ports & Adapters Flow Filter + Violation Table Filter
+     ======================================================================== */
+  function initPortsAdaptersExplorer() {
+    const buttons = document.querySelectorAll('[data-pa-flow]');
+    const groups = document.querySelectorAll('.pa-flow-group[data-pa-group]');
+    const caption = document.getElementById('pa-caption');
+    if (!buttons.length || !groups.length) return;
+
+    const CAPTIONS = {
+      all: 'Order queries Auth synchronously via UserServiceInterface (returning a readonly UserDTO) and reacts asynchronously when Auth dispatches SubscriptionActivated.',
+      query: '1. Sync Query: OrderService injects UserServiceInterface (Port) resolved to UserService (Adapter). Only a readonly UserDTO crosses the boundary — never the Eloquent User model.',
+      event: '2. Domain Event: Auth dispatches SubscriptionActivated without knowing any subscriber exists. Order listens via HandleSubscriptionActivated and reacts independently.',
+    };
+
+    function applyFlow(flow) {
+      buttons.forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-pa-flow') === flow));
+      });
+      groups.forEach((group) => {
+        const key = group.getAttribute('data-pa-group');
+        group.classList.toggle('is-dimmed', flow !== 'all' && key !== flow);
+      });
+      if (caption && CAPTIONS[flow]) {
+        caption.textContent = CAPTIONS[flow];
+      }
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => applyFlow(btn.getAttribute('data-pa-flow') || 'all'));
+    });
+
+    applyFlow('all');
+  }
+
+  function initViolationTableFilter() {
+    const buttons = document.querySelectorAll('[data-rule-cat]');
+    const rows = document.querySelectorAll('#violation-tbody tr[data-rule-row]');
+    if (!buttons.length || !rows.length) return;
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = btn.getAttribute('data-rule-cat') || 'all';
+        buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        rows.forEach((row) => {
+          const match = cat === 'all' || row.getAttribute('data-rule-row') === cat;
+          row.classList.toggle('is-hidden', !match);
+        });
+      });
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initBoundaryExplorer();
+    initPortsAdaptersExplorer();
     initRulesSwitcher();
     initQuickStart();
     initCheckSimulator();
     initRoadmapFilter();
     initScaffoldBuilder();
+    initViolationTableFilter();
     initCommandsExplorer();
     initMigrationStepper();
     initExtractionToggle();

@@ -117,17 +117,19 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
                 <span>composer.json (host Laravel app)</span>
                 <button type="button" class="copy-btn" data-copy-target="#contrib-path-repo">Copy</button>
               </div>
-              <pre><code id="contrib-path-repo">{
+              <pre><code id="contrib-path-repo" data-lang="json">{
   "repositories": [
     {
       "type": "path",
       "url": "../modulate"
     }
   ]
-}
-
-# Then require your local working tree:
-# composer require hussiensulyman/modulate:@dev</code></pre>
+}</code></pre>
+            </div>
+            <p class="muted-text mt-md mb-xs">Then require your local working tree:</p>
+            <div class="install-bar">
+              <code><span class="prompt">$</span>composer require hussiensulyman/modulate:@dev</code>
+              <button type="button" class="copy-btn" data-copy="composer require hussiensulyman/modulate:@dev">Copy</button>
             </div>
           </div>
         </div>
@@ -148,7 +150,7 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
             <span class="workbench-label">Repository map &amp; boot lifecycle</span>
             <span class="mono-caption">Single source of truth: stubs/modulate/</span>
           </div>
-          <div class="diagram-stage">
+          <div class="diagram-stage has-mobile-cards">
             <svg class="diagram-svg" viewBox="0 0 1000 280" role="img" aria-label="Modulate package architecture showing ModulateServiceProvider discovering commands, support analyzers, stubs, and VS Code extension">
               <defs>
                 <marker id="contrib-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -197,6 +199,25 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
               <text x="726" y="216" font-family="var(--font-mono)" font-size="12" font-weight="700" fill="var(--ink)">.github/actions/modulate-lint/</text>
               <text x="726" y="239" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-muted)">Reusable CI composite action</text>
             </svg>
+
+            <div class="diagram-mobile-cards" aria-label="Repository layout summary">
+              <div class="mobile-mod-card">
+                <strong>Entry Point · ModulateServiceProvider</strong>
+                <span>src/ModulateServiceProvider.php · COMMANDS registry &amp; provider cache</span>
+              </div>
+              <div class="mobile-mod-card">
+                <strong>src/Commands/ (29 commands)</strong>
+                <span>Registered in COMMANDS + shared Concerns/ → tested in tests/Feature &amp; Unit</span>
+              </div>
+              <div class="mobile-mod-card">
+                <strong>src/Support/ (13 analyzers)</strong>
+                <span>Pipeline, Scanners, Graph, Manifest → powers extensions/vscode-modulate/</span>
+              </div>
+              <div class="mobile-mod-card">
+                <strong>stubs/modulate/ + config/</strong>
+                <span>Published via modulate-stubs tag · paired with .github/actions/modulate-lint/</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -289,9 +310,12 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
             <div class="code-window">
               <div class="code-bar">
                 <span>Commit Message Convention</span>
-                <span>Conventional Commits</span>
+                <div class="code-bar-actions">
+                  <span>Conventional Commits</span>
+                  <button type="button" class="copy-btn" data-copy-target="#contrib-commit-example">Copy</button>
+                </div>
               </div>
-              <pre><code>feat: add modulate:publish-stubs command
+              <pre><code id="contrib-commit-example">feat: add modulate:publish-stubs command
 
 • Add PublishStubsCommand wrapping vendor:publish --tag=modulate-stubs
 • Support --force flag to overwrite customized stubs
@@ -312,7 +336,10 @@ npm ci &amp;&amp; npm run lint &amp;&amp; npm test</code></pre>
           <div class="pr-checklist-box" aria-label="Interactive Pull Request Checklist">
             <div class="pr-checklist-head">
               <strong>Interactive PR pre-flight checklist</strong>
-              <span id="pr-check-progress" class="mono-caption">0 / 6 ready</span>
+              <div class="pr-checklist-head-actions">
+                <span id="pr-check-progress" class="mono-caption">0 / 6 ready</span>
+                <button type="button" id="pr-check-reset" class="ghost-btn" disabled>Reset</button>
+              </div>
             </div>
             <div class="pr-progress-track" aria-hidden="true">
               <div id="pr-progress-fill" class="pr-progress-fill"></div>

@@ -87,14 +87,15 @@
 
         <div class="workbench">
           <div class="workbench-bar">
-            <span class="workbench-label">Synchronous queries (Contracts) vs asynchronous side effects (Events)</span>
-            <div class="diagram-legend">
-              <span class="legend-item"><span class="legend-swatch contract"></span>Sync Query</span>
-              <span class="legend-item"><span class="legend-swatch event"></span>Async Event</span>
+            <span class="workbench-label">Contracts (Sync Query) vs Events (Async Side Effect)</span>
+            <div class="segmented" role="group" aria-label="Filter communication flow">
+              <button type="button" data-pa-flow="all" aria-pressed="true">All Flows</button>
+              <button type="button" data-pa-flow="query" aria-pressed="false">1. Sync Query</button>
+              <button type="button" data-pa-flow="event" aria-pressed="false">2. Domain Event</button>
             </div>
           </div>
 
-          <div class="diagram-stage">
+          <div class="diagram-stage has-mobile-cards">
             <svg class="diagram-svg" viewBox="0 0 1000 350" role="img" aria-label="Ports and Adapters diagram showing Order module depending on Auth Contract Port and reacting to Domain Events">
               <defs>
                 <marker id="arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -150,26 +151,54 @@
               <text x="570" y="264" font-family="var(--font-body)" font-size="12.5" fill="var(--ink-muted)">event(new SubscriptionActivated($userId, $planId))</text>
               <text x="570" y="284" font-family="var(--font-mono)" font-size="11.5" fill="var(--ink-subtle)">Add listeners anywhere with zero Auth edits.</text>
 
-              <path d="M 384 106 L 554 106" stroke="var(--cobalt)" stroke-width="2" marker-end="url(#arr-c)"/>
-              <circle class="packet-dot" r="4" fill="var(--cobalt)">
-                <animateMotion dur="2s" begin="-0.3s" repeatCount="indefinite" path="M 384 106 L 554 106"/>
-              </circle>
-              <rect x="410" y="77" width="120" height="23" rx="4" fill="var(--surface)" stroke="var(--border)"/>
-              <text x="470" y="93" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--cobalt)">1. Sync Query</text>
+              <g class="pa-flow-group" data-pa-group="query">
+                <path d="M 384 106 L 554 106" stroke="var(--cobalt)" stroke-width="2" marker-end="url(#arr-c)"/>
+                <circle class="packet-dot" r="4" fill="var(--cobalt)">
+                  <animateMotion dur="2s" begin="-0.3s" repeatCount="indefinite" path="M 384 106 L 554 106"/>
+                </circle>
+                <rect x="410" y="75" width="120" height="23" rx="4" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="470" y="91" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--cobalt)">1. Sync Query</text>
 
-              <path d="M 554 142 L 386 142" stroke="var(--cobalt)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-c)"/>
-              <circle class="packet-dot" r="3.5" fill="var(--cobalt)">
-                <animateMotion dur="2.2s" begin="-1s" repeatCount="indefinite" path="M 554 142 L 386 142"/>
-              </circle>
-              <text x="470" y="160" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" fill="var(--cobalt)">readonly UserDTO</text>
+                <path d="M 554 142 L 386 142" stroke="var(--cobalt)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-c)"/>
+                <circle class="packet-dot" r="3.5" fill="var(--cobalt)">
+                  <animateMotion dur="2.2s" begin="-1s" repeatCount="indefinite" path="M 554 142 L 386 142"/>
+                </circle>
+                <rect x="404" y="150" width="132" height="22" rx="4" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="470" y="165" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--cobalt)">readonly UserDTO</text>
+              </g>
 
-              <path class="edge-path edge-event" d="M 554 259 L 386 259" stroke-width="2" marker-end="url(#arr-e)"/>
-              <circle class="packet-dot" r="3.8" fill="var(--emerald)">
-                <animateMotion dur="2.3s" begin="-0.6s" repeatCount="indefinite" path="M 554 259 L 386 259"/>
-              </circle>
-              <rect x="404" y="229" width="132" height="23" rx="4" fill="var(--surface)" stroke="var(--border)"/>
-              <text x="470" y="245" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--emerald)">2. Domain Event</text>
+              <g class="pa-flow-group" data-pa-group="event">
+                <path class="edge-path edge-event" d="M 554 259 L 386 259" stroke-width="2" marker-end="url(#arr-e)"/>
+                <circle class="packet-dot" r="3.8" fill="var(--emerald)">
+                  <animateMotion dur="2.3s" begin="-0.6s" repeatCount="indefinite" path="M 554 259 L 386 259"/>
+                </circle>
+                <rect x="404" y="229" width="132" height="23" rx="4" fill="var(--surface)" stroke="var(--border)"/>
+                <text x="470" y="245" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--emerald)">2. Domain Event</text>
+              </g>
             </svg>
+
+            <div class="diagram-mobile-cards" aria-label="Ports and Adapters flow summary">
+              <div class="mobile-mod-card pa-flow-group" data-pa-group="query">
+                <strong>1. Sync Query (Contract Port)</strong>
+                <span>OrderService -&gt; Auth\Contracts\UserServiceInterface -&gt; returns readonly UserDTO</span>
+              </div>
+              <div class="mobile-mod-card pa-flow-group" data-pa-group="event">
+                <strong>2. Domain Event (Async Side Effect)</strong>
+                <span>Auth fires SubscriptionActivated -&gt; Order\Listeners\HandleSubscriptionActivated reacts</span>
+              </div>
+              <div class="mobile-mod-card">
+                <strong>Private Adapters</strong>
+                <span>Models/User and Services/UserService remain internal to Auth</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="diagram-inspector">
+            <span id="pa-caption" class="muted-text">Order queries Auth synchronously via UserServiceInterface (returning a readonly UserDTO) and reacts asynchronously when Auth dispatches SubscriptionActivated.</span>
+            <div class="diagram-legend">
+              <span class="legend-item"><span class="legend-swatch contract"></span>Sync Query</span>
+              <span class="legend-item"><span class="legend-swatch event"></span>Async Event</span>
+            </div>
           </div>
         </div>
       </div>
@@ -202,20 +231,22 @@
               </div>
             </div>
 
-            <div class="control-group">
-              <span class="group-title">CONTROLLERS STRUCTURE (CONFIG)</span>
-              <div class="segmented" role="group" aria-label="Controllers structure">
-                <button type="button" data-builder-controllers="split" aria-pressed="true">split</button>
-                <button type="button" data-builder-controllers="flat" aria-pressed="false">flat</button>
-                <button type="button" data-builder-controllers="http" aria-pressed="false">http</button>
+            <div class="builder-config-row">
+              <div class="control-group">
+                <span class="group-title">CONTROLLERS STRUCTURE</span>
+                <div class="segmented" role="group" aria-label="Controllers structure">
+                  <button type="button" data-builder-controllers="split" aria-pressed="true">split</button>
+                  <button type="button" data-builder-controllers="flat" aria-pressed="false">flat</button>
+                  <button type="button" data-builder-controllers="http" aria-pressed="false">http</button>
+                </div>
               </div>
-            </div>
 
-            <div class="control-group">
-              <span class="group-title">TEST STUB FORMAT (CONFIG)</span>
-              <div class="segmented" role="group" aria-label="Testing stub format">
-                <button type="button" data-builder-testing="pest" aria-pressed="true">pest</button>
-                <button type="button" data-builder-testing="phpunit" aria-pressed="false">phpunit</button>
+              <div class="control-group">
+                <span class="group-title">TEST STUB FORMAT</span>
+                <div class="segmented" role="group" aria-label="Testing stub format">
+                  <button type="button" data-builder-testing="pest" aria-pressed="true">pest</button>
+                  <button type="button" data-builder-testing="phpunit" aria-pressed="false">phpunit</button>
+                </div>
               </div>
             </div>
 
@@ -272,17 +303,26 @@
 
         <div class="compare-spread">
           <div class="compare-col">
-            <span class="compare-kicker">discovery: 'auto' (default)</span>
+            <div class="compare-head-row">
+              <span class="compare-kicker">discovery: 'auto'</span>
+              <span class="tag tag-emerald">Default</span>
+            </div>
             <h3>Zero-config discovery</h3>
             <p class="muted-text text-sm">Scans <code>app/Modules/*/*ServiceProvider.php</code> at depth 1 via Symfony Finder and registers every discovered provider alongside any explicit entries in <code>providers</code>.</p>
           </div>
           <div class="compare-col">
-            <span class="compare-kicker">discovery: 'manual'</span>
+            <div class="compare-head-row">
+              <span class="compare-kicker">discovery: 'manual'</span>
+              <span class="tag tag-cobalt">Explicit</span>
+            </div>
             <h3>Explicit whitelist</h3>
             <p class="muted-text text-sm">Skips directory scanning and registers only provider classes listed in <code>config('modulate.providers')</code>. Useful for toggling modules off without deleting code.</p>
           </div>
           <div class="compare-col">
-            <span class="compare-kicker">discovery: 'hybrid' (deprecated)</span>
+            <div class="compare-head-row">
+              <span class="compare-kicker">discovery: 'hybrid'</span>
+              <span class="tag tag-amber">Deprecated</span>
+            </div>
             <h3>Alias of 'auto' (v1.x only)</h3>
             <p class="muted-text text-sm">Kept as a backward-compatible alias in <code>v1.4.x</code> and slated for removal in <code>v2.0</code>. Both <code>auto</code> and <code>manual</code> already register explicit <code>providers</code>.</p>
           </div>
@@ -290,7 +330,11 @@
 
         <div class="callout callout-spaced">
           <strong>Compiled Provider Manifest (<code>v1.4.0+</code>)</strong>
-          <span>Run <code>php artisan modulate:cache</code> in production to write discovered providers into <code>bootstrap/cache/modulate.php</code> (configurable via <code>cache_path</code>) and skip per-request filesystem scans. Clear with <code>php artisan modulate:clear</code>. Both commands are automatically hooked into <code>php artisan optimize</code> / <code>optimize:clear</code> on Laravel 11+.</span>
+          <span>Compile discovered providers into <code>bootstrap/cache/modulate.php</code> (configurable via <code>cache_path</code>) to skip per-request filesystem scans. Clear with <code>php artisan modulate:clear</code>. Both commands are automatically hooked into <code>php artisan optimize</code> / <code>optimize:clear</code> on Laravel 11+.</span>
+          <div class="install-bar mt-xs">
+            <code><span class="prompt">$</span>php artisan modulate:cache</code>
+            <button type="button" class="copy-btn" data-copy="php artisan modulate:cache">Copy</button>
+          </div>
         </div>
       </div>
     </section>
@@ -301,6 +345,12 @@
           <div>
             <h2>Coupling violation scanner: Regex vs AST</h2>
             <p>In <code>v1.4.0+</code>, <code>ModuleScanPipeline</code> parses each PHP file once in a single streaming pass (<code>nikic/php-parser</code> v5) combining <code>NameResolver</code>, <code>ViolationNodeVisitor</code>, and <code>DependencyGraphNodeVisitor</code> — releasing each file's AST immediately after traversal. Use <code>--no-ast</code> to force regex fallback.</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Filter violation rules">
+            <button type="button" data-rule-cat="all" aria-pressed="true">All (8)</button>
+            <button type="button" data-rule-cat="imports" aria-pressed="false">Imports</button>
+            <button type="button" data-rule-cat="runtime" aria-pressed="false">DB &amp; Config</button>
+            <button type="button" data-rule-cat="governance" aria-pressed="false">Governance</button>
           </div>
         </div>
 
@@ -314,50 +364,50 @@
                 <th>What It Catches</th>
               </tr>
             </thead>
-            <tbody>
-              <tr>
+            <tbody id="violation-tbody">
+              <tr data-rule-row="imports">
                 <td><strong>Direct Model Import</strong></td>
                 <td><span class="tag tag-amber">direct_model_import</span></td>
                 <td><span class="tag tag-emerald">direct_model_import</span></td>
                 <td><code>use</code>, <code>new</code>, <code>instanceof</code>, static calls, or <code>::class</code> referencing another module's <code>Models\</code>.</td>
               </tr>
-              <tr>
+              <tr data-rule-row="imports">
                 <td><strong>Direct Service Import</strong></td>
                 <td><span class="tag tag-amber">direct_service_import</span></td>
                 <td><span class="tag tag-emerald">direct_service_import</span></td>
                 <td>Importing or instantiating a concrete <code>Services\</code> class from another module instead of its Contract interface.</td>
               </tr>
-              <tr>
+              <tr data-rule-row="runtime">
                 <td><strong>Cross-Module DB Query</strong></td>
                 <td><span class="tag tag-emerald">DB::table()</span></td>
                 <td><span class="tag tag-emerald">DB + Schema + Aliases</span></td>
                 <td><code>DB::table()</code>, <code>DB::connection()->table()</code>, <code>Schema::table()</code>, fluent <code>-&gt;join()</code>, SQL table aliases (<code>orders as o</code>), implicit Eloquent tables + <code>Str::plural()</code>, and raw SQL heuristic warnings.</td>
               </tr>
-              <tr>
+              <tr data-rule-row="governance">
                 <td><strong>Missing Contract Binding</strong></td>
                 <td><span class="tag tag-emerald">Active</span></td>
                 <td><span class="tag tag-emerald">AST-verified</span></td>
                 <td>Any interface inside the configured contracts folder (regardless of <code>*Interface</code> suffix) without a real binding reference in <code>ServiceProvider</code>; AST ignores comments and bare <code>use</code> imports.</td>
               </tr>
-              <tr>
+              <tr data-rule-row="runtime">
                 <td><strong>Facade &amp; Helper Bypass</strong></td>
                 <td><span class="tag tag-emerald">facade_bypass</span></td>
                 <td><span class="tag tag-emerald">facade_bypass</span></td>
                 <td>Direct calls to <code>Auth::*</code> or <code>auth()</code> outside the <code>Auth</code> module bypassing an Auth contract interface.</td>
               </tr>
-              <tr>
+              <tr data-rule-row="runtime">
                 <td><strong>Cross-Module Config Access</strong></td>
                 <td><span class="tag tag-emerald">Module-scoped</span></td>
                 <td><span class="tag tag-emerald">Helper + Facade</span></td>
                 <td>Flags <code>config('other.key')</code>, <code>config(['other.key' =&gt; ...])</code>, and <code>Config::*</code> matching discovered modules while ignoring built-in Laravel keys like <code>config('app.name')</code>.</td>
               </tr>
-              <tr>
+              <tr data-rule-row="governance">
                 <td><strong>Circular Dependency</strong></td>
                 <td><span class="tag tag-emerald">DFS Graph</span></td>
                 <td><span class="tag tag-emerald">DFS Graph</span></td>
                 <td>Detects directed contract cycles (e.g. <code>Alpha -&gt; Beta -&gt; Alpha</code>) in both <code>modulate:check</code> and <code>modulate:graph</code>.</td>
               </tr>
-              <tr>
+              <tr data-rule-row="governance">
                 <td><strong>Disallowed Dependency Policy</strong></td>
                 <td><span class="tag tag-emerald">Allowlist</span></td>
                 <td><span class="tag tag-emerald">Allowlist</span></td>

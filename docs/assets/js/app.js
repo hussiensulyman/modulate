@@ -121,6 +121,9 @@
   const YAML_TOKEN_RE =
     /(#[^\n]*)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|((?:^|\n)[ \t]*(?:-[ \t]+)?[A-Za-z0-9_.-]+(?=:))|\b(true|false|null|\d+(?:\.\d+)?)\b/g;
 
+  const JSON_TOKEN_RE =
+    /("(?:\\.|[^"\\])*"(?=\s*:))|("(?:\\.|[^"\\])*")|\b(true|false|null)\b|(-?\d+(?:\.\d+)?)/g;
+
   function highlightPhp(raw) {
     let out = '';
     let last = 0;
@@ -179,7 +182,7 @@
       if (m[1]) out += `<span class="tok-com">${escapeText(full)}</span>`;
       else if (m[2]) out += `<span class="tok-str">${escapeText(full)}</span>`;
       else if (m[3]) {
-        const splitMatch = full.match(/^(\s*(?:-\s+)?)([A-Za-z0-9_.-]+)$/);
+        const splitMatch = full.match(/^([\s\n]*(?:-[ \t]+)?)([A-Za-z0-9_.-]+)$/);
         if (splitMatch) {
           out += `${escapeText(splitMatch[1])}<span class="tok-key">${escapeText(splitMatch[2])}</span>`;
         } else {
@@ -188,6 +191,25 @@
       } else if (m[4]) out += `<span class="tok-num">${escapeText(full)}</span>`;
       else out += escapeText(full);
       last = m.index + full.length;
+    }
+    out += escapeText(raw.slice(last));
+    return out;
+  }
+
+  function highlightJson(raw) {
+    let out = '';
+    let last = 0;
+    JSON_TOKEN_RE.lastIndex = 0;
+    let m;
+    while ((m = JSON_TOKEN_RE.exec(raw)) !== null) {
+      out += escapeText(raw.slice(last, m.index));
+      const tok = escapeText(m[0]);
+      if (m[1]) out += `<span class="tok-key">${tok}</span>`;
+      else if (m[2]) out += `<span class="tok-str">${tok}</span>`;
+      else if (m[3]) out += `<span class="tok-kw">${tok}</span>`;
+      else if (m[4]) out += `<span class="tok-num">${tok}</span>`;
+      else out += tok;
+      last = m.index + m[0].length;
     }
     out += escapeText(raw.slice(last));
     return out;
@@ -206,6 +228,9 @@
       el.dataset.highlighted = '1';
     } else if (normalized === 'yaml' || normalized === 'yml') {
       el.innerHTML = highlightYaml(raw);
+      el.dataset.highlighted = '1';
+    } else if (normalized === 'json') {
+      el.innerHTML = highlightJson(raw);
       el.dataset.highlighted = '1';
     }
   }
@@ -317,41 +342,9 @@
   }
 
   function initScrollReveals() {
-    const items = Array.from(document.querySelectorAll('[data-reveal]'));
-    if (!items.length || prefersReducedMotion) return;
-
-    document.documentElement.classList.add('js-motion-ready');
-
-    const revealVisible = () => {
-      const cutoff = window.innerHeight + 120;
-      items.forEach((el) => {
-        if (el.classList.contains('is-revealed')) return;
-        if (el.getBoundingClientRect().top <= cutoff) {
-          el.classList.add('is-revealed');
-        }
-      });
-    };
-
-    if ('IntersectionObserver' in window) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('is-revealed');
-              observer.unobserve(entry.target);
-            }
-          });
-        },
-        { threshold: 0.01, rootMargin: '0px 0px 100px 0px' }
-      );
-      items.forEach((el) => observer.observe(el));
-    }
-
-    window.addEventListener('scroll', revealVisible, { passive: true });
-    revealVisible();
-    window.setTimeout(() => {
-      items.forEach((el) => el.classList.add('is-revealed'));
-    }, 900);
+    document.querySelectorAll('[data-reveal]').forEach((el) => {
+      el.classList.add('is-revealed');
+    });
   }
 
   let toastTimer = null;
@@ -412,7 +405,19 @@
           btn.classList.remove('copied');
         }, 1500);
       });
-      bar.appendChild(btn);
+      const existingActions = bar.querySelector('.code-bar-actions');
+      if (existingActions) {
+        existingActions.appendChild(btn);
+      } else if (bar.children.length >= 2) {
+        const rightMeta = bar.children[1];
+        const actions = document.createElement('div');
+        actions.className = 'code-bar-actions';
+        bar.replaceChild(actions, rightMeta);
+        actions.appendChild(rightMeta);
+        actions.appendChild(btn);
+      } else {
+        bar.appendChild(btn);
+      }
     });
   }
 
